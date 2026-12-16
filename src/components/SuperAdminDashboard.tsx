@@ -1,0 +1,936 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Bell,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  ExternalLink,
+  LogOut,
+  MapPin,
+  Megaphone,
+  Menu,
+  Phone,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  Store,
+  Volume2,
+  VolumeX,
+  X,
+  XCircle,
+} from "lucide-react";
+import type {
+  AdminPromotionRequest,
+  AdminRestaurant,
+  AdminSubscriptionRequest,
+} from "@/app/api/admin/overview/route";
+import type { AdminSession } from "@/lib/admin-auth";
+
+interface SuperAdminDashboardProps {
+  session: AdminSession;
+}
+
+function playAdminAlertChime() {
+  if (typeof window === "undefined") return;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext })
+      .webkitAudioContext;
+  if (!AudioCtx) return;
+
+  try {
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    const playTone = (freq: number, start: number, duration: number) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.16, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + duration);
+    };
+    playTone(784, now, 0.16);
+    playTone(1046.5, now + 0.15, 0.25);
+  } catch {
+    // Ignore autoplay restrictions
+  }
+}
+
+export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
+  const router = useRouter();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<
+    "verification" | "restaurants" | "subscriptions" | "promotions"
+  >("verification");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "pending" | "active" | "sponsored"
+  >("all");
+  const [restaurants, setRestaurants] = useState<AdminRestaurant[]>([]);
+  const [subscriptions, setSubscriptions] = useState<AdminSubscriptionRequest[]>(
+    []
+  );
+  const [promotions, setPromotions] = useState<AdminPromotionRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [newRestaurantToast, setNewRestaurantToast] = useState(false);
+  const knownRestaurantIdsRef = useRef<Set<string>>(new Set());
+  const initialLoadedRef = useRef(false);
+
+  const fetchOverview = useCallback(async () => {
+    const response = await fetch("/api/admin/overview", { cache: "no-store" });
+    if (response.status === 401) {
+      router.push("/admin/login");
+      return null;
+    }
+    const data = (await response.json()) as {
+      restaurants?: AdminRestaurant[];
+      subscriptions?: AdminSubscriptionRequest[];
+      promotions?: AdminPromotionRequest[];
+      error?: string;
+    };
+    if (!response.ok) {
+      throw new Error(data.error ?? "Could not load admin data.");
+    }
+    return {
+      restaurants: data.restaurants ?? [],
+      subscriptions: data.subscriptions ?? [],
+      promotions: data.promotions ?? [],
+    };
+  }, [router]);
+
+  useEffect(() => {
+    let active = true;
+    fetchOverview()
+      .then((data) => {
+        if (!active || !data) return;
+        setRestaurants(data.restaurants);
+        knownRestaurantIdsRef.current = new Set(
+          data.restaurants.map((r) => r.id)
+        );
+        initialLoadedRef.current = true;
+        setSubscriptions(data.subscriptions);
+        setPromotions(data.promotions);
+      })
+      .catch((err) => {
+        if (active) {
+          setError(
+            err instanceof Error ? err.message : "Failed to load admin data."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [fetchOverview]);
+
+  // 10-second Real-Time Check for New Restaurants & Requests
+  useEffect(() => {
+    if (!autoRefresh) return;
+
+    const timer = window.setInterval(async () => {
+      try {
+        const data = await fetchOverview();
+        if (!data) return;
+
+        if (initialLoadedRef.current) {
+          const hasNew = data.restaurants.some(
+            (r) => !knownRestaurantIdsRef.current.has(r.id)
+          );
+          if (hasNew) {
+            if (soundEnabled) playAdminAlertChime();
+            setNewRestaurantToast(true);
+            window.setTimeout(() => setNewRestaurantToast(false), 5000);
+          }
+        }
+        knownRestaurantIdsRef.current = new Set(
+          data.restaurants.map((r) => r.id)
+        );
+        initialLoadedRef.current = true;
+        setRestaurants(data.restaurants);
+        setSubscriptions(data.subscriptions);
+        setPromotions(data.promotions);
+      } catch {
+        // Ignore transient poll errors
+      }
+    }, 10_000);
+
+    return () => window.clearInterval(timer);
+  }, [autoRefresh, soundEnabled, fetchOverview]);
+
+  async function handleRefresh() {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await fetchOverview();
+      if (data) {
+        setRestaurants(data.restaurants);
+        knownRestaurantIdsRef.current = new Set(
+          data.restaurants.map((r) => r.id)
+        );
+        setSubscriptions(data.subscriptions);
+        setPromotions(data.promotions);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to refresh.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleToggleActive(restaurant: AdminRestaurant) {
+    setBusyId(restaurant.id);
+    try {
+      const nextActive = !restaurant.isActive;
+      const res = await fetch(`/api/admin/restaurants/${restaurant.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: nextActive }),
+      });
+      if (res.ok) {
+        setRestaurants((prev) =>
+          prev.map((r) =>
+            r.id === restaurant.id ? { ...r, isActive: nextActive } : r
+          )
+        );
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleSponsor(restaurantId: string, sponsorDays: 0 | 3 | 6) {
+    setBusyId(restaurantId);
+    try {
+      const res = await fetch(`/api/admin/restaurants/${restaurantId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sponsorDays }),
+      });
+      if (res.ok) {
+        setRestaurants((prev) =>
+          prev.map((r) =>
+            r.id === restaurantId
+              ? { ...r, isSponsored: sponsorDays > 0 }
+              : r
+          )
+        );
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleRequestAction(
+    type: "subscription" | "promotion",
+    id: string,
+    action: "approve" | "reject"
+  ) {
+    setBusyId(id);
+    try {
+      const res = await fetch("/api/admin/requests", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type, id, action }),
+      });
+      if (res.ok) {
+        await handleRefresh();
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleLogout() {
+    await fetch("/api/admin/logout", { method: "POST" });
+    router.push("/admin/login");
+    router.refresh();
+  }
+
+  const pendingRestaurants = restaurants.filter((r) => !r.isActive);
+  const pendingRestaurantsCount = pendingRestaurants.length;
+  const activeRestaurantsCount = restaurants.filter((r) => r.isActive).length;
+  const sponsoredCount = restaurants.filter((r) => r.isSponsored).length;
+
+  const filteredRestaurants = restaurants.filter((r) => {
+    if (statusFilter === "pending") return !r.isActive;
+    if (statusFilter === "active") return r.isActive;
+    if (statusFilter === "sponsored") return r.isSponsored;
+    return true;
+  });
+
+  function renderRestaurantCard(restaurant: AdminRestaurant) {
+    const joinedDate = new Date(restaurant.createdAt);
+    const freeUntil = new Date(joinedDate);
+    freeUntil.setMonth(freeUntil.getMonth() + 2);
+    const msLeft = freeUntil.getTime() - new Date().getTime();
+    const daysLeft = Math.max(0, Math.ceil(msLeft / (1000 * 60 * 60 * 24)));
+
+    return (
+      <article
+        key={restaurant.id}
+        className="flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs transition hover:border-rose-200 hover:shadow-sm"
+      >
+        <div>
+          <div className="flex items-start justify-between gap-2">
+            <h2 className="text-base font-bold text-zinc-900">
+              {restaurant.name}
+            </h2>
+            {restaurant.isActive ? (
+              <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                Approved
+              </span>
+            ) : (
+              <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                Pending
+              </span>
+            )}
+          </div>
+
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                daysLeft > 0
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-amber-50 text-amber-700"
+              }`}
+            >
+              {daysLeft > 0
+                ? `2-Month Free (${daysLeft}d left)`
+                : "2-Month Free Trial Ended"}
+            </span>
+            {restaurant.isSponsored && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-[#E11D48]">
+                <Sparkles className="h-3 w-3" />
+                Sponsored
+              </span>
+            )}
+            {restaurant.offerText && (
+              <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-700">
+                {restaurant.offerText}
+              </span>
+            )}
+          </div>
+
+          <div className="mt-3 space-y-1.5 text-xs text-zinc-600">
+            <p className="flex items-center gap-1.5">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+              <span>{restaurant.areaName}</span>
+            </p>
+            <p className="flex items-center gap-1.5">
+              <Phone className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+              <span>{restaurant.phone}</span>
+            </p>
+            <p className="text-[11px] text-zinc-500">
+              Joined: <strong>{joinedDate.toLocaleDateString()}</strong> • Free
+              until: <strong>{freeUntil.toLocaleDateString()}</strong>
+            </p>
+          </div>
+
+          <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-zinc-50 p-2.5 text-center text-xs">
+            <div>
+              <p className="text-[11px] text-zinc-400">Menu</p>
+              <p className="font-bold text-zinc-900">{restaurant.menuCount}</p>
+            </div>
+            <div>
+              <p className="text-[11px] text-zinc-400">Orders</p>
+              <p className="font-bold text-zinc-900">{restaurant.orderCount}</p>
+            </div>
+            <div>
+              <p className="text-[11px] text-zinc-400">Delivery</p>
+              <p className="font-bold text-zinc-900">
+                {restaurant.deliveryTimeMins}m
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-3">
+          <button
+            type="button"
+            disabled={busyId === restaurant.id}
+            onClick={() => void handleToggleActive(restaurant)}
+            className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition disabled:opacity-50 ${
+              restaurant.isActive
+                ? "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100"
+                : "bg-emerald-600 text-white hover:bg-emerald-700"
+            }`}
+          >
+            {restaurant.isActive ? (
+              <>
+                <XCircle className="h-3.5 w-3.5" />
+                <span>Suspend</span>
+              </>
+            ) : (
+              <>
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                <span>Approve</span>
+              </>
+            )}
+          </button>
+
+          {restaurant.isSponsored ? (
+            <button
+              type="button"
+              disabled={busyId === restaurant.id}
+              onClick={() => void handleSponsor(restaurant.id, 0)}
+              className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-[#E11D48] hover:bg-rose-100 disabled:opacity-50"
+            >
+              Stop Ad
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={busyId === restaurant.id}
+              onClick={() => void handleSponsor(restaurant.id, 6)}
+              className="rounded-xl bg-[#E11D48] px-3 py-2 text-xs font-bold text-white hover:bg-[#BE123C] disabled:opacity-50"
+            >
+              Sponsor 6d
+            </button>
+          )}
+
+          {restaurant.isActive && (
+            <Link
+              href={`/restaurants/${restaurant.slug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`View ${restaurant.name}`}
+              className="inline-flex items-center justify-center rounded-xl border border-zinc-200 p-2 text-zinc-600 hover:bg-zinc-50"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+            </Link>
+          )}
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-zinc-50 text-zinc-900 lg:flex">
+      {/* Mobile Drawer Backdrop */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Left Sidebar (Slider Drawer on Mobile, Fixed on Desktop) */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col justify-between border-r border-zinc-200 bg-white transition-transform duration-200 lg:static lg:translate-x-0 ${
+          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div>
+          <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
+            <Link href="/" className="flex items-center">
+              <Image
+                src="/khaofox-logo.png"
+                alt="Khaofox"
+                width={150}
+                height={47}
+                className="h-9 w-auto object-contain"
+              />
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(false)}
+              aria-label="Close sidebar"
+              className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 lg:hidden"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          <div className="border-b border-zinc-100 px-5 py-3.5">
+            <span className="inline-flex items-center gap-1 rounded-full bg-zinc-900 px-2.5 py-0.5 text-[11px] font-bold text-white">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#FF4D94]" />
+              Super Admin
+            </span>
+            <p className="mt-1.5 truncate text-xs text-zinc-500">
+              {session.email}
+            </p>
+          </div>
+
+          <nav className="space-y-1 p-3" aria-label="Super Admin Navigation">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("verification");
+                setSidebarOpen(false);
+              }}
+              className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                activeTab === "verification"
+                  ? "bg-rose-50 text-[#E11D48]"
+                  : "text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <Clock className="h-4 w-4" />
+                <span>New Verification</span>
+              </span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-xs font-bold ${
+                  pendingRestaurantsCount > 0
+                    ? "bg-amber-100 text-amber-800"
+                    : "bg-white text-zinc-600 shadow-2xs"
+                }`}
+              >
+                {pendingRestaurantsCount}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("restaurants");
+                setSidebarOpen(false);
+              }}
+              className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                activeTab === "restaurants"
+                  ? "bg-rose-50 text-[#E11D48]"
+                  : "text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <Store className="h-4 w-4" />
+                <span>All Restaurants</span>
+              </span>
+              <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold shadow-2xs">
+                {restaurants.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("subscriptions");
+                setSidebarOpen(false);
+              }}
+              className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                activeTab === "subscriptions"
+                  ? "bg-rose-50 text-[#E11D48]"
+                  : "text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <CreditCard className="h-4 w-4" />
+                <span>Subscriptions</span>
+              </span>
+              <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold shadow-2xs">
+                {subscriptions.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("promotions");
+                setSidebarOpen(false);
+              }}
+              className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                activeTab === "promotions"
+                  ? "bg-rose-50 text-[#E11D48]"
+                  : "text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <Megaphone className="h-4 w-4" />
+                <span>Promotions &amp; Ads</span>
+              </span>
+              <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold shadow-2xs">
+                {promotions.length}
+              </span>
+            </button>
+
+            <div className="my-3 border-t border-zinc-100" />
+
+            <Link
+              href="/"
+              className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-100"
+            >
+              <ExternalLink className="h-4 w-4" />
+              <span>View Marketplace</span>
+            </Link>
+          </nav>
+        </div>
+
+        <div className="border-t border-zinc-100 p-3">
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-[#E11D48] transition hover:bg-rose-50"
+          >
+            <LogOut className="h-4 w-4" />
+            <span>Log out</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 bg-white px-4 py-3 lg:px-8">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open sidebar"
+              className="rounded-lg border border-zinc-200 p-2 text-zinc-700 hover:bg-zinc-50 lg:hidden"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <h1 className="text-base font-extrabold text-zinc-900 sm:text-lg">
+              {activeTab === "verification"
+                ? "New Restaurant Verification"
+                : activeTab === "restaurants"
+                ? "All Restaurants"
+                : activeTab === "subscriptions"
+                ? "Monthly Subscriptions"
+                : "Promotions & Sponsor Ads"}
+            </h1>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setAutoRefresh((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                autoRefresh
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  : "border-zinc-200 bg-white text-zinc-600"
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  autoRefresh ? "animate-pulse bg-emerald-500" : "bg-zinc-400"
+                }`}
+              />
+              <span>Live 10s</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const next = !soundEnabled;
+                setSoundEnabled(next);
+                if (next) playAdminAlertChime();
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                soundEnabled
+                  ? "border-amber-200 bg-amber-50 text-[#B45309]"
+                  : "border-zinc-200 bg-white text-zinc-500"
+              }`}
+            >
+              {soundEnabled ? (
+                <Volume2 className="h-3.5 w-3.5" />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5" />
+              )}
+              <span>{soundEnabled ? "Sound ON" : "Muted"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleRefresh()}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+              />
+              <span>Refresh</span>
+            </button>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 lg:px-8">
+          {newRestaurantToast && (
+            <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-bold text-[#B45309]">
+              <Bell className="h-4 w-4 text-[#E11D48]" />
+              <span>New restaurant registered! Review and approve below.</span>
+            </div>
+          )}
+
+          {/* Stats Row */}
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+              <p className="text-xs font-medium text-zinc-500">
+                Total Restaurants
+              </p>
+              <p className="mt-1 text-2xl font-extrabold text-zinc-900">
+                {restaurants.length}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-amber-200 bg-white p-4">
+              <p className="text-xs font-medium text-amber-700">
+                Pending Approval
+              </p>
+              <p className="mt-1 text-2xl font-extrabold text-amber-600">
+                {pendingRestaurantsCount}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-emerald-200 bg-white p-4">
+              <p className="text-xs font-medium text-emerald-700">
+                Live Approved
+              </p>
+              <p className="mt-1 text-2xl font-extrabold text-emerald-600">
+                {activeRestaurantsCount}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-rose-200 bg-white p-4">
+              <p className="text-xs font-medium text-[#E11D48]">
+                Active Sponsor Ads
+              </p>
+              <p className="mt-1 text-2xl font-extrabold text-[#E11D48]">
+                {sponsoredCount}
+              </p>
+            </div>
+          </div>
+
+          {error && (
+            <p className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+              {error}
+            </p>
+          )}
+
+          {/* TAB 1: NEW VERIFICATION */}
+          {activeTab === "verification" && (
+            <div className="mt-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-zinc-700">
+                  Pending Approval ({pendingRestaurantsCount})
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("restaurants")}
+                  className="text-xs font-semibold text-[#E11D48] hover:underline"
+                >
+                  View All Restaurants →
+                </button>
+              </div>
+
+              <div className="mt-4">
+                {loading ? (
+                  <div className="flex justify-center py-12">
+                    <div className="h-9 w-9 animate-spin rounded-full border-4 border-zinc-200 border-t-[#E11D48]" />
+                  </div>
+                ) : pendingRestaurants.length === 0 ? (
+                  <div className="rounded-2xl border border-zinc-200 bg-white p-10 text-center text-sm text-zinc-500">
+                    All caught up! No new restaurants waiting for verification.
+                  </div>
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {pendingRestaurants.map((restaurant) =>
+                      renderRestaurantCard(restaurant)
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: ALL RESTAURANTS */}
+          {activeTab === "restaurants" && (
+            <div className="mt-6">
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    { id: "all", label: "All" },
+                    { id: "active", label: "Approved" },
+                    { id: "pending", label: "Pending" },
+                    { id: "sponsored", label: "Sponsored" },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setStatusFilter(f.id)}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                      statusFilter === f.id
+                        ? "bg-[#E11D48] text-white"
+                        : "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-4">
+                {loading ? (
+                  <div className="flex justify-center py-12">
+                    <div className="h-9 w-9 animate-spin rounded-full border-4 border-zinc-200 border-t-[#E11D48]" />
+                  </div>
+                ) : filteredRestaurants.length === 0 ? (
+                  <div className="rounded-2xl border border-zinc-200 bg-white p-10 text-center text-sm text-zinc-500">
+                    No restaurants in this filter.
+                  </div>
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {filteredRestaurants.map((restaurant) =>
+                      renderRestaurantCard(restaurant)
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: SUBSCRIPTION REQUESTS */}
+          {activeTab === "subscriptions" && (
+            <div className="mt-6 space-y-3">
+              {subscriptions.length === 0 ? (
+                <div className="rounded-2xl border border-zinc-200 bg-white p-10 text-center text-sm text-zinc-500">
+                  No subscription renewal requests yet.
+                </div>
+              ) : (
+                subscriptions.map((req) => (
+                  <div
+                    key={req.id}
+                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-5"
+                  >
+                    <div>
+                      <p className="text-sm font-bold text-zinc-900">
+                        {req.restaurantName}{" "}
+                        <span className="text-xs font-medium text-zinc-500">
+                          ({req.areaName})
+                        </span>
+                      </p>
+                      <p className="mt-1 text-xs text-zinc-600">
+                        TxID:{" "}
+                        <strong className="font-mono">
+                          {req.transactionId}
+                        </strong>{" "}
+                        • Rs. {req.amountPkr.toLocaleString()} •{" "}
+                        <span className="font-bold uppercase">{req.status}</span>
+                      </p>
+                    </div>
+
+                    {req.status === "pending" && (
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={busyId === req.id}
+                          onClick={() =>
+                            void handleRequestAction(
+                              "subscription",
+                              req.id,
+                              "approve"
+                            )
+                          }
+                          className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === req.id}
+                          onClick={() =>
+                            void handleRequestAction(
+                              "subscription",
+                              req.id,
+                              "reject"
+                            )
+                          }
+                          className="rounded-xl border border-zinc-200 px-3.5 py-2 text-xs font-semibold text-zinc-600 hover:bg-zinc-100"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: PROMOTION / SPONSOR AD REQUESTS */}
+          {activeTab === "promotions" && (
+            <div className="mt-6 space-y-3">
+              {promotions.length === 0 ? (
+                <div className="rounded-2xl border border-zinc-200 bg-white p-10 text-center text-sm text-zinc-500">
+                  No sponsor ad requests yet.
+                </div>
+              ) : (
+                promotions.map((req) => (
+                  <div
+                    key={req.id}
+                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-5"
+                  >
+                    <div>
+                      <p className="text-sm font-bold text-zinc-900">
+                        {req.restaurantName}{" "}
+                        <span className="text-xs font-medium text-zinc-500">
+                          ({req.areaName})
+                        </span>
+                      </p>
+                      <p className="mt-1 text-xs text-zinc-600">
+                        TxID:{" "}
+                        <strong className="font-mono">
+                          {req.transactionId}
+                        </strong>{" "}
+                        • {req.days} Days (Rs.{" "}
+                        {req.amountPkr.toLocaleString()}) •{" "}
+                        <span className="font-bold uppercase">{req.status}</span>
+                      </p>
+                    </div>
+
+                    {req.status === "pending" && (
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={busyId === req.id}
+                          onClick={() =>
+                            void handleRequestAction(
+                              "promotion",
+                              req.id,
+                              "approve"
+                            )
+                          }
+                          className="rounded-xl bg-[#E11D48] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#BE123C]"
+                        >
+                          Approve &amp; Activate Ad
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === req.id}
+                          onClick={() =>
+                            void handleRequestAction(
+                              "promotion",
+                              req.id,
+                              "reject"
+                            )
+                          }
+                          className="rounded-xl border border-zinc-200 px-3.5 py-2 text-xs font-semibold text-zinc-600 hover:bg-zinc-100"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}

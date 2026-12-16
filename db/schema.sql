@@ -1,0 +1,236 @@
+-- Zeelema PostgreSQL Schema (100% Standard PostgreSQL, no vendor lock-in)
+-- Run this once on your PostgreSQL database.
+
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- 1. Areas / Cities (e.g., Sohawa, Gujar Khan)
+CREATE TABLE IF NOT EXISTS areas (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name VARCHAR(100) NOT NULL UNIQUE,
+  slug VARCHAR(100) NOT NULL UNIQUE,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 2. Restaurants (public listing + sponsor ad status)
+CREATE TABLE IF NOT EXISTS restaurants (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  area_id UUID NOT NULL REFERENCES areas(id) ON DELETE RESTRICT,
+  name VARCHAR(150) NOT NULL,
+  slug VARCHAR(160) NOT NULL UNIQUE,
+  phone VARCHAR(30) NOT NULL,
+  delivery_time_mins SMALLINT NOT NULL DEFAULT 30 CHECK (delivery_time_mins > 0 AND delivery_time_mins <= 180),
+  delivery_fee_pkr INTEGER NOT NULL DEFAULT 0 CHECK (delivery_fee_pkr >= 0),
+  min_order_pkr INTEGER NOT NULL DEFAULT 0 CHECK (min_order_pkr >= 0),
+  is_open BOOLEAN NOT NULL DEFAULT TRUE,
+  offer_text VARCHAR(120),
+  logo_url TEXT,
+  banner_url TEXT,
+  rating NUMERIC(2, 1) NOT NULL DEFAULT 4.5 CHECK (rating >= 0 AND rating <= 5),
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  is_sponsored BOOLEAN NOT NULL DEFAULT FALSE,
+  sponsor_expires_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_restaurants_area_active
+  ON restaurants (area_id, is_active);
+
+CREATE INDEX IF NOT EXISTS idx_restaurants_sponsored
+  ON restaurants (area_id, is_sponsored, sponsor_expires_at);
+
+-- 3. Restaurant Panel Users (kept separate from public restaurant data for security)
+CREATE TABLE IF NOT EXISTS restaurant_users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+  email VARCHAR(255) NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  role VARCHAR(30) NOT NULL DEFAULT 'owner' CHECK (role IN ('owner', 'staff')),
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_restaurant_users_restaurant_id
+  ON restaurant_users (restaurant_id);
+
+-- 4. Restaurant Categories & Menu Items
+CREATE TABLE IF NOT EXISTS restaurant_categories (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+  name VARCHAR(60) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (restaurant_id, name)
+);
+
+CREATE TABLE IF NOT EXISTS menu_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+  name VARCHAR(150) NOT NULL,
+  category VARCHAR(60) NOT NULL,
+  price_pkr INTEGER NOT NULL CHECK (price_pkr >= 0),
+  description VARCHAR(300),
+  image_url TEXT,
+  is_deal BOOLEAN NOT NULL DEFAULT FALSE,
+  addons_config JSONB NOT NULL DEFAULT '{}'::jsonb,
+  is_available BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_menu_items_restaurant_available
+  ON menu_items (restaurant_id, is_available);
+
+CREATE INDEX IF NOT EXISTS idx_areas_active_name
+  ON areas (is_active, name);
+
+CREATE INDEX IF NOT EXISTS idx_restaurants_active_sort
+  ON restaurants (is_active, is_sponsored DESC, rating DESC, name ASC);
+
+CREATE INDEX IF NOT EXISTS idx_menu_items_rest_avail_cat
+  ON menu_items (restaurant_id, is_available, category, name);
+
+-- 5. Orders (Cash on Delivery + Self-Delivery by restaurant)
+CREATE TABLE IF NOT EXISTS orders (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID NOT NULL REFERENCES restaurants(id) ON DELETE RESTRICT,
+  order_code VARCHAR(20) NOT NULL UNIQUE,
+  customer_name VARCHAR(120) NOT NULL,
+  customer_phone VARCHAR(30) NOT NULL,
+  delivery_address VARCHAR(400) NOT NULL,
+  notes VARCHAR(300),
+  delivery_fee_pkr INTEGER NOT NULL DEFAULT 0 CHECK (delivery_fee_pkr >= 0),
+  discount_pkr INTEGER NOT NULL DEFAULT 0 CHECK (discount_pkr >= 0),
+  promo_code VARCHAR(32),
+  total_pkr INTEGER NOT NULL CHECK (total_pkr >= 0),
+  status VARCHAR(30) NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'accepted', 'preparing', 'out_for_delivery', 'delivered', 'cancelled')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_orders_restaurant_status_created
+  ON orders (restaurant_id, status, created_at DESC);
+
+-- 6. Order Items (stores price/name snapshot at order time)
+CREATE TABLE IF NOT EXISTS order_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  menu_item_id UUID REFERENCES menu_items(id) ON DELETE SET NULL,
+  item_name VARCHAR(150) NOT NULL,
+  unit_price_pkr INTEGER NOT NULL CHECK (unit_price_pkr >= 0),
+  quantity SMALLINT NOT NULL CHECK (quantity > 0 AND quantity <= 100)
+);
+
+CREATE INDEX IF NOT EXISTS idx_order_items_order_id
+  ON order_items (order_id);
+
+-- 6B. Promo / Coupon Codes
+CREATE TABLE IF NOT EXISTS promo_codes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID REFERENCES restaurants(id) ON DELETE CASCADE,
+  code VARCHAR(32) NOT NULL,
+  discount_type VARCHAR(10) NOT NULL CHECK (discount_type IN ('flat', 'percent')),
+  discount_value INTEGER NOT NULL CHECK (discount_value > 0),
+  min_order_pkr INTEGER NOT NULL DEFAULT 0 CHECK (min_order_pkr >= 0),
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  expires_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (restaurant_id, code)
+);
+
+-- 7. Monthly Subscription Requests (Rs. 1,500/month after free launch)
+CREATE TABLE IF NOT EXISTS subscription_requests (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+  amount_pkr INTEGER NOT NULL DEFAULT 1500 CHECK (amount_pkr > 0),
+  transaction_id VARCHAR(80) NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'approved', 'rejected')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_subscription_requests_restaurant
+  ON subscription_requests (restaurant_id, created_at DESC);
+
+-- 8. Location-Based Sponsor Ad / Promotion Requests
+CREATE TABLE IF NOT EXISTS promotion_requests (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+  package_key VARCHAR(20) NOT NULL CHECK (package_key IN ('3days', '6days')),
+  days SMALLINT NOT NULL CHECK (days IN (3, 6)),
+  amount_pkr INTEGER NOT NULL CHECK (amount_pkr > 0),
+  transaction_id VARCHAR(80) NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'active', 'expired', 'rejected')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_promotion_requests_restaurant
+  ON promotion_requests (restaurant_id, created_at DESC);
+
+-- 9. Customer Accounts
+CREATE TABLE IF NOT EXISTS customers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name VARCHAR(120) NOT NULL,
+  phone VARCHAR(30) NOT NULL,
+  email VARCHAR(255) NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  default_address VARCHAR(400),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE orders
+  ADD COLUMN IF NOT EXISTS customer_id UUID REFERENCES customers(id) ON DELETE SET NULL;
+
+ALTER TABLE menu_items
+  ADD COLUMN IF NOT EXISTS image_url TEXT;
+
+ALTER TABLE restaurants
+  ADD COLUMN IF NOT EXISTS full_address VARCHAR(400);
+
+ALTER TABLE restaurants
+  ADD COLUMN IF NOT EXISTS opening_time VARCHAR(5) NOT NULL DEFAULT '11:00';
+
+ALTER TABLE restaurants
+  ADD COLUMN IF NOT EXISTS closing_time VARCHAR(5) NOT NULL DEFAULT '01:00';
+
+ALTER TABLE restaurants
+  ADD COLUMN IF NOT EXISTS enforce_schedule BOOLEAN NOT NULL DEFAULT FALSE;
+
+ALTER TABLE orders
+  ADD COLUMN IF NOT EXISTS is_saved BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE INDEX IF NOT EXISTS idx_orders_restaurant_created
+  ON orders (restaurant_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_orders_restaurant_saved
+  ON orders (restaurant_id, created_at DESC)
+  WHERE is_saved = TRUE;
+
+-- 10. Customer Reviews & Ratings
+CREATE TABLE IF NOT EXISTS reviews (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+  customer_name VARCHAR(120) NOT NULL,
+  rating SMALLINT NOT NULL CHECK (rating >= 1 AND rating <= 5),
+  comment VARCHAR(400),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_reviews_restaurant_created
+  ON reviews (restaurant_id, created_at DESC);
+
+-- 11. 4-Digit OTP Verifications (Email & WhatsApp)
+CREATE TABLE IF NOT EXISTS otp_verifications (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  channel VARCHAR(20) NOT NULL CHECK (channel IN ('email', 'whatsapp')),
+  target VARCHAR(255) NOT NULL,
+  code_hash TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  attempts SMALLINT NOT NULL DEFAULT 0,
+  verified_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_otp_channel_target_created
+  ON otp_verifications (channel, target, created_at DESC);

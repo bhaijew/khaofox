@@ -1,0 +1,2552 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  BadgePercent,
+  Bike,
+  Check,
+  ChevronDown,
+  Clock,
+  Flame,
+  Globe,
+  Heart,
+  LocateFixed,
+  Lock,
+  LogOut,
+  MapPin,
+  MessageCircle,
+  Phone,
+  Search,
+  ShoppingBag,
+  Star,
+  Store,
+  User,
+  X,
+} from "lucide-react";
+import type { CustomerPastOrder } from "@/app/api/customer/me/route";
+import type { AreaOption, PublicRestaurant } from "@/lib/restaurants";
+import {
+  computeEffectiveIsOpen,
+  formatStoreHours,
+} from "@/lib/store-hours";
+
+interface ZeelemaHomeProps {
+  initialRestaurants: PublicRestaurant[];
+  areas: AreaOption[];
+}
+
+const CATEGORIES = [
+  { id: "All", label: "All", image: "/categories/all.jpg" },
+  { id: "Biryani", label: "Biryani", image: "/categories/biryani.jpg" },
+  { id: "Zinger", label: "Zinger", image: "/categories/zinger.jpg" },
+  { id: "Pizza", label: "Pizza", image: "/categories/pizza.jpg" },
+  { id: "Karahi", label: "Karahi", image: "/categories/karahi.jpg" },
+  { id: "BBQ", label: "BBQ", image: "/categories/bbq.jpg" },
+  { id: "Chai", label: "Chai", image: "/categories/chai.jpg" },
+  { id: "Desserts", label: "Desserts", image: "/categories/desserts.jpg" },
+] as const;
+
+const COPY = {
+  en: {
+    tagline: "Dil Se, Ghar Tak",
+    newAddress: "New address",
+    selectAddress: "Select your area",
+    login: "Log in",
+    signup: "Sign up for free delivery",
+    langCode: "EN",
+    heroBadge: "Khaofox • Cash on Delivery",
+    heroTitlePrefix: "Order with",
+    heroTitleBrand: "Khaofox",
+    heroSubtitle:
+      "Dil Se, Ghar Tak — Fresh Biryani, Zinger, Pizza & Karahi delivered straight from your favorite local restaurants.",
+    findFood: "Find Food",
+    cravingTitle: "What are you craving?",
+    popularTitle: "Popular Restaurants",
+    allRestaurantsTitle: "All Restaurants",
+    fastDelivery: "20–35 min local delivery",
+    codHighlight: "Pay Cash on Delivery",
+    localTop: "Top local kitchens",
+    searchPlaceholder: "Biryani, Zinger, Pizza Search karo...",
+    allAreas: "All Areas",
+    sponsored: "Sponsored",
+    mins: "mins",
+    codBadge: "Cash on Delivery",
+    noResults: "No restaurants found for your search.",
+    partnerNote: "Restaurant owner? Partner Dashboard coming in Step 3.",
+    footerAbout: "Local food marketplace on Khaofox. Cash on Delivery directly to the restaurant.",
+    footerCities: "Cities",
+    footerPartner: "For Restaurants",
+    footerPartnerLink: "Register as a Partner",
+    footerPartnerLogin: "Partner Login",
+    footerSponsorLink: "Sponsor Ads (Rs. 2,000 / 6 days)",
+    footerFollow: "Connect",
+    footerRights: "All rights reserved.",
+  },
+  ur: {
+    tagline: "دل سے، گھر تک",
+    newAddress: "نیا پتہ",
+    selectAddress: "اپنا علاقہ منتخب کریں",
+    login: "لاگ ان",
+    signup: "فری ڈیلیوری کے لیے سائن اپ",
+    langCode: "اردو",
+    heroBadge: "زیلیما • کیش آن ڈیلیوری",
+    heroTitlePrefix: "آرڈر کریں",
+    heroTitleBrand: "زیلیما کے ساتھ",
+    heroSubtitle:
+      "دل سے، گھر تک — اپنے قریبی ریسٹورنٹس سے تازہ بریانی، زنگر، پیزا اور کڑاہی منگوائیں۔",
+    findFood: "کھانا تلاش کریں",
+    cravingTitle: "آج کیا کھانے کا دل ہے؟",
+    popularTitle: "مشہور ریسٹورنٹس",
+    allRestaurantsTitle: "تمام ریسٹورنٹس",
+    fastDelivery: "20 سے 35 منٹ میں ڈیلیوری",
+    codHighlight: "کیش آن ڈیلیوری کی سہولت",
+    localTop: "مقامی مشہور ریسٹورنٹس",
+    searchPlaceholder: "بریانی، زنگر، پیزا سرچ کریں...",
+    allAreas: "تمام علاقے",
+    sponsored: "اسپانسرڈ",
+    mins: "منٹ",
+    codBadge: "کیش آن ڈیلیوری",
+    noResults: "اس تلاش کے لیے کوئی ریسٹورنٹ نہیں ملا۔",
+    partnerNote: "ریسٹورنٹ اونر ہیں؟ پارٹنر ڈیش بورڈ اگلے مرحلے میں شامل ہوگا۔",
+    footerAbout: "زیلیما کا مقامی فوڈ مارکیٹ پلیس — براہ راست کیش آن ڈیلیوری کے ساتھ۔",
+    footerCities: "شہر",
+    footerPartner: "ریسٹورنٹس کے لیے",
+    footerPartnerLink: "پارٹنر رجسٹریشن",
+    footerPartnerLogin: "پارٹنر لاگ ان",
+    footerSponsorLink: "اسپانسر ایڈز",
+    footerFollow: "رابطہ",
+    footerRights: "جملہ حقوق محفوظ ہیں۔",
+  },
+} as const;
+
+const RESTAURANT_IMAGE_MAP: Record<string, string> = {
+  karahi: "/categories/karahi.jpg",
+  bbq: "/categories/bbq.jpg",
+  zinger: "/categories/zinger.jpg",
+  burger: "/categories/zinger.jpg",
+  pizza: "/categories/pizza.jpg",
+  biryani: "/categories/biryani.jpg",
+  chai: "/categories/chai.jpg",
+  desserts: "/categories/desserts.jpg",
+};
+
+function getRestaurantCoverImage(categories: string[]): string {
+  for (const cat of categories) {
+    const match = RESTAURANT_IMAGE_MAP[cat.trim().toLowerCase()];
+    if (match) return match;
+  }
+  return "/categories/all.jpg";
+}
+
+function RestaurantCard({
+  restaurant,
+  minsLabel,
+  codLabel,
+  fulfillmentMode,
+}: {
+  restaurant: PublicRestaurant;
+  sponsoredLabel: string;
+  minsLabel: string;
+  codLabel: string;
+  fulfillmentMode: "delivery" | "pickup";
+}) {
+  const [liked, setLiked] = useState(false);
+  const coverImage =
+    restaurant.bannerUrl ??
+    restaurant.logoUrl ??
+    getRestaurantCoverImage(restaurant.categories);
+
+  return (
+    <Link
+      href={`/restaurants/${restaurant.areaSlug}/${restaurant.slug}?mode=${fulfillmentMode}`}
+      className="group block focus:outline-none"
+    >
+      {/* Image Container with Top-Right Favorite Heart & Bottom-Right Ad Badge */}
+      <div className="relative h-32 w-full overflow-hidden rounded-xl bg-[#F7F7F7] sm:h-36">
+        <Image
+          src={coverImage}
+          alt={restaurant.name}
+          width={360}
+          height={220}
+          unoptimized={
+            coverImage.startsWith("data:") ||
+            coverImage.startsWith("/api/media/")
+          }
+          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+        />
+
+        <button
+          type="button"
+          aria-label={`Favorite ${restaurant.name}`}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setLiked((prev) => !prev);
+          }}
+          className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-white/95 text-zinc-700 shadow-sm transition hover:scale-105"
+        >
+          <Heart
+            className={`h-3.5 w-3.5 ${
+              liked ? "fill-[#E11D48] text-[#E11D48]" : "text-zinc-700"
+            }`}
+            strokeWidth={2.2}
+          />
+        </button>
+
+        {!restaurant.isOpen && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/60 px-2 text-center">
+            <span className="rounded-full bg-white px-3 py-1 text-xs font-extrabold text-[#E11D48] shadow-sm">
+              Closed Now
+            </span>
+            <span className="rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white">
+              {formatStoreHours(restaurant.openingTime, restaurant.closingTime)}
+            </span>
+          </div>
+        )}
+
+        {restaurant.isSponsored && (
+          <span className="absolute right-2 bottom-2 rounded-md bg-black/75 px-1.5 py-0.5 text-[10px] font-bold text-white">
+            Ad
+          </span>
+        )}
+      </div>
+
+      {/* Real Info Below Image */}
+      <div className="pt-2">
+        {/* Row 1: Name + Star Rating (Review Count) */}
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="truncate text-sm font-bold text-zinc-900">
+            {restaurant.name}
+          </h3>
+          <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-bold text-zinc-900">
+            <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+            <span>{restaurant.rating.toFixed(1)}</span>
+            {restaurant.reviewCount > 0 && (
+              <span className="font-medium text-zinc-500">
+                ({restaurant.reviewCount})
+              </span>
+            )}
+          </span>
+        </div>
+
+        {/* Row 2: Time • Area • Category */}
+        <p className="mt-0.5 truncate text-[11px] font-medium text-zinc-500">
+          {fulfillmentMode === "pickup"
+            ? `Pick-up 15 min • ${restaurant.areaName}`
+            : `From ${restaurant.deliveryTimeMins} ${minsLabel} • ${restaurant.areaName}`}
+          {restaurant.categories.length > 0 &&
+            ` • ${restaurant.categories.slice(0, 2).join(", ")}`}
+        </p>
+
+        {/* Row 3: Bike + Delivery Fee / COD / Min Order */}
+        <p className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] font-semibold text-[#E11D48]">
+          <Bike className="h-3 w-3 text-zinc-500" />
+          <span>
+            {restaurant.deliveryFeePkr > 0
+              ? `Rs. ${restaurant.deliveryFeePkr} Delivery`
+              : "Free Delivery"}
+          </span>
+          <span className="text-zinc-300">•</span>
+          <span className="text-zinc-600">{codLabel}</span>
+          {restaurant.minOrderPkr > 0 && (
+            <>
+              <span className="text-zinc-300">•</span>
+              <span className="text-zinc-500">
+                Min Rs. {restaurant.minOrderPkr}
+              </span>
+            </>
+          )}
+        </p>
+
+        {/* Row 3b: Restaurant Opening & Closing Timings */}
+        <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-zinc-500">
+          <Clock className="h-3 w-3 shrink-0 text-zinc-400" />
+          <span className="truncate">
+            {formatStoreHours(restaurant.openingTime, restaurant.closingTime)}
+          </span>
+          <span className="text-zinc-300">•</span>
+          <span
+            className={`shrink-0 font-bold ${
+              restaurant.isOpen ? "text-emerald-600" : "text-[#E11D48]"
+            }`}
+          >
+            {restaurant.isOpen ? "Open" : "Closed"}
+          </span>
+        </p>
+
+        {/* Row 4: Real Offer / Deal Pill */}
+        {restaurant.offerText && (
+          <div className="mt-1">
+            <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-[#E11D48]">
+              <BadgePercent className="h-3 w-3" />
+              <span>{restaurant.offerText}</span>
+            </span>
+          </div>
+        )}
+      </div>
+    </Link>
+  );
+}
+
+export function ZeelemaHome({
+  initialRestaurants,
+  areas,
+}: ZeelemaHomeProps) {
+  const [restaurants, setRestaurants] =
+    useState<PublicRestaurant[]>(initialRestaurants);
+  const [lang, setLang] = useState<"en" | "ur">("en");
+  const [selectedArea, setSelectedArea] = useState<string>("all");
+  const [areaMenuOpen, setAreaMenuOpen] = useState(false);
+  const [detectingLocation, setDetectingLocation] = useState(false);
+  const [locationDetectNote, setLocationDetectNote] = useState<string | null>(
+    null
+  );
+
+  function selectArea(slug: string) {
+    setSelectedArea(slug);
+    setLocationDetectNote(null);
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem("zeelema_selected_area", slug);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }
+
+  function detectNearestAreaSlug(lat: number, lng: number): string {
+    // Coordinates: Sohawa (33.1333, 73.4167), Gujar Khan (33.2556, 73.3047)
+    const SOHAWA = { slug: "sohawa", lat: 33.1333, lng: 73.4167 };
+    const GUJAR_KHAN = { slug: "gujar-khan", lat: 33.2556, lng: 73.3047 };
+
+    const distSohawa = (lat - SOHAWA.lat) ** 2 + (lng - SOHAWA.lng) ** 2;
+    const distGujarKhan =
+      (lat - GUJAR_KHAN.lat) ** 2 + (lng - GUJAR_KHAN.lng) ** 2;
+
+    const preferred =
+      distSohawa <= distGujarKhan ? SOHAWA.slug : GUJAR_KHAN.slug;
+    if (areas.some((a) => a.slug === preferred)) {
+      return preferred;
+    }
+    return areas[0]?.slug ?? "all";
+  }
+
+  function handleAutoDetectLocation() {
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      setLocationDetectNote("Location detection is not supported in this browser.");
+      return;
+    }
+    setDetectingLocation(true);
+    setLocationDetectNote(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const nearestSlug = detectNearestAreaSlug(
+          pos.coords.latitude,
+          pos.coords.longitude
+        );
+        selectArea(nearestSlug);
+        setDetectingLocation(false);
+        setAreaMenuOpen(false);
+      },
+      () => {
+        setDetectingLocation(false);
+        setLocationDetectNote(
+          "Could not access GPS. Please select Sohawa or Gujar Khan manually."
+        );
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 300_000 }
+    );
+  }
+
+  useEffect(() => {
+    let active = true;
+    const saved =
+      typeof window !== "undefined"
+        ? window.localStorage.getItem("zeelema_selected_area")
+        : null;
+
+    if (
+      saved &&
+      (saved === "all" || areas.some((a) => a.slug === saved))
+    ) {
+      Promise.resolve().then(() => {
+        if (active) setSelectedArea(saved);
+      });
+      return () => {
+        active = false;
+      };
+    }
+
+    if (typeof navigator !== "undefined" && "geolocation" in navigator) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (!active) return;
+          const nearestSlug = detectNearestAreaSlug(
+            pos.coords.latitude,
+            pos.coords.longitude
+          );
+          setSelectedArea(nearestSlug);
+          try {
+            window.localStorage.setItem("zeelema_selected_area", nearestSlug);
+          } catch {
+            // Ignore
+          }
+        },
+        () => {
+          // Keep "all" silently if user denies or GPS unavailable
+        },
+        { enableHighAccuracy: false, timeout: 6000, maximumAge: 300_000 }
+      );
+    }
+
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [areas]);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authStep, setAuthStep] = useState<
+    | "welcome"
+    | "email"
+    | "email_otp"
+    | "login"
+    | "signup"
+    | "whatsapp_phone"
+    | "whatsapp_otp"
+    | "whatsapp_profile"
+  >("welcome");
+  const [otpCode, setOtpCode] = useState("");
+  const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
+  const [authMode, setAuthMode] = useState<"login" | "signup">("login");
+  const [customerUser, setCustomerUser] = useState<{
+    customerId: string;
+    name: string;
+    phone: string;
+    email: string;
+    defaultAddress: string | null;
+  } | null>(null);
+  const [pastOrders, setPastOrders] = useState<CustomerPastOrder[]>([]);
+  const [ordersModalOpen, setOrdersModalOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authName, setAuthName] = useState("");
+  const [authPhone, setAuthPhone] = useState("");
+  const [authAddress, setAuthAddress] = useState("");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string>("All");
+  const [fulfillmentMode, setFulfillmentMode] = useState<"delivery" | "pickup">(
+    "delivery"
+  );
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const areaDropdownRef = useRef<HTMLDivElement>(null);
+  const userDropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/customer/me", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((data: {
+        customer?: {
+          customerId: string;
+          name: string;
+          phone: string;
+          email: string;
+          defaultAddress: string | null;
+        } | null;
+        orders?: CustomerPastOrder[];
+      }) => {
+        if (!active) return;
+        setCustomerUser(data.customer ?? null);
+        setPastOrders(data.orders ?? []);
+      })
+      .catch(() => {
+        // Ignore
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    function handleOutsideClick(e: MouseEvent) {
+      if (
+        areaDropdownRef.current &&
+        !areaDropdownRef.current.contains(e.target as Node)
+      ) {
+        setAreaMenuOpen(false);
+      }
+      if (
+        userDropdownRef.current &&
+        !userDropdownRef.current.contains(e.target as Node)
+      ) {
+        setUserMenuOpen(false);
+      }
+    }
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setAreaMenuOpen(false);
+        setUserMenuOpen(false);
+        setAuthModalOpen(false);
+        setOrdersModalOpen(false);
+        setProfileModalOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+
+  const selectedAreaLabel =
+    selectedArea === "all"
+      ? COPY[lang].selectAddress
+      : areas.find((a) => a.slug === selectedArea)?.name ??
+        COPY[lang].selectAddress;
+
+  async function handleCustomerAuthSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError(null);
+    setAuthSubmitting(true);
+
+    try {
+      const endpoint =
+        authMode === "signup"
+          ? "/api/customer/register"
+          : "/api/customer/login";
+      const payload =
+        authMode === "signup"
+          ? {
+              name: authName,
+              phone: authPhone,
+              email: authEmail,
+              password: authPassword,
+              defaultAddress: authAddress,
+            }
+          : { email: authEmail, password: authPassword };
+
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = (await response.json()) as {
+        ok?: boolean;
+        error?: string;
+        customer?: {
+          customerId: string;
+          name: string;
+          phone: string;
+          email: string;
+          defaultAddress: string | null;
+        };
+      };
+
+      if (!response.ok || !data.ok || !data.customer) {
+        setAuthError(data.error ?? "Authentication failed.");
+        return;
+      }
+
+      setCustomerUser(data.customer);
+      setAuthModalOpen(false);
+
+      // Refresh customer orders history
+      const meRes = await fetch("/api/customer/me", { cache: "no-store" });
+      if (meRes.ok) {
+        const meData = (await meRes.json()) as {
+          orders?: CustomerPastOrder[];
+        };
+        setPastOrders(meData.orders ?? []);
+      }
+    } catch {
+      setAuthError("Network error. Please try again.");
+    } finally {
+      setAuthSubmitting(false);
+    }
+  }
+
+  async function handleCustomerLogout() {
+    await fetch("/api/customer/logout", { method: "POST" });
+    setCustomerUser(null);
+    setPastOrders([]);
+    setOrdersModalOpen(false);
+  }
+
+  const t = COPY[lang];
+
+  useEffect(() => {
+    setRestaurants(initialRestaurants);
+  }, [initialRestaurants]);
+
+  // Real-time restaurant Open/Close & Timings sync (SSE + visibility fallback — zero page refresh!)
+  useEffect(() => {
+    let active = true;
+
+    type StatusItem = {
+      id: string;
+      slug: string;
+      manualIsOpen: boolean;
+      isOpen: boolean;
+      openingTime: string;
+      closingTime: string;
+      enforceSchedule: boolean;
+    };
+
+    const applyUpdates = (items: StatusItem[]) => {
+      if (!active || items.length === 0) return;
+      const bySlug = new Map(items.map((x) => [x.slug.toLowerCase(), x]));
+      setRestaurants((prev) =>
+        prev.map((r) => {
+          const upd = bySlug.get(r.slug.toLowerCase());
+          if (!upd) return r;
+          return {
+            ...r,
+            manualIsOpen: upd.manualIsOpen,
+            openingTime: upd.openingTime,
+            closingTime: upd.closingTime,
+            enforceSchedule: upd.enforceSchedule,
+            isOpen: computeEffectiveIsOpen({
+              manualIsOpen: upd.manualIsOpen,
+              openingTime: upd.openingTime,
+              closingTime: upd.closingTime,
+              enforceSchedule: upd.enforceSchedule,
+            }),
+          };
+        })
+      );
+    };
+
+    const fetchStatusSnapshot = async () => {
+      try {
+        const res = await fetch("/api/restaurants/status", {
+          cache: "no-store",
+        });
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as { restaurants?: StatusItem[] };
+        if (data.restaurants) applyUpdates(data.restaurants);
+      } catch {
+        // Ignore transient errors
+      }
+    };
+
+    let es: EventSource | null = null;
+    if (typeof EventSource !== "undefined") {
+      es = new EventSource("/api/restaurants/status/stream");
+      es.addEventListener("snapshot", (ev) => {
+        try {
+          const parsed = JSON.parse((ev as MessageEvent).data) as {
+            restaurants?: StatusItem[];
+          };
+          if (parsed.restaurants) applyUpdates(parsed.restaurants);
+        } catch {
+          // Ignore
+        }
+      });
+      es.addEventListener("status", (ev) => {
+        try {
+          const parsed = JSON.parse((ev as MessageEvent).data) as StatusItem;
+          if (parsed?.slug) applyUpdates([parsed]);
+        } catch {
+          // Ignore
+        }
+      });
+    }
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void fetchStatusSnapshot();
+      }
+    };
+    window.addEventListener("focus", handleVisibility);
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    // Light fallback & schedule-clock tick every 15s (works on serverless too)
+    const fallbackTimer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      setRestaurants((prev) =>
+        prev.map((r) => ({
+          ...r,
+          isOpen: computeEffectiveIsOpen({
+            manualIsOpen: r.manualIsOpen,
+            openingTime: r.openingTime,
+            closingTime: r.closingTime,
+            enforceSchedule: r.enforceSchedule,
+          }),
+        }))
+      );
+      if (!es || es.readyState === EventSource.CLOSED) {
+        void fetchStatusSnapshot();
+      }
+    }, 15_000);
+
+    return () => {
+      active = false;
+      es?.close();
+      window.removeEventListener("focus", handleVisibility);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.clearInterval(fallbackTimer);
+    };
+  }, []);
+
+  const filteredRestaurants = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+
+    return restaurants.filter((restaurant) => {
+      if (selectedArea !== "all" && restaurant.areaSlug !== selectedArea) {
+        return false;
+      }
+
+      if (
+        selectedCategory !== "All" &&
+        !restaurant.categories.some(
+          (c) => c.toLowerCase() === selectedCategory.toLowerCase()
+        )
+      ) {
+        return false;
+      }
+
+      if (!q) return true;
+
+      const haystack = [
+        restaurant.name,
+        restaurant.areaName,
+        restaurant.offerText ?? "",
+        ...restaurant.categories,
+      ]
+        .join(" ")
+        .toLowerCase();
+
+      return haystack.includes(q);
+    });
+  }, [restaurants, selectedArea, selectedCategory, searchQuery]);
+
+
+  return (
+    <div
+      dir={lang === "ur" ? "rtl" : "ltr"}
+      className="min-h-screen overflow-x-hidden bg-white text-zinc-900"
+    >
+      {/* Top Navbar (Foodpanda-style clean white header with real Lucide icons) */}
+      <header className="sticky top-0 z-20 border-b border-zinc-200/80 bg-white shadow-2xs">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-1.5 px-2.5 py-2 sm:gap-4 sm:px-4 sm:py-3">
+          {/* Left: Khaofox Mascot Brand Logo */}
+          <a href="#" className="flex shrink-0 items-center">
+            <Image
+              src="/khaofox-logo.png"
+              alt="Khaofox"
+              width={180}
+              height={56}
+              priority
+              className="h-12 w-auto object-contain"
+            />
+          </a>
+
+          {/* Center: Custom Beautiful Area Dropdown */}
+          <div ref={areaDropdownRef} className="relative hidden md:block">
+            <button
+              type="button"
+              onClick={() => setAreaMenuOpen((prev) => !prev)}
+              aria-expanded={areaMenuOpen}
+              className="flex items-center gap-2 rounded-full border border-zinc-200 bg-zinc-50/80 px-4 py-2 text-sm transition hover:border-amber-300 hover:bg-amber-50/40"
+            >
+              <MapPin className="h-4 w-4 shrink-0 text-[#E11D48]" strokeWidth={2.2} />
+              <span className="font-bold text-zinc-900">{t.newAddress}</span>
+              <span className="text-zinc-300">|</span>
+              <span className="font-medium text-zinc-600">{selectedAreaLabel}</span>
+              <ChevronDown
+                className={`h-4 w-4 text-[#E11D48] transition-transform ${
+                  areaMenuOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
+            {areaMenuOpen && (
+              <div className="absolute top-full left-0 z-40 mt-2 w-72 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-xl">
+                <button
+                  type="button"
+                  onClick={handleAutoDetectLocation}
+                  disabled={detectingLocation}
+                  className="mb-1 flex w-full items-center gap-2 rounded-xl bg-rose-50 px-3 py-2.5 text-left text-xs font-bold text-[#E11D48] transition hover:bg-rose-100 disabled:opacity-60"
+                >
+                  <LocateFixed
+                    className={`h-4 w-4 shrink-0 ${
+                      detectingLocation ? "animate-spin" : ""
+                    }`}
+                  />
+                  <span>
+                    {detectingLocation
+                      ? "Detecting your city..."
+                      : "Auto-detect my location (GPS)"}
+                  </span>
+                </button>
+                {locationDetectNote && (
+                  <p className="px-3 py-1.5 text-[11px] font-medium text-amber-700">
+                    {locationDetectNote}
+                  </p>
+                )}
+                <p className="px-3 py-2 text-[11px] font-bold tracking-wider text-zinc-400 uppercase">
+                  {t.selectAddress}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    selectArea("all");
+                    setAreaMenuOpen(false);
+                  }}
+                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
+                    selectedArea === "all"
+                      ? "bg-rose-50 text-[#E11D48]"
+                      : "text-zinc-700 hover:bg-zinc-50"
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <MapPin className="h-4 w-4" />
+                    <span>{t.allAreas}</span>
+                  </span>
+                  {selectedArea === "all" && <Check className="h-4 w-4" />}
+                </button>
+                {areas.map((area) => {
+                  const active = selectedArea === area.slug;
+                  return (
+                    <button
+                      key={area.slug}
+                      type="button"
+                      onClick={() => {
+                        selectArea(area.slug);
+                        setAreaMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
+                        active
+                          ? "bg-rose-50 text-[#E11D48]"
+                          : "text-zinc-700 hover:bg-zinc-50"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <MapPin className="h-4 w-4" />
+                        <span>{area.name}</span>
+                      </span>
+                      {active && <Check className="h-4 w-4" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Right: Log in, Sign up (when logged out), Language, Account Icon Dropdown */}
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+            {!customerUser && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode("login");
+                    setAuthStep("welcome");
+                    setAuthError(null);
+                    setAuthModalOpen(true);
+                  }}
+                  className="inline-flex rounded-lg border border-zinc-300 bg-white px-2 py-1 text-[11px] font-semibold text-zinc-800 transition hover:bg-zinc-50 sm:px-4 sm:py-1.5 sm:text-sm"
+                >
+                  {t.login}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode("signup");
+                    setAuthStep("welcome");
+                    setAuthError(null);
+                    setAuthModalOpen(true);
+                  }}
+                  className="inline-flex rounded-lg bg-[#E11D48] px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-[#BE123C] sm:px-4 sm:py-1.5 sm:text-sm"
+                >
+                  <span className="lg:hidden">Join</span>
+                  <span className="hidden lg:inline">{t.signup}</span>
+                </button>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setLang((prev) => (prev === "en" ? "ur" : "en"))}
+              className="flex items-center gap-1 rounded-lg px-1.5 py-1 text-[11px] font-semibold text-zinc-800 transition hover:bg-zinc-100 sm:gap-1.5 sm:px-2 sm:py-1.5 sm:text-sm"
+              aria-label="Toggle language"
+            >
+              <Globe className="h-3.5 w-3.5 text-zinc-700 sm:h-4 sm:w-4" strokeWidth={2} />
+              <span>{t.langCode}</span>
+              <ChevronDown className="hidden h-3.5 w-3.5 text-[#E11D48] sm:inline sm:h-4 sm:w-4" strokeWidth={2.5} />
+            </button>
+
+            <div ref={userDropdownRef} className="relative">
+              <button
+                type="button"
+                aria-label="Account"
+                aria-expanded={customerUser ? userMenuOpen : undefined}
+                onClick={() => {
+                  if (customerUser) {
+                    setUserMenuOpen((prev) => !prev);
+                  } else {
+                    setAuthMode("login");
+                    setAuthStep("welcome");
+                    setAuthError(null);
+                    setAuthModalOpen(true);
+                  }
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-rose-50 text-[#E11D48] transition hover:bg-rose-100 sm:h-9 sm:w-9"
+              >
+                <User className="h-4 w-4 sm:h-4.5 sm:w-4.5" strokeWidth={2.2} />
+              </button>
+
+              {customerUser && userMenuOpen && (
+                <div className="absolute right-0 top-full z-40 mt-2 w-56 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-xl">
+                  <div className="border-b border-zinc-100 px-3 py-2">
+                    <p className="truncate text-xs font-extrabold text-zinc-900">
+                      {customerUser.name}
+                    </p>
+                    <p className="truncate text-[11px] text-zinc-500">
+                      {customerUser.phone}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileModalOpen(true);
+                      setUserMenuOpen(false);
+                    }}
+                    className="mt-1 flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
+                  >
+                    <User className="h-4 w-4 text-[#E11D48]" />
+                    <span>Profile</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOrdersModalOpen(true);
+                      setUserMenuOpen(false);
+                    }}
+                    className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <ShoppingBag className="h-4 w-4 text-[#E11D48]" />
+                      <span>Order History</span>
+                    </span>
+                    <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-[#E11D48]">
+                      {pastOrders.length}
+                    </span>
+                  </button>
+
+                  <div className="my-1 border-t border-zinc-100" />
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      void handleCustomerLogout();
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#E11D48] transition hover:bg-rose-50"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span>Logout</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Mobile Area Selector Row */}
+        <div className="flex items-center gap-2 border-t border-zinc-100 px-3 py-2 md:hidden">
+          <button
+            type="button"
+            onClick={handleAutoDetectLocation}
+            disabled={detectingLocation}
+            aria-label="Auto-detect location"
+            title="Auto-detect location"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-rose-50 text-[#E11D48]"
+          >
+            <LocateFixed
+              className={`h-3.5 w-3.5 ${detectingLocation ? "animate-spin" : ""}`}
+            />
+          </button>
+          <div className="flex flex-1 gap-1.5 overflow-x-auto">
+            <button
+              type="button"
+              onClick={() => selectArea("all")}
+              className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                selectedArea === "all"
+                  ? "bg-[#E11D48] text-white"
+                  : "bg-zinc-100 text-zinc-700"
+              }`}
+            >
+              {t.allAreas}
+            </button>
+            {areas.map((area) => {
+              const active = selectedArea === area.slug;
+              return (
+                <button
+                  key={area.slug}
+                  type="button"
+                  onClick={() => selectArea(area.slug)}
+                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                    active
+                      ? "bg-[#E11D48] text-white"
+                      : "bg-zinc-100 text-zinc-700"
+                  }`}
+                >
+                  {area.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </header>
+
+      {/* Compact Hero Section with Right-Side Blended & Blurred Background Image */}
+      <section className="relative overflow-hidden border-b border-amber-200/70 bg-[#FFFDF9]">
+        {/* Right-Side Background Image */}
+        <div
+          className="pointer-events-none absolute inset-y-0 right-0 hidden w-[62%] md:block lg:w-[56%]"
+          aria-hidden="true"
+        >
+          <Image
+            src="/categories/karahi.jpg"
+            alt=""
+            fill
+            priority
+            className="object-cover object-center opacity-90"
+          />
+          {/* Soft Blur + Smooth Gradient Fade behind "Find Food" & Left Content */}
+          <div className="absolute inset-0 bg-gradient-to-r from-[#FFFDF9] via-[#FFFDF9]/80 to-[#FFFDF9]/10" />
+          <div className="absolute inset-y-0 left-0 w-1/2 backdrop-blur-[3px]" />
+        </div>
+
+        {/* Mobile Subtle Background Tint */}
+        <div
+          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#FFF5F5] via-[#FFFDF9] to-[#FEF3C7]/45 md:hidden"
+          aria-hidden="true"
+        />
+
+        <div className="relative z-10 mx-auto max-w-6xl px-4 py-7 sm:py-11">
+          <div className="max-w-2xl">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50/90 px-3 py-1 text-[11px] font-bold text-[#B45309] shadow-2xs">
+              <Flame className="h-3.5 w-3.5 text-[#E11D48]" />
+              {t.heroBadge}
+            </span>
+
+            <h1 className="mt-3 tracking-tight text-zinc-900">
+              <span className="text-lg font-bold text-zinc-700 sm:text-2xl">
+                {t.heroTitlePrefix}
+              </span>{" "}
+              <span className="bg-gradient-to-r from-[#E11D48] to-[#F59E0B] bg-clip-text text-4xl font-extrabold text-transparent sm:text-5xl lg:text-[54px] lg:leading-[1.1]">
+                {t.heroTitleBrand}
+              </span>
+            </h1>
+
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-zinc-600 sm:text-base">
+              {t.heroSubtitle}
+            </p>
+
+            {/* Elevated Search Bar with Frosted Glass Backdrop */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                document
+                  .getElementById("restaurants-list")
+                  ?.scrollIntoView({ behavior: "smooth" });
+              }}
+              className="mt-5 flex flex-col gap-2 rounded-2xl border border-zinc-200/90 bg-white/95 p-1.5 shadow-lg backdrop-blur-sm sm:flex-row sm:items-center"
+            >
+              <div className="relative flex-1">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400"
+                  strokeWidth={2}
+                />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={t.searchPlaceholder}
+                  maxLength={80}
+                  className="w-full rounded-xl bg-transparent py-2.5 pr-3 pl-10 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="shrink-0 rounded-xl bg-gradient-to-r from-[#E11D48] to-[#BE123C] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:opacity-95"
+              >
+                {t.findFood}
+              </button>
+            </form>
+
+            {/* Quick Popular Dish Chips */}
+            <div className="mt-3.5 flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="font-semibold text-zinc-500">Popular:</span>
+              {["Biryani", "Zinger", "Karahi", "Pizza", "BBQ"].map((dish) => (
+                <button
+                  key={dish}
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory(dish);
+                    document
+                      .getElementById("restaurants-list")
+                      ?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                  className="rounded-full border border-zinc-200 bg-white/90 px-2.5 py-1 font-semibold text-zinc-700 backdrop-blur-xs transition hover:border-[#E11D48] hover:text-[#E11D48]"
+                >
+                  {dish}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* What are you craving? Category Section + Delivery / Pick-up Filter */}
+      <section className="mx-auto max-w-6xl px-3 pt-6 pb-2 sm:px-4 sm:pt-8">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="text-lg font-bold tracking-tight text-zinc-900 sm:text-2xl">
+            {t.cravingTitle}
+          </h2>
+
+          <div
+            className="grid w-full grid-cols-2 rounded-full border border-zinc-200 bg-zinc-100 p-1 sm:inline-flex sm:w-auto"
+            role="group"
+            aria-label="Order fulfillment filter"
+          >
+            <button
+              type="button"
+              onClick={() => setFulfillmentMode("delivery")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                fulfillmentMode === "delivery"
+                  ? "bg-[#E11D48] text-white shadow-xs"
+                  : "text-zinc-700 hover:text-zinc-900"
+              }`}
+            >
+              <Bike className="h-3.5 w-3.5" />
+              <span>Delivery</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setFulfillmentMode("pickup")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                fulfillmentMode === "pickup"
+                  ? "bg-[#E11D48] text-white shadow-xs"
+                  : "text-zinc-700 hover:text-zinc-900"
+              }`}
+            >
+              <Store className="h-3.5 w-3.5" />
+              <span>Pick-up</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-4 gap-2 sm:flex sm:flex-wrap sm:gap-4">
+          {CATEGORIES.map((category) => {
+            const active = selectedCategory === category.id;
+            return (
+              <button
+                key={category.id}
+                type="button"
+                onClick={() => setSelectedCategory(category.id)}
+                className="group flex w-full flex-col items-center text-center focus:outline-none sm:w-24"
+              >
+                <div
+                  className={`w-full overflow-hidden rounded-[12px] bg-[#F7F7F7] transition ${
+                    active
+                      ? "ring-2 ring-[#E11D48] ring-offset-2"
+                      : "hover:shadow-md"
+                  }`}
+                >
+                  <Image
+                    src={category.image}
+                    alt={category.label}
+                    width={160}
+                    height={160}
+                    className="aspect-square w-full rounded-[12px] object-cover transition duration-200 group-hover:scale-105"
+                  />
+                </div>
+                <span
+                  className={`mt-1.5 text-xs font-bold sm:text-[13px] ${
+                    active
+                      ? "text-[#E11D48] underline underline-offset-4"
+                      : "text-[#E11D48]"
+                  }`}
+                >
+                  {category.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Main Restaurants Section */}
+      <main id="restaurants-list" className="mx-auto max-w-6xl px-4 py-6">
+        {filteredRestaurants.length === 0 ? (
+          <div className="rounded-xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500">
+            {t.noResults}
+          </div>
+        ) : (
+          <section>
+            <div className="mb-4 flex items-center gap-2">
+              <h2 className="text-xl font-bold tracking-tight text-zinc-900 sm:text-2xl">
+                {t.allRestaurantsTitle}
+              </h2>
+              <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-600">
+                {filteredRestaurants.length}
+              </span>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+              {filteredRestaurants.map((restaurant) => (
+                <RestaurantCard
+                  key={`all-${restaurant.id}`}
+                  restaurant={restaurant}
+                  sponsoredLabel={t.sponsored}
+                  minsLabel={t.mins}
+                  codLabel={t.codBadge}
+                  fulfillmentMode={fulfillmentMode}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+      </main>
+
+      {/* New Landing Section: How Khaofox Works + Partner CTA (Hidden on Mobile) */}
+      <section className="mx-auto mt-6 hidden max-w-6xl px-4 md:block">
+        <div className="rounded-3xl border border-rose-100 bg-gradient-to-br from-rose-50/70 via-white to-amber-50/60 p-6 sm:p-8">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-3 py-1 text-[11px] font-bold text-[#E11D48]">
+                <Flame className="h-3.5 w-3.5" />
+                Dil Se, Ghar Tak
+              </span>
+              <h2 className="mt-2 text-xl font-extrabold tracking-tight text-zinc-900 sm:text-2xl">
+                How Khaofox Works
+              </h2>
+              <p className="mt-1 text-xs text-zinc-600 sm:text-sm">
+                Fresh food from Sohawa &amp; Gujar Khan&apos;s best local kitchens —
+                direct to your doorstep.
+              </p>
+            </div>
+            <Link
+              href="/partner/register"
+              className="inline-flex shrink-0 items-center justify-center rounded-xl bg-[#E11D48] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#BE123C]"
+            >
+              Join as Restaurant (2 Months Free) →
+            </Link>
+          </div>
+
+          <div className="mt-6 grid gap-4 sm:grid-cols-3">
+            <div className="rounded-2xl border border-zinc-200/80 bg-white p-5">
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-sm font-extrabold text-[#E11D48]">
+                1
+              </span>
+              <h3 className="mt-3 text-sm font-bold text-zinc-900">
+                Choose Your City &amp; Craving
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+                Auto-detect Sohawa or Gujar Khan and browse Biryani, Zinger,
+                Pizza, Karahi, BBQ, and local combo deals.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-zinc-200/80 bg-white p-5">
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-sm font-extrabold text-[#B45309]">
+                2
+              </span>
+              <h3 className="mt-3 text-sm font-bold text-zinc-900">
+                Customize &amp; Order Direct
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+                Pick toppings, sauces, or apply a restaurant promo code — your
+                order goes straight to the kitchen in real time.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-zinc-200/80 bg-white p-5">
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-sm font-extrabold text-emerald-700">
+                3
+              </span>
+              <h3 className="mt-3 text-sm font-bold text-zinc-900">
+                Pay Cash on Delivery
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+                Track every step live from kitchen to doorstep and pay Cash on
+                Delivery or pick up directly from the restaurant.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Simple White Footer */}
+      <footer className="mt-10 border-t border-zinc-200 bg-white sm:mt-12">
+        <div className="mx-auto max-w-6xl px-4 py-8 sm:py-10">
+          <div className="grid grid-cols-2 gap-6 sm:gap-8 lg:grid-cols-4">
+            <div className="col-span-2 lg:col-span-1">
+              <Link href="/" className="inline-flex items-center">
+                <Image
+                  src="/khaofox-logo.png"
+                  alt="Khaofox"
+                  width={150}
+                  height={47}
+                  className="h-10 w-auto object-contain"
+                />
+              </Link>
+              <p className="mt-2 text-xs font-medium text-zinc-500">
+                {t.tagline}
+              </p>
+              <p className="mt-2 text-xs leading-relaxed text-zinc-500">
+                {t.footerAbout}
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-xs font-semibold tracking-wider text-zinc-900 uppercase">
+                {t.footerCities}
+              </h3>
+              <ul className="mt-3 space-y-2 text-sm text-zinc-600">
+                {areas.map((area) => (
+                  <li key={area.slug}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedArea(area.slug);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
+                      className="transition hover:text-[#E11D48]"
+                    >
+                      {area.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div>
+              <h3 className="text-xs font-semibold tracking-wider text-zinc-900 uppercase">
+                {t.footerPartner}
+              </h3>
+              <ul className="mt-3 space-y-2 text-sm text-zinc-600">
+                <li>
+                  <Link
+                    href="/partner/register"
+                    className="font-semibold text-[#E11D48] transition hover:underline"
+                  >
+                    {t.footerPartnerLink}
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/partner/login"
+                    className="transition hover:text-[#E11D48]"
+                  >
+                    {t.footerPartnerLogin}
+                  </Link>
+                </li>
+                <li>
+                  <span className="text-zinc-500">{t.footerSponsorLink}</span>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <h3 className="text-xs font-semibold tracking-wider text-zinc-900 uppercase">
+                Company &amp; Help
+              </h3>
+              <ul className="mt-3 space-y-2 text-sm text-zinc-600">
+                <li>
+                  <Link
+                    href="/track"
+                    className="font-semibold text-[#E11D48] transition hover:underline"
+                  >
+                    Track Order
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/about" className="transition hover:text-[#E11D48]">
+                    About Us
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/contact" className="transition hover:text-[#E11D48]">
+                    Contact Us
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/faq" className="transition hover:text-[#E11D48]">
+                    FAQ
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/privacy-policy"
+                    className="transition hover:text-[#E11D48]"
+                  >
+                    Privacy Policy
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/terms" className="transition hover:text-[#E11D48]">
+                    Terms &amp; Conditions
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-zinc-100 pt-5 text-xs text-zinc-400 sm:flex-row">
+            <span>© {new Date().getFullYear()} Khaofox. {t.footerRights}</span>
+            <span>{t.tagline}</span>
+          </div>
+        </div>
+      </footer>
+
+      {/* Beautiful Multi-Step Customer Login & Sign Up Popup Modal (Google Only, No Apple/Facebook) */}
+      {authModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+          onClick={() => setAuthModalOpen(false)}
+        >
+          <div
+            className={`relative w-full overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl ${
+              authStep === "welcome" ? "max-w-3xl" : "max-w-md"
+            }`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* STEP 1: WELCOME SPLIT CARD (Only Google Login, No Apple/Facebook) */}
+            {authStep === "welcome" && (
+              <div className="grid md:grid-cols-12">
+                {/* Left Brand Showcase Panel with Real Food Photo */}
+                <div className="hidden flex-col justify-between bg-[#27272A] p-7 text-white md:col-span-5 md:flex">
+                  <div>
+                    <div className="inline-flex items-center gap-2 rounded-2xl bg-white/10 px-3 py-1.5">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E11D48] text-white">
+                        <Bike className="h-4 w-4" />
+                      </span>
+                      <span className="text-base font-extrabold tracking-tight">
+                        khaofox
+                      </span>
+                    </div>
+
+                    <div className="mt-6 overflow-hidden rounded-2xl border border-white/10 bg-zinc-900 shadow-lg">
+                      <Image
+                        src="/categories/karahi.jpg"
+                        alt="Fresh local food on Khaofox"
+                        width={320}
+                        height={220}
+                        className="h-44 w-full object-cover"
+                      />
+                      <div className="p-3.5 text-center">
+                        <p className="text-sm font-extrabold text-white">
+                          Dil Se, Ghar Tak
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-zinc-300">
+                          Fresh local food delivered straight to your doorstep.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-5">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300">
+                      <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                      <span>4.8+ Local Kitchens • Cash on Delivery</span>
+                    </div>
+                    <p className="mt-1.5 text-base font-extrabold leading-snug">
+                      Order in <span className="text-[#FF4D94]">30 seconds</span>{" "}
+                      with saved address
+                    </p>
+                  </div>
+                </div>
+
+                {/* Right Welcome Actions */}
+                <div className="relative p-6 sm:p-8 md:col-span-7">
+                  <button
+                    type="button"
+                    onClick={() => setAuthModalOpen(false)}
+                    aria-label="Close modal"
+                    className="absolute top-4 right-4 rounded-full border border-zinc-200 p-1.5 text-zinc-600 transition hover:bg-zinc-100"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+
+                  <h2 className="text-2xl font-extrabold tracking-tight text-zinc-900">
+                    Welcome!
+                  </h2>
+                  <p className="mt-1 text-sm text-zinc-500">
+                    Sign up or log in to continue
+                  </p>
+
+                  {/* ONLY Google Login (No Apple, No Facebook) */}
+                  <div className="mt-6 space-y-3">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setAuthError(null);
+                        try {
+                          const res = await fetch("/api/customer/google");
+                          if (res.redirected) {
+                            window.location.href = res.url;
+                            return;
+                          }
+                          const data = (await res.json()) as { error?: string };
+                          setAuthError(
+                            data.error ??
+                              "Google Sign-In is not configured yet. Please continue with Email."
+                          );
+                        } catch {
+                          setAuthError("Could not connect to Google Sign-In.");
+                        }
+                      }}
+                      className="flex w-full items-center justify-center gap-3 rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm font-bold text-zinc-800 shadow-2xs transition hover:bg-zinc-50"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="h-5 w-5"
+                        aria-hidden="true"
+                      >
+                        <path
+                          fill="#4285F4"
+                          d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                        />
+                        <path
+                          fill="#34A853"
+                          d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+                        />
+                        <path
+                          fill="#FBBC05"
+                          d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                        />
+                        <path
+                          fill="#EA4335"
+                          d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                        />
+                      </svg>
+                      <span>Continue with Google</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthError(null);
+                        setOtpCode("");
+                        setDevOtpHint(null);
+                        setAuthStep("whatsapp_phone");
+                      }}
+                      className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-[#16A34A] px-4 py-2.5 text-sm font-bold text-white shadow-2xs transition hover:bg-[#15803D]"
+                    >
+                      <MessageCircle className="h-4.5 w-4.5" />
+                      <span>Continue with WhatsApp</span>
+                    </button>
+
+                    {authError && (
+                      <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-[#B45309]">
+                        {authError}
+                      </p>
+                    )}
+
+                    <div className="flex items-center gap-3 py-1">
+                      <span className="h-px flex-1 bg-zinc-200" />
+                      <span className="text-xs font-medium text-zinc-400">
+                        or
+                      </span>
+                      <span className="h-px flex-1 bg-zinc-200" />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthMode("login");
+                        setAuthError(null);
+                        setAuthStep("email");
+                      }}
+                      className="w-full rounded-xl bg-[#E11D48] py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#BE123C]"
+                    >
+                      Log in
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthMode("signup");
+                        setAuthError(null);
+                        setAuthStep("email");
+                      }}
+                      className="w-full rounded-xl border border-zinc-900 bg-white py-2.5 text-sm font-bold text-zinc-900 transition hover:bg-zinc-50"
+                    >
+                      Sign up
+                    </button>
+                  </div>
+
+                  <p className="mt-5 text-[11px] leading-relaxed text-zinc-500">
+                    By signing up, you agree to Khaofox&apos;s{" "}
+                    <span className="font-semibold text-[#E11D48]">
+                      Terms and Conditions
+                    </span>{" "}
+                    and{" "}
+                    <span className="font-semibold text-[#E11D48]">
+                      Privacy Policy
+                    </span>
+                    .
+                  </p>
+
+                  <div className="mt-4 flex items-center justify-between rounded-2xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-xs">
+                    <span className="flex items-center gap-1.5 font-semibold text-zinc-700">
+                      <Store className="h-4 w-4 text-[#E11D48]" />
+                      <span>Restaurant Partner?</span>
+                    </span>
+                    <div className="flex gap-2">
+                      <Link
+                        href="/partner/login"
+                        className="font-bold text-zinc-700 hover:text-[#E11D48]"
+                      >
+                        Login
+                      </Link>
+                      <span className="text-zinc-300">|</span>
+                      <Link
+                        href="/partner/register"
+                        className="font-bold text-[#E11D48] hover:underline"
+                      >
+                        Register
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* STEP 2: WHAT'S YOUR EMAIL? (Screenshot 1 Style) */}
+            {authStep === "email" && (
+              <div className="p-6 sm:p-8">
+                <div className="flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthError(null);
+                      setAuthStep("welcome");
+                    }}
+                    aria-label="Go back"
+                    className="rounded-full p-1.5 text-zinc-700 transition hover:bg-zinc-100"
+                  >
+                    <ArrowLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuthModalOpen(false)}
+                    aria-label="Close modal"
+                    className="rounded-full border border-zinc-200 p-1.5 text-zinc-600 transition hover:bg-zinc-100"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {/* Envelope @ Illustration */}
+                <div className="mt-4">
+                  <svg
+                    viewBox="0 0 80 64"
+                    className="h-16 w-20"
+                    aria-hidden="true"
+                  >
+                    <ellipse cx="40" cy="34" rx="34" ry="26" fill="#FFE4E6" />
+                    <path
+                      d="M14 24l26 17 26-17v26H14V24z"
+                      fill="#93C5FD"
+                    />
+                    <path
+                      d="M14 24l26-14 26 14-26 17-26-17z"
+                      fill="#E11D48"
+                    />
+                    <rect
+                      x="22"
+                      y="10"
+                      width="36"
+                      height="26"
+                      rx="3"
+                      fill="#EFF6FF"
+                    />
+                    <text
+                      x="40"
+                      y="27"
+                      textAnchor="middle"
+                      fontSize="16"
+                      fontWeight="bold"
+                      fill="#E11D48"
+                    >
+                      @
+                    </text>
+                    <path
+                      d="M14 50l18-13M66 50L48 37"
+                      stroke="#60A5FA"
+                      strokeWidth="2"
+                    />
+                  </svg>
+                </div>
+
+                <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-zinc-900">
+                  What&apos;s your email?
+                </h2>
+                <p className="mt-1 text-sm text-zinc-500">
+                  We&apos;ll check if you have an account
+                </p>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setAuthError(null);
+                    setAuthSubmitting(true);
+                    try {
+                      const res = await fetch("/api/customer/check-email", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ email: authEmail }),
+                      });
+                      const data = (await res.json()) as {
+                        exists?: boolean;
+                        error?: string;
+                      };
+                      if (!res.ok) {
+                        setAuthError(data.error ?? "Invalid email address.");
+                        return;
+                      }
+                      if (data.exists) {
+                        setAuthMode("login");
+                        setAuthStep("login");
+                      } else {
+                        // Send 4-digit Email Verification OTP before Signup
+                        const otpRes = await fetch("/api/customer/otp/send", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            channel: "email",
+                            target: authEmail,
+                          }),
+                        });
+                        const otpData = (await otpRes.json()) as {
+                          ok?: boolean;
+                          devOtp?: string;
+                          error?: string;
+                        };
+                        if (!otpRes.ok || !otpData.ok) {
+                          setAuthError(
+                            otpData.error ?? "Could not send verification code."
+                          );
+                          return;
+                        }
+                        setOtpCode("");
+                        setDevOtpHint(otpData.devOtp ?? null);
+                        setAuthMode("signup");
+                        setAuthStep("email_otp");
+                      }
+                    } catch {
+                      setAuthError("Network error. Please try again.");
+                    } finally {
+                      setAuthSubmitting(false);
+                    }
+                  }}
+                  className="mt-5 space-y-4"
+                >
+                  <input
+                    type="email"
+                    required
+                    autoFocus
+                    value={authEmail}
+                    onChange={(e) => setAuthEmail(e.target.value)}
+                    placeholder="Email"
+                    className="w-full rounded-xl border border-zinc-300 px-4 py-3 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-[#E11D48]"
+                  />
+
+                  {authError && (
+                    <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                      {authError}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={authSubmitting || !authEmail.includes("@")}
+                    className="w-full rounded-xl bg-[#E11D48] py-3 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-500"
+                  >
+                    {authSubmitting ? "Checking..." : "Continue"}
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {/* STEP 2B: VERIFY 4-DIGIT EMAIL OTP BEFORE SIGNUP */}
+            {authStep === "email_otp" && (
+              <div className="p-6 sm:p-8">
+                <div className="flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthError(null);
+                      setAuthStep("email");
+                    }}
+                    aria-label="Go back"
+                    className="rounded-full p-1.5 text-zinc-700 transition hover:bg-zinc-100"
+                  >
+                    <ArrowLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuthModalOpen(false)}
+                    aria-label="Close modal"
+                    className="rounded-full border border-zinc-200 p-1.5 text-zinc-600 transition hover:bg-zinc-100"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <h2 className="mt-4 text-2xl font-extrabold tracking-tight text-zinc-900">
+                  Verify your email
+                </h2>
+                <p className="mt-1 text-sm text-zinc-500">
+                  Enter the 4-digit code sent to{" "}
+                  <strong className="text-zinc-800">{authEmail}</strong>
+                </p>
+
+                {devOtpHint && (
+                  <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-[#B45309]">
+                    Dev Verification Code:{" "}
+                    <strong className="font-mono text-sm">{devOtpHint}</strong>
+                  </p>
+                )}
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setAuthError(null);
+                    setAuthSubmitting(true);
+                    try {
+                      const res = await fetch("/api/customer/otp/verify", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          channel: "email",
+                          target: authEmail,
+                          code: otpCode,
+                        }),
+                      });
+                      const data = (await res.json()) as {
+                        verified?: boolean;
+                        error?: string;
+                      };
+                      if (!res.ok || !data.verified) {
+                        setAuthError(data.error ?? "Invalid 4-digit code.");
+                        return;
+                      }
+                      setAuthStep("signup");
+                    } catch {
+                      setAuthError("Network error. Please try again.");
+                    } finally {
+                      setAuthSubmitting(false);
+                    }
+                  }}
+                  className="mt-5 space-y-4"
+                >
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={4}
+                    required
+                    autoFocus
+                    value={otpCode}
+                    onChange={(e) =>
+                      setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 4))
+                    }
+                    placeholder="4-digit code (e.g. 4821)"
+                    className="w-full rounded-xl border border-zinc-300 px-4 py-3 text-center font-mono text-xl font-bold tracking-[0.5em] text-zinc-900 outline-none focus:border-[#E11D48]"
+                  />
+
+                  {authError && (
+                    <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                      {authError}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={authSubmitting || otpCode.length !== 4}
+                    className="w-full rounded-xl bg-[#E11D48] py-3 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-500"
+                  >
+                    {authSubmitting ? "Verifying..." : "Verify & Continue"}
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {/* WHATSAPP STEP 1: ENTER WHATSAPP NUMBER */}
+            {authStep === "whatsapp_phone" && (
+              <div className="p-6 sm:p-8">
+                <div className="flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthError(null);
+                      setAuthStep("welcome");
+                    }}
+                    aria-label="Go back"
+                    className="rounded-full p-1.5 text-zinc-700 transition hover:bg-zinc-100"
+                  >
+                    <ArrowLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuthModalOpen(false)}
+                    aria-label="Close modal"
+                    className="rounded-full border border-zinc-200 p-1.5 text-zinc-600 transition hover:bg-zinc-100"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div className="mt-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-[#16A34A]">
+                  <MessageCircle className="h-6 w-6" />
+                </div>
+
+                <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-zinc-900">
+                  Continue with WhatsApp
+                </h2>
+                <p className="mt-1 text-sm text-zinc-500">
+                  We&apos;ll send a 4-digit login code to your WhatsApp
+                </p>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setAuthError(null);
+                    setAuthSubmitting(true);
+                    try {
+                      const res = await fetch("/api/customer/otp/send", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          channel: "whatsapp",
+                          target: authPhone,
+                        }),
+                      });
+                      const data = (await res.json()) as {
+                        ok?: boolean;
+                        error?: string;
+                      };
+                      if (!res.ok || !data.ok) {
+                        setAuthError(
+                          data.error ?? "Could not send WhatsApp OTP."
+                        );
+                        return;
+                      }
+                      setOtpCode("");
+                      setAuthStep("whatsapp_otp");
+                    } catch {
+                      setAuthError("Network error. Please try again.");
+                    } finally {
+                      setAuthSubmitting(false);
+                    }
+                  }}
+                  className="mt-5 space-y-4"
+                >
+                  <input
+                    type="tel"
+                    required
+                    autoFocus
+                    value={authPhone}
+                    onChange={(e) => setAuthPhone(e.target.value)}
+                    placeholder="03001234567"
+                    className="w-full rounded-xl border border-zinc-300 px-4 py-3 text-sm text-zinc-900 outline-none focus:border-[#16A34A]"
+                  />
+
+                  {authError && (
+                    <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                      {authError}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={authSubmitting || authPhone.trim().length < 10}
+                    className="w-full rounded-xl bg-[#16A34A] py-3 text-sm font-bold text-white transition hover:bg-[#15803D] disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-500"
+                  >
+                    {authSubmitting ? "Sending Code..." : "Send 4-Digit Code"}
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {/* WHATSAPP STEP 2: ENTER 4-DIGIT WHATSAPP OTP */}
+            {authStep === "whatsapp_otp" && (
+              <div className="p-6 sm:p-8">
+                <div className="flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthError(null);
+                      setAuthStep("whatsapp_phone");
+                    }}
+                    aria-label="Go back"
+                    className="rounded-full p-1.5 text-zinc-700 transition hover:bg-zinc-100"
+                  >
+                    <ArrowLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuthModalOpen(false)}
+                    aria-label="Close modal"
+                    className="rounded-full border border-zinc-200 p-1.5 text-zinc-600 transition hover:bg-zinc-100"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <h2 className="mt-4 text-2xl font-extrabold tracking-tight text-zinc-900">
+                  Enter WhatsApp code
+                </h2>
+                <p className="mt-1 text-sm text-zinc-500">
+                  Check your WhatsApp (<strong className="text-zinc-800">{authPhone}</strong>)
+                  for the 4-digit code
+                </p>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setAuthError(null);
+                    setAuthSubmitting(true);
+                    try {
+                      const res = await fetch("/api/customer/otp/verify", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          channel: "whatsapp",
+                          target: authPhone,
+                          code: otpCode,
+                        }),
+                      });
+                      const data = (await res.json()) as {
+                        verified?: boolean;
+                        isNewCustomer?: boolean;
+                        customer?: {
+                          customerId: string;
+                          name: string;
+                          phone: string;
+                          email: string;
+                          defaultAddress: string | null;
+                        };
+                        error?: string;
+                      };
+                      if (!res.ok || !data.verified) {
+                        setAuthError(data.error ?? "Invalid 4-digit code.");
+                        return;
+                      }
+                      if (data.isNewCustomer) {
+                        setAuthStep("whatsapp_profile");
+                        return;
+                      }
+                      if (data.customer) {
+                        setCustomerUser(data.customer);
+                        setAuthModalOpen(false);
+                        const meRes = await fetch("/api/customer/me", {
+                          cache: "no-store",
+                        });
+                        if (meRes.ok) {
+                          const meData = (await meRes.json()) as {
+                            orders?: CustomerPastOrder[];
+                          };
+                          setPastOrders(meData.orders ?? []);
+                        }
+                      }
+                    } catch {
+                      setAuthError("Network error. Please try again.");
+                    } finally {
+                      setAuthSubmitting(false);
+                    }
+                  }}
+                  className="mt-5 space-y-4"
+                >
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={4}
+                    required
+                    autoFocus
+                    value={otpCode}
+                    onChange={(e) =>
+                      setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 4))
+                    }
+                    placeholder="4-digit code"
+                    className="w-full rounded-xl border border-zinc-300 px-4 py-3 text-center font-mono text-xl font-bold tracking-[0.5em] text-zinc-900 outline-none focus:border-[#16A34A]"
+                  />
+
+                  {authError && (
+                    <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                      {authError}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={authSubmitting || otpCode.length !== 4}
+                    className="w-full rounded-xl bg-[#16A34A] py-3 text-sm font-bold text-white transition hover:bg-[#15803D] disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-500"
+                  >
+                    {authSubmitting ? "Verifying..." : "Verify & Log in"}
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {/* WHATSAPP STEP 3: NEW CUSTOMER NAME & ADDRESS */}
+            {authStep === "whatsapp_profile" && (
+              <div className="p-6 sm:p-8">
+                <div className="flex items-center justify-between">
+                  <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-[#16A34A]">
+                    WhatsApp Verified
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAuthModalOpen(false)}
+                    aria-label="Close modal"
+                    className="rounded-full border border-zinc-200 p-1.5 text-zinc-600 transition hover:bg-zinc-100"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <h2 className="mt-4 text-2xl font-extrabold tracking-tight text-zinc-900">
+                  Complete your profile
+                </h2>
+                <p className="mt-1 text-xs text-zinc-500">{authPhone}</p>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setAuthError(null);
+                    setAuthSubmitting(true);
+                    try {
+                      const res = await fetch("/api/customer/whatsapp-register", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          phone: authPhone,
+                          name: authName,
+                          defaultAddress: authAddress,
+                        }),
+                      });
+                      const data = (await res.json()) as {
+                        ok?: boolean;
+                        customer?: {
+                          customerId: string;
+                          name: string;
+                          phone: string;
+                          email: string;
+                          defaultAddress: string | null;
+                        };
+                        error?: string;
+                      };
+                      if (!res.ok || !data.ok || !data.customer) {
+                        setAuthError(
+                          data.error ?? "Could not complete signup."
+                        );
+                        return;
+                      }
+                      setCustomerUser(data.customer);
+                      setAuthModalOpen(false);
+                    } catch {
+                      setAuthError("Network error. Please try again.");
+                    } finally {
+                      setAuthSubmitting(false);
+                    }
+                  }}
+                  className="mt-5 space-y-3"
+                >
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-700">
+                      Full Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      autoFocus
+                      value={authName}
+                      onChange={(e) => setAuthName(e.target.value)}
+                      placeholder="e.g. Ali Raza"
+                      className="mt-1 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#E11D48]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-700">
+                      Delivery Address (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={authAddress}
+                      onChange={(e) => setAuthAddress(e.target.value)}
+                      placeholder="Mohalla / Street / Near landmark"
+                      className="mt-1 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#E11D48]"
+                    />
+                  </div>
+
+                  {authError && (
+                    <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                      {authError}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={authSubmitting}
+                    className="w-full rounded-xl bg-[#E11D48] py-3 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                  >
+                    {authSubmitting ? "Saving..." : "Finish & Continue"}
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {/* STEP 3A / 3B: LOGIN PASSWORD OR COMPLETE SIGN UP */}
+            {(authStep === "login" || authStep === "signup") && (
+              <div className="p-6 sm:p-8">
+                <div className="flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthError(null);
+                      setAuthStep("email");
+                    }}
+                    aria-label="Go back"
+                    className="rounded-full p-1.5 text-zinc-700 transition hover:bg-zinc-100"
+                  >
+                    <ArrowLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuthModalOpen(false)}
+                    aria-label="Close modal"
+                    className="rounded-full border border-zinc-200 p-1.5 text-zinc-600 transition hover:bg-zinc-100"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <h2 className="mt-4 text-2xl font-extrabold tracking-tight text-zinc-900">
+                  {authStep === "login"
+                    ? "Enter your password"
+                    : "Complete your profile"}
+                </h2>
+                <p className="mt-1 text-xs font-medium text-zinc-500">
+                  {authEmail}
+                </p>
+
+                <form
+                  onSubmit={handleCustomerAuthSubmit}
+                  className="mt-5 space-y-3"
+                >
+                  {authStep === "signup" && (
+                    <>
+                      <div>
+                        <label className="block text-xs font-semibold text-zinc-700">
+                          Full Name
+                        </label>
+                        <div className="relative mt-1">
+                          <User className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                          <input
+                            type="text"
+                            required
+                            value={authName}
+                            onChange={(e) => setAuthName(e.target.value)}
+                            placeholder="e.g. Ali Raza"
+                            className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E11D48]"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-zinc-700">
+                          Mobile Number
+                        </label>
+                        <div className="relative mt-1">
+                          <Phone className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                          <input
+                            type="tel"
+                            required
+                            value={authPhone}
+                            onChange={(e) => setAuthPhone(e.target.value)}
+                            placeholder="0300-1234567"
+                            className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E11D48]"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-zinc-700">
+                          Default Delivery Address
+                        </label>
+                        <div className="relative mt-1">
+                          <MapPin className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                          <input
+                            type="text"
+                            value={authAddress}
+                            onChange={(e) => setAuthAddress(e.target.value)}
+                            placeholder="Mohalla / Street / Near landmark"
+                            className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E11D48]"
+                          />
+                        </div>
+                      </div>
+                    </>
+                  )}
+
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-700">
+                      Password
+                    </label>
+                    <div className="relative mt-1">
+                      <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                      <input
+                        type="password"
+                        required
+                        minLength={6}
+                        autoFocus
+                        value={authPassword}
+                        onChange={(e) => setAuthPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E11D48]"
+                      />
+                    </div>
+                  </div>
+
+                  {authError && (
+                    <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                      {authError}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={authSubmitting}
+                    className="w-full rounded-xl bg-[#E11D48] py-3 text-sm font-bold text-white shadow-xs transition hover:bg-[#BE123C] disabled:opacity-50"
+                  >
+                    {authSubmitting
+                      ? "Please wait..."
+                      : authStep === "login"
+                      ? "Log in to Khaofox"
+                      : "Create Account"}
+                  </button>
+                </form>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Customer Profile Modal */}
+      {profileModalOpen && customerUser && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          onClick={() => setProfileModalOpen(false)}
+        >
+          <div
+            className="relative w-full max-w-md overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-zinc-100 px-6 py-4">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-rose-50 text-[#E11D48]">
+                  <User className="h-4 w-4" />
+                </span>
+                <div>
+                  <h2 className="text-base font-extrabold text-zinc-900">
+                    My Profile
+                  </h2>
+                  <p className="text-[11px] text-zinc-500">
+                    Khaofox Customer Account
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setProfileModalOpen(false)}
+                aria-label="Close profile"
+                className="rounded-full p-1.5 text-zinc-500 hover:bg-zinc-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 p-6 text-xs">
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50/60 p-3">
+                <p className="text-[11px] font-semibold text-zinc-400">Name</p>
+                <p className="mt-0.5 text-sm font-bold text-zinc-900">
+                  {customerUser.name}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50/60 p-3">
+                <p className="text-[11px] font-semibold text-zinc-400">
+                  Mobile / WhatsApp
+                </p>
+                <p className="mt-0.5 text-sm font-bold text-zinc-900">
+                  {customerUser.phone}
+                </p>
+              </div>
+
+              {customerUser.email && (
+                <div className="rounded-xl border border-zinc-200 bg-zinc-50/60 p-3">
+                  <p className="text-[11px] font-semibold text-zinc-400">Email</p>
+                  <p className="mt-0.5 text-sm font-bold text-zinc-900">
+                    {customerUser.email}
+                  </p>
+                </div>
+              )}
+
+              {customerUser.defaultAddress && (
+                <div className="rounded-xl border border-zinc-200 bg-zinc-50/60 p-3">
+                  <p className="text-[11px] font-semibold text-zinc-400">
+                    Saved Address
+                  </p>
+                  <p className="mt-0.5 text-sm font-semibold text-zinc-800">
+                    {customerUser.defaultAddress}
+                  </p>
+                </div>
+              )}
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProfileModalOpen(false);
+                    setOrdersModalOpen(true);
+                  }}
+                  className="flex-1 rounded-xl bg-[#E11D48] py-2.5 text-xs font-bold text-white hover:bg-[#BE123C]"
+                >
+                  View Order History ({pastOrders.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProfileModalOpen(false);
+                    void handleCustomerLogout();
+                  }}
+                  className="rounded-xl border border-zinc-200 px-4 py-2.5 text-xs font-bold text-zinc-700 hover:bg-zinc-50"
+                >
+                  Logout
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Past Orders History Modal */}
+      {ordersModalOpen && customerUser && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          onClick={() => setOrdersModalOpen(false)}
+        >
+          <div
+            className="relative max-h-[85vh] w-full max-w-lg overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-zinc-100 px-6 py-4">
+              <div>
+                <h2 className="text-lg font-extrabold text-zinc-900">
+                  My Past Orders
+                </h2>
+                <p className="text-xs text-zinc-500">
+                  {customerUser.name} • {customerUser.phone}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOrdersModalOpen(false)}
+                aria-label="Close orders"
+                className="rounded-full p-1.5 text-zinc-500 hover:bg-zinc-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="max-h-[65vh] space-y-3 overflow-y-auto p-6">
+              {pastOrders.length === 0 ? (
+                <p className="rounded-xl bg-zinc-50 p-6 text-center text-xs text-zinc-500">
+                  You haven&apos;t placed any orders yet.
+                </p>
+              ) : (
+                pastOrders.map((order) => {
+                  const reorderItems = order.items
+                    .filter((i) => i.menuItemId)
+                    .map((i) => ({ id: i.menuItemId!, qty: i.quantity }));
+                  const reorderHref =
+                    reorderItems.length > 0
+                      ? `/restaurants/${order.areaSlug}/${order.restaurantSlug}?reorder=${encodeURIComponent(
+                          JSON.stringify(reorderItems)
+                        )}`
+                      : `/restaurants/${order.areaSlug}/${order.restaurantSlug}`;
+
+                  return (
+                    <div
+                      key={order.id}
+                      className="rounded-2xl border border-zinc-200 p-4 transition hover:border-rose-200"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-extrabold text-zinc-900">
+                          {order.orderCode}
+                        </span>
+                        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-amber-800">
+                          {order.status.replace(/_/g, " ")}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-sm font-bold text-zinc-900">
+                        {order.restaurantName}
+                      </p>
+                      <p className="mt-1 text-xs text-zinc-500">
+                        {order.items
+                          .map((i) => `${i.quantity}x ${i.itemName}`)
+                          .join(", ")}
+                      </p>
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2.5 text-xs">
+                        <div>
+                          <span className="text-zinc-400">
+                            {new Date(order.createdAt).toLocaleDateString()}
+                          </span>
+                          <span className="mx-1.5 text-zinc-300">•</span>
+                          <span className="font-extrabold text-zinc-900">
+                            Rs. {order.totalPkr.toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Link
+                            href={`/track?code=${encodeURIComponent(order.orderCode)}&phone=${encodeURIComponent(customerUser.phone)}`}
+                            onClick={() => setOrdersModalOpen(false)}
+                            className="rounded-lg border border-zinc-200 px-2.5 py-1 text-[11px] font-bold text-zinc-700 hover:bg-zinc-50"
+                          >
+                            Track
+                          </Link>
+                          <Link
+                            href={reorderHref}
+                            onClick={() => setOrdersModalOpen(false)}
+                            className="rounded-lg bg-[#E11D48] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#BE123C]"
+                          >
+                            Order Again
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

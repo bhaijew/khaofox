@@ -1,0 +1,502 @@
+import { connection } from "next/server";
+import { query } from "@/lib/db";
+import {
+  computeEffectiveIsOpen,
+  DEFAULT_CLOSING_TIME,
+  DEFAULT_OPENING_TIME,
+  normalizeTimeHHMM,
+} from "@/lib/store-hours";
+
+interface CacheEntry<T> {
+  data: T;
+  freshUntil: number;
+  staleUntil: number;
+}
+
+const FRESH_TTL_MS = 30_000;
+const STALE_TTL_MS = 300_000;
+
+const globalCache = globalThis as unknown as {
+  zeelemaPublicRestaurantsCache?: CacheEntry<{
+    restaurants: PublicRestaurant[];
+    areas: AreaOption[];
+  }>;
+  zeelemaPublicRestaurantsInFlight?: Promise<{
+    restaurants: PublicRestaurant[];
+    areas: AreaOption[];
+  }>;
+  zeelemaRestaurantDetailCache?: Map<string, CacheEntry<RestaurantDetail | null>>;
+};
+
+export function invalidateRestaurantCache(slug?: string) {
+  globalCache.zeelemaPublicRestaurantsCache = undefined;
+  if (slug && globalCache.zeelemaRestaurantDetailCache) {
+    globalCache.zeelemaRestaurantDetailCache.delete(slug.trim().toLowerCase());
+  } else {
+    globalCache.zeelemaRestaurantDetailCache?.clear();
+  }
+}
+
+export interface PublicRestaurant {
+  id: string;
+  name: string;
+  slug: string;
+  areaName: string;
+  areaSlug: string;
+  deliveryTimeMins: number;
+  deliveryFeePkr: number;
+  minOrderPkr: number;
+  isOpen: boolean;
+  manualIsOpen: boolean;
+  openingTime: string;
+  closingTime: string;
+  enforceSchedule: boolean;
+  offerText: string | null;
+  logoUrl: string | null;
+  bannerUrl: string | null;
+  rating: number;
+  reviewCount: number;
+  isSponsored: boolean;
+  categories: string[];
+}
+
+export interface ProductAddonOption {
+  name: string;
+  pricePkr: number;
+}
+
+export interface ProductAddonsConfig {
+  toppings: ProductAddonOption[];
+  veggies: ProductAddonOption[];
+  baseSauces: ProductAddonOption[];
+  frequentlyBought: ProductAddonOption[];
+}
+
+export interface MenuItem {
+  id: string;
+  name: string;
+  category: string;
+  pricePkr: number;
+  description: string | null;
+  imageUrl: string | null;
+  isDeal: boolean;
+  addonsConfig: ProductAddonsConfig;
+  isAvailable: boolean;
+}
+
+export interface RestaurantDetail extends PublicRestaurant {
+  menuItems: MenuItem[];
+}
+
+export interface AreaOption {
+  slug: string;
+  name: string;
+}
+
+interface RestaurantRow {
+  id: string;
+  name: string;
+  slug: string;
+  area_name: string;
+  area_slug: string;
+  delivery_time_mins: number;
+  delivery_fee_pkr: number;
+  min_order_pkr: number;
+  is_open: boolean;
+  opening_time: string | null;
+  closing_time: string | null;
+  enforce_schedule: boolean | null;
+  offer_text: string | null;
+  logo_url: string | null;
+  banner_url: string | null;
+  rating: string;
+  review_count: number;
+  is_sponsored_active: boolean;
+  categories: string[] | null;
+}
+
+async function fetchPublicRestaurantsFromDb(): Promise<{
+  restaurants: PublicRestaurant[];
+  areas: AreaOption[];
+}> {
+  const [areasResult, restaurantsResult] = await Promise.all([
+    query<AreaOption>(
+      `SELECT slug, name FROM areas WHERE is_active = TRUE ORDER BY name ASC`
+    ),
+    query<RestaurantRow>(
+      `SELECT
+        r.id,
+        r.name,
+        r.slug,
+        a.name AS area_name,
+        a.slug AS area_slug,
+        r.delivery_time_mins,
+        r.delivery_fee_pkr,
+        r.min_order_pkr,
+        r.is_open,
+        r.opening_time,
+        r.closing_time,
+        r.enforce_schedule,
+        r.offer_text,
+        CASE
+          WHEN r.logo_url IS NULL OR r.logo_url = '' THEN NULL
+          WHEN r.logo_url LIKE 'data:%' THEN '/api/media/restaurant/' || r.slug || '?type=logo'
+          ELSE r.logo_url
+        END AS logo_url,
+        CASE
+          WHEN r.banner_url IS NULL OR r.banner_url = '' THEN NULL
+          WHEN r.banner_url LIKE 'data:%' THEN '/api/media/restaurant/' || r.slug || '?type=banner'
+          ELSE r.banner_url
+        END AS banner_url,
+        r.rating::text AS rating,
+        (SELECT COUNT(*)::int FROM reviews rv WHERE rv.restaurant_id = r.id) AS review_count,
+        (r.is_sponsored AND r.sponsor_expires_at > NOW()) AS is_sponsored_active,
+        COALESCE(
+          (SELECT ARRAY_AGG(DISTINCT m.category)
+           FROM menu_items m
+           WHERE m.restaurant_id = r.id AND m.is_available = TRUE),
+          '{}'
+        ) AS categories
+      FROM restaurants r
+      INNER JOIN areas a ON a.id = r.area_id
+      WHERE r.is_active = TRUE AND a.is_active = TRUE
+      ORDER BY is_sponsored_active DESC, r.rating DESC, r.name ASC`
+    ),
+  ]);
+
+  return {
+    areas: areasResult.rows,
+    restaurants: restaurantsResult.rows.map((row) => {
+      const openingTime = normalizeTimeHHMM(row.opening_time, DEFAULT_OPENING_TIME);
+      const closingTime = normalizeTimeHHMM(row.closing_time, DEFAULT_CLOSING_TIME);
+      const manualIsOpen = row.is_open ?? true;
+      const enforceSchedule = Boolean(row.enforce_schedule);
+      return {
+        id: row.id,
+        name: row.name,
+        slug: row.slug,
+        areaName: row.area_name,
+        areaSlug: row.area_slug,
+        deliveryTimeMins: row.delivery_time_mins,
+        deliveryFeePkr: row.delivery_fee_pkr ?? 0,
+        minOrderPkr: row.min_order_pkr ?? 0,
+        manualIsOpen,
+        openingTime,
+        closingTime,
+        enforceSchedule,
+        isOpen: computeEffectiveIsOpen({
+          manualIsOpen,
+          openingTime,
+          closingTime,
+          enforceSchedule,
+        }),
+        offerText: row.offer_text,
+        logoUrl: row.logo_url,
+        bannerUrl: row.banner_url,
+        rating: Number(row.rating),
+        reviewCount: row.review_count ?? 0,
+        isSponsored: row.is_sponsored_active,
+        categories: row.categories ?? [],
+      };
+    }),
+  };
+}
+
+export async function getPublicRestaurants(): Promise<{
+  restaurants: PublicRestaurant[];
+  areas: AreaOption[];
+}> {
+  await connection();
+  const now = Date.now();
+  const cached = globalCache.zeelemaPublicRestaurantsCache;
+  if (cached && now < cached.freshUntil) {
+    return cached.data;
+  }
+
+  const refresh = () => {
+    if (!globalCache.zeelemaPublicRestaurantsInFlight) {
+      globalCache.zeelemaPublicRestaurantsInFlight = fetchPublicRestaurantsFromDb()
+        .then((data) => {
+          const t = Date.now();
+          globalCache.zeelemaPublicRestaurantsCache = {
+            data,
+            freshUntil: t + FRESH_TTL_MS,
+            staleUntil: t + STALE_TTL_MS,
+          };
+          return data;
+        })
+        .finally(() => {
+          globalCache.zeelemaPublicRestaurantsInFlight = undefined;
+        });
+    }
+    return globalCache.zeelemaPublicRestaurantsInFlight;
+  };
+
+  if (cached && now < cached.staleUntil) {
+    void refresh().catch(() => {});
+    return cached.data;
+  }
+
+  return refresh();
+}
+
+interface MenuItemRow {
+  id: string;
+  name: string;
+  category: string;
+  price_pkr: number;
+  description: string | null;
+  image_url: string | null;
+  is_deal: boolean;
+  addons_config: Partial<ProductAddonsConfig> | null;
+  is_available: boolean;
+}
+
+export function normalizeAddonsConfig(
+  raw: Partial<ProductAddonsConfig> | null | undefined
+): ProductAddonsConfig {
+  const cleanList = (arr: unknown): ProductAddonOption[] => {
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .filter(
+        (x): x is { name: string; pricePkr?: unknown } =>
+          Boolean(x) && typeof x === "object" && typeof (x as { name?: unknown }).name === "string"
+      )
+      .map((x) => ({
+        name: x.name.trim(),
+        pricePkr:
+          typeof x.pricePkr === "number" && Number.isFinite(x.pricePkr) && x.pricePkr >= 0
+            ? Math.round(x.pricePkr)
+            : 0,
+      }))
+      .filter((x) => x.name.length > 0);
+  };
+
+  return {
+    toppings: cleanList(raw?.toppings),
+    veggies: cleanList(raw?.veggies),
+    baseSauces: cleanList(raw?.baseSauces),
+    frequentlyBought: cleanList(raw?.frequentlyBought),
+  };
+}
+
+export async function getRestaurantBySlugLive(
+  slug: string
+): Promise<RestaurantDetail | null> {
+  const safeSlug = slug.trim().toLowerCase();
+  if (!safeSlug || !/^[a-z0-9-]+$/.test(safeSlug)) {
+    return null;
+  }
+
+  const result = await query<
+    Omit<RestaurantRow, "categories"> & { menu_items: MenuItemRow[] | null }
+  >(
+    `SELECT
+      r.id,
+      r.name,
+      r.slug,
+      a.name AS area_name,
+      a.slug AS area_slug,
+      r.delivery_time_mins,
+      r.delivery_fee_pkr,
+      r.min_order_pkr,
+      r.is_open,
+      r.opening_time,
+      r.closing_time,
+      r.enforce_schedule,
+      r.offer_text,
+      CASE
+        WHEN r.logo_url IS NULL OR r.logo_url = '' THEN NULL
+        WHEN r.logo_url LIKE 'data:%' THEN '/api/media/restaurant/' || r.slug || '?type=logo'
+        ELSE r.logo_url
+      END AS logo_url,
+      CASE
+        WHEN r.banner_url IS NULL OR r.banner_url = '' THEN NULL
+        WHEN r.banner_url LIKE 'data:%' THEN '/api/media/restaurant/' || r.slug || '?type=banner'
+        ELSE r.banner_url
+      END AS banner_url,
+      r.rating::text AS rating,
+      (r.is_sponsored AND r.sponsor_expires_at > NOW()) AS is_sponsored_active,
+      COALESCE(
+        (
+          SELECT JSON_AGG(m_row ORDER BY m_row.is_deal DESC, m_row.category ASC, m_row.name ASC)
+          FROM (
+            SELECT
+              id,
+              name,
+              category,
+              price_pkr,
+              description,
+              CASE
+                WHEN image_url IS NULL OR image_url = '' THEN NULL
+                WHEN image_url LIKE 'data:%' THEN '/api/media/menu/' || id::text
+                ELSE image_url
+              END AS image_url,
+              is_deal,
+              addons_config,
+              is_available
+            FROM menu_items
+            WHERE restaurant_id = r.id AND is_available = TRUE
+          ) AS m_row
+        ),
+        '[]'::json
+      ) AS menu_items
+    FROM restaurants r
+    INNER JOIN areas a ON a.id = r.area_id
+    WHERE r.slug = $1 AND r.is_active = TRUE AND a.is_active = TRUE
+    LIMIT 1`,
+    [safeSlug]
+  );
+
+  const row = result.rows[0];
+  if (!row) {
+    return null;
+  }
+
+  const menuItems: MenuItem[] = (row.menu_items ?? []).map((m) => ({
+    id: m.id,
+    name: m.name,
+    category: m.category,
+    pricePkr: m.price_pkr,
+    description: m.description,
+    imageUrl: m.image_url,
+    isDeal: Boolean(m.is_deal),
+    addonsConfig: normalizeAddonsConfig(m.addons_config),
+    isAvailable: m.is_available,
+  }));
+
+  const categories = Array.from(new Set(menuItems.map((m) => m.category)));
+
+  const openingTime = normalizeTimeHHMM(row.opening_time, DEFAULT_OPENING_TIME);
+  const closingTime = normalizeTimeHHMM(row.closing_time, DEFAULT_CLOSING_TIME);
+  const manualIsOpen = row.is_open ?? true;
+  const enforceSchedule = Boolean(row.enforce_schedule);
+
+  return {
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    areaName: row.area_name,
+    areaSlug: row.area_slug,
+    deliveryTimeMins: row.delivery_time_mins,
+    deliveryFeePkr: row.delivery_fee_pkr ?? 0,
+    minOrderPkr: row.min_order_pkr ?? 0,
+    manualIsOpen,
+    openingTime,
+    closingTime,
+    enforceSchedule,
+    isOpen: computeEffectiveIsOpen({
+      manualIsOpen,
+      openingTime,
+      closingTime,
+      enforceSchedule,
+    }),
+    offerText: row.offer_text,
+    logoUrl: row.logo_url,
+    bannerUrl: row.banner_url,
+    rating: Number(row.rating),
+    reviewCount: 0,
+    isSponsored: row.is_sponsored_active,
+    categories,
+    menuItems,
+  };
+}
+
+export interface RestaurantStatusSnapshot {
+  id: string;
+  slug: string;
+  manualIsOpen: boolean;
+  isOpen: boolean;
+  openingTime: string;
+  closingTime: string;
+  enforceSchedule: boolean;
+  updatedAt: string;
+}
+
+export async function getRestaurantsStatusSnapshot(
+  slug?: string
+): Promise<RestaurantStatusSnapshot[]> {
+  const safeSlug = slug?.trim().toLowerCase();
+  const hasSlug = Boolean(safeSlug && /^[a-z0-9-]+$/.test(safeSlug));
+  const result = await query<{
+    id: string;
+    slug: string;
+    is_open: boolean;
+    opening_time: string | null;
+    closing_time: string | null;
+    enforce_schedule: boolean | null;
+    updated_at: string;
+  }>(
+    hasSlug
+      ? `SELECT id, slug, is_open, opening_time, closing_time, enforce_schedule, updated_at::text AS updated_at
+         FROM restaurants
+         WHERE slug = $1 AND is_active = TRUE
+         LIMIT 1`
+      : `SELECT id, slug, is_open, opening_time, closing_time, enforce_schedule, updated_at::text AS updated_at
+         FROM restaurants
+         WHERE is_active = TRUE`,
+    hasSlug ? [safeSlug] : []
+  );
+
+  return result.rows.map((row) => {
+    const openingTime = normalizeTimeHHMM(row.opening_time, DEFAULT_OPENING_TIME);
+    const closingTime = normalizeTimeHHMM(row.closing_time, DEFAULT_CLOSING_TIME);
+    const manualIsOpen = row.is_open ?? true;
+    const enforceSchedule = Boolean(row.enforce_schedule);
+    return {
+      id: row.id,
+      slug: row.slug,
+      manualIsOpen,
+      openingTime,
+      closingTime,
+      enforceSchedule,
+      isOpen: computeEffectiveIsOpen({
+        manualIsOpen,
+        openingTime,
+        closingTime,
+        enforceSchedule,
+      }),
+      updatedAt: row.updated_at,
+    };
+  });
+}
+
+export async function getRestaurantBySlug(
+  slug: string
+): Promise<RestaurantDetail | null> {
+  await connection();
+  const key = slug.trim().toLowerCase();
+  if (!key) return null;
+  if (!globalCache.zeelemaRestaurantDetailCache) {
+    globalCache.zeelemaRestaurantDetailCache = new Map();
+  }
+  const map = globalCache.zeelemaRestaurantDetailCache;
+  const now = Date.now();
+  const cached = map.get(key);
+
+  if (cached && now < cached.freshUntil) {
+    return cached.data;
+  }
+
+  const refresh = () =>
+    getRestaurantBySlugLive(key).then((data) => {
+      if (data) {
+        const t = Date.now();
+        map.set(key, {
+          data,
+          freshUntil: t + FRESH_TTL_MS,
+          staleUntil: t + STALE_TTL_MS,
+        });
+      } else {
+        map.delete(key);
+      }
+      return data;
+    });
+
+  if (cached && now < cached.staleUntil) {
+    void refresh().catch(() => {});
+    return cached.data;
+  }
+
+  return refresh();
+}

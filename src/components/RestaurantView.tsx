@@ -1,0 +1,1885 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { RestaurantReview } from "@/app/api/reviews/route";
+import {
+  Bike,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  Info,
+  Minus,
+  Plus,
+  Search,
+  ShoppingBag,
+  Star,
+  Tag,
+  X,
+} from "lucide-react";
+import type { MenuItem, RestaurantDetail } from "@/lib/restaurants";
+import {
+  computeEffectiveIsOpen,
+  formatStoreHours,
+  getClosedBannerMessage,
+} from "@/lib/store-hours";
+
+interface RestaurantViewProps {
+  restaurant: RestaurantDetail;
+}
+
+const CATEGORY_IMAGE_MAP: Record<string, string> = {
+  biryani: "/categories/biryani.jpg",
+  zinger: "/categories/zinger.jpg",
+  burger: "/categories/zinger.jpg",
+  pizza: "/categories/pizza.jpg",
+  karahi: "/categories/karahi.jpg",
+  bbq: "/categories/bbq.jpg",
+  chai: "/categories/chai.jpg",
+  desserts: "/categories/desserts.jpg",
+};
+
+function getCategoryImage(category: string): string {
+  return CATEGORY_IMAGE_MAP[category.trim().toLowerCase()] ?? "/categories/all.jpg";
+}
+
+function getRestaurantLogoImage(categories: string[]): string {
+  if (categories.length > 0) {
+    return getCategoryImage(categories[0]);
+  }
+  return "/categories/all.jpg";
+}
+
+export function RestaurantView({ restaurant }: RestaurantViewProps) {
+  const [selectedCategory, setSelectedCategory] = useState<string>("All");
+  const [menuSearch, setMenuSearch] = useState<string>("");
+  const [orderType, setOrderType] = useState<"delivery" | "pickup">(() => {
+    if (typeof window === "undefined") return "delivery";
+    const mode = new URLSearchParams(window.location.search).get("mode");
+    return mode === "pickup" ? "pickup" : "delivery";
+  });
+  const [cart, setCart] = useState<Record<string, number>>(() => {
+    if (typeof window === "undefined") return {};
+    const raw = new URLSearchParams(window.location.search).get("reorder");
+    if (!raw) return {};
+    try {
+      const parsed = JSON.parse(raw) as Array<{ id?: unknown; qty?: unknown }>;
+      if (!Array.isArray(parsed)) return {};
+      const next: Record<string, number> = {};
+      for (const item of parsed) {
+        if (
+          item &&
+          typeof item.id === "string" &&
+          typeof item.qty === "number" &&
+          item.qty > 0
+        ) {
+          next[item.id] = Math.min(50, Math.round(item.qty));
+        }
+      }
+      return next;
+    } catch {
+      return {};
+    }
+  });
+  const [promoInput, setPromoInput] = useState("");
+  const [appliedPromo, setAppliedPromo] = useState<{
+    code: string;
+    discountPkr: number;
+  } | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [applyingPromo, setApplyingPromo] = useState(false);
+  const [addonsExtraByItem, setAddonsExtraByItem] = useState<
+    Record<string, { summary: string; extraPkr: number }>
+  >({});
+  const [selectedProduct, setSelectedProduct] = useState<MenuItem | null>(null);
+  const [modalQuantity, setModalQuantity] = useState(1);
+  const [selectedAddons, setSelectedAddons] = useState<
+    Record<string, { name: string; pricePkr: number }>
+  >({});
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [notes, setNotes] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [confirmedOrder, setConfirmedOrder] = useState<{
+    orderCode: string;
+    totalPkr: number;
+  } | null>(null);
+  const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
+
+  // Real-time Store Status + Timings + Menu + Reviews state
+  const [liveManualIsOpen, setLiveManualIsOpen] = useState(
+    restaurant.manualIsOpen
+  );
+  const [liveOpeningTime, setLiveOpeningTime] = useState(
+    restaurant.openingTime
+  );
+  const [liveClosingTime, setLiveClosingTime] = useState(
+    restaurant.closingTime
+  );
+  const [liveEnforceSchedule, setLiveEnforceSchedule] = useState(
+    restaurant.enforceSchedule
+  );
+  const [liveIsOpen, setLiveIsOpen] = useState(restaurant.isOpen);
+  const [liveMenuItems, setLiveMenuItems] = useState<MenuItem[]>(
+    restaurant.menuItems
+  );
+  const [liveRating, setLiveRating] = useState(restaurant.rating);
+  const [reviews, setReviews] = useState<RestaurantReview[]>([]);
+  const [reviewName, setReviewName] = useState("");
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState("");
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [reviewNotice, setReviewNotice] = useState<string | null>(null);
+  const [showAllReviewsModal, setShowAllReviewsModal] = useState(false);
+  const [showReviewForm, setShowReviewForm] = useState(false);
+  const [nowMs, setNowMs] = useState<number | null>(null);
+  const reviewsScrollRef = useRef<HTMLDivElement | null>(null);
+
+  function formatRelativeReviewDate(isoDate: string): string {
+    if (nowMs === null) return new Date(isoDate).toLocaleDateString();
+    const diffMs = nowMs - new Date(isoDate).getTime();
+    if (!Number.isFinite(diffMs) || diffMs < 0) return "Recently";
+    const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+    if (days === 0) return "Today";
+    if (days === 1) return "1 day ago";
+    if (days < 7) return `${days} days ago`;
+    const weeks = Math.floor(days / 7);
+    if (weeks < 5) return `${weeks} ${weeks === 1 ? "week" : "weeks"} ago`;
+    const months = Math.floor(days / 30);
+    if (months < 12) return `${months} ${months === 1 ? "month" : "months"} ago`;
+    const years = Math.floor(days / 365);
+    return `${years} ${years === 1 ? "year" : "years"} ago`;
+  }
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/customer/me", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((data: {
+        customer?: {
+          name: string;
+          phone: string;
+          defaultAddress: string | null;
+        } | null;
+      }) => {
+        if (!active || !data.customer) return;
+        setCustomerName((prev) => prev || data.customer!.name);
+        setCustomerPhone((prev) => prev || data.customer!.phone);
+        setDeliveryAddress((prev) => prev || data.customer!.defaultAddress || "");
+        setReviewName((prev) => prev || data.customer!.name);
+      })
+      .catch(() => {
+        // Ignore
+      });
+
+    fetch(`/api/reviews?slug=${encodeURIComponent(restaurant.slug)}`, {
+      cache: "no-store",
+    })
+      .then((res) => res.json())
+      .then((data: { reviews?: RestaurantReview[] }) => {
+        if (active && data.reviews) {
+          setNowMs(Date.now());
+          setReviews(data.reviews);
+        }
+      })
+      .catch(() => {
+        // Ignore
+      });
+
+    const applyLiveStatus = (payload: {
+      manualIsOpen?: boolean;
+      isOpen?: boolean;
+      openingTime?: string;
+      closingTime?: string;
+      enforceSchedule?: boolean;
+    }) => {
+      if (!active) return;
+      const nextManual =
+        typeof payload.manualIsOpen === "boolean"
+          ? payload.manualIsOpen
+          : liveManualIsOpen;
+      const nextOpen = payload.openingTime ?? liveOpeningTime;
+      const nextClose = payload.closingTime ?? liveClosingTime;
+      const nextEnforce =
+        typeof payload.enforceSchedule === "boolean"
+          ? payload.enforceSchedule
+          : liveEnforceSchedule;
+
+      if (typeof payload.manualIsOpen === "boolean") {
+        setLiveManualIsOpen(payload.manualIsOpen);
+      }
+      if (payload.openingTime) setLiveOpeningTime(payload.openingTime);
+      if (payload.closingTime) setLiveClosingTime(payload.closingTime);
+      if (typeof payload.enforceSchedule === "boolean") {
+        setLiveEnforceSchedule(payload.enforceSchedule);
+      }
+      setLiveIsOpen(
+        computeEffectiveIsOpen({
+          manualIsOpen: nextManual,
+          openingTime: nextOpen,
+          closingTime: nextClose,
+          enforceSchedule: nextEnforce,
+        })
+      );
+    };
+
+    const syncMenuAndStatus = async () => {
+      try {
+        const res = await fetch(
+          `/api/restaurants/${encodeURIComponent(restaurant.slug)}/menu`,
+          { cache: "no-store" }
+        );
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as {
+          menuItems?: MenuItem[];
+          rating?: number;
+          isOpen?: boolean;
+          manualIsOpen?: boolean;
+          openingTime?: string;
+          closingTime?: string;
+          enforceSchedule?: boolean;
+        };
+        if (data.menuItems) {
+          setLiveMenuItems(data.menuItems);
+        }
+        if (typeof data.rating === "number") {
+          setLiveRating(data.rating);
+        }
+        applyLiveStatus(data);
+      } catch {
+        // Ignore transient network errors
+      }
+    };
+
+    // Instant Real-Time Store Open/Close & Timings SSE stream (zero page refresh!)
+    let es: EventSource | null = null;
+    if (typeof EventSource !== "undefined") {
+      es = new EventSource(
+        `/api/restaurants/status/stream?slug=${encodeURIComponent(restaurant.slug)}`
+      );
+      es.addEventListener("snapshot", (ev) => {
+        try {
+          const parsed = JSON.parse((ev as MessageEvent).data) as {
+            restaurants?: Array<{
+              manualIsOpen: boolean;
+              isOpen: boolean;
+              openingTime: string;
+              closingTime: string;
+              enforceSchedule: boolean;
+            }>;
+          };
+          const match = parsed.restaurants?.[0];
+          if (match) applyLiveStatus(match);
+        } catch {
+          // Ignore
+        }
+      });
+      es.addEventListener("status", (ev) => {
+        try {
+          const parsed = JSON.parse((ev as MessageEvent).data) as {
+            manualIsOpen: boolean;
+            isOpen: boolean;
+            openingTime: string;
+            closingTime: string;
+            enforceSchedule: boolean;
+          };
+          if (parsed) applyLiveStatus(parsed);
+        } catch {
+          // Ignore
+        }
+      });
+    }
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void syncMenuAndStatus();
+      }
+    };
+    window.addEventListener("focus", handleVisibility);
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    // 8-second real-time menu + status fallback sync (only when tab is visible)
+    const menuTimer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      void syncMenuAndStatus();
+    }, 8_000);
+
+    return () => {
+      active = false;
+      es?.close();
+      window.removeEventListener("focus", handleVisibility);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.clearInterval(menuTimer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restaurant.slug]);
+
+  // Keep effective open/closed synced with wall clock when Auto-Schedule is ON
+  useEffect(() => {
+    setLiveIsOpen(
+      computeEffectiveIsOpen({
+        manualIsOpen: liveManualIsOpen,
+        openingTime: liveOpeningTime,
+        closingTime: liveClosingTime,
+        enforceSchedule: liveEnforceSchedule,
+      })
+    );
+    if (!liveEnforceSchedule) return;
+    const clockTimer = window.setInterval(() => {
+      setLiveIsOpen(
+        computeEffectiveIsOpen({
+          manualIsOpen: liveManualIsOpen,
+          openingTime: liveOpeningTime,
+          closingTime: liveClosingTime,
+          enforceSchedule: liveEnforceSchedule,
+        })
+      );
+    }, 30_000);
+    return () => window.clearInterval(clockTimer);
+  }, [liveManualIsOpen, liveOpeningTime, liveClosingTime, liveEnforceSchedule]);
+
+  const categoryCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of liveMenuItems) {
+      counts.set(item.category, (counts.get(item.category) ?? 0) + 1);
+    }
+    return Array.from(counts.entries()).map(([name, count]) => ({
+      name,
+      count,
+    }));
+  }, [liveMenuItems]);
+
+  const groupedMenu = useMemo(() => {
+    const q = menuSearch.trim().toLowerCase();
+    const filtered = liveMenuItems.filter((item) => {
+      if (selectedCategory !== "All" && item.category !== selectedCategory) {
+        return false;
+      }
+      if (!q) return true;
+  return (
+        item.name.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        (item.description ?? "").toLowerCase().includes(q)
+      );
+    });
+
+    const groups = new Map<string, MenuItem[]>();
+    for (const item of filtered) {
+      const list = groups.get(item.category) ?? [];
+      list.push(item);
+      groups.set(item.category, list);
+    }
+    return Array.from(groups.entries());
+  }, [liveMenuItems, selectedCategory, menuSearch]);
+
+  const cartItems = useMemo(() => {
+    return liveMenuItems
+      .filter((item) => (cart[item.id] ?? 0) > 0)
+      .map((item) => ({
+        ...item,
+        quantity: cart[item.id] ?? 0,
+      }));
+  }, [liveMenuItems, cart]);
+
+  const totalCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  const subtotalPkr = cartItems.reduce(
+    (sum, item) =>
+      sum +
+      (item.pricePkr + (addonsExtraByItem[item.id]?.extraPkr ?? 0)) *
+        item.quantity,
+    0
+  );
+  const activeDeliveryFee =
+    orderType === "delivery" && cartItems.length > 0
+      ? restaurant.deliveryFeePkr
+      : 0;
+  const discountPkr = appliedPromo
+    ? Math.min(subtotalPkr, appliedPromo.discountPkr)
+    : 0;
+  const totalPkr = Math.max(0, subtotalPkr + activeDeliveryFee - discountPkr);
+
+  async function handleApplyPromo() {
+    setPromoError(null);
+    if (!promoInput.trim()) return;
+    setApplyingPromo(true);
+    try {
+      const res = await fetch("/api/orders/validate-promo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          restaurantSlug: restaurant.slug,
+          code: promoInput,
+          subtotalPkr,
+        }),
+      });
+      const data = (await res.json()) as {
+        valid?: boolean;
+        code?: string;
+        discountPkr?: number;
+        error?: string;
+      };
+      if (!res.ok || !data.valid || !data.code) {
+        setAppliedPromo(null);
+        setPromoError(data.error ?? "Invalid promo code.");
+        return;
+      }
+      setAppliedPromo({
+        code: data.code,
+        discountPkr: data.discountPkr ?? 0,
+      });
+    } catch {
+      setPromoError("Could not validate promo code.");
+    } finally {
+      setApplyingPromo(false);
+    }
+  }
+
+  function hasAnyAddons(item: MenuItem): boolean {
+    const c = item.addonsConfig;
+  return (
+      c.toppings.length > 0 ||
+      c.veggies.length > 0 ||
+      c.baseSauces.length > 0 ||
+      c.frequentlyBought.length > 0
+    );
+  }
+
+  function openProductModal(item: MenuItem) {
+    setSelectedProduct(item);
+    setModalQuantity(1);
+    setSelectedAddons({});
+  }
+
+  function toggleModalAddon(
+    groupLabel: string,
+    opt: { name: string; pricePkr: number }
+  ) {
+    const key = `${groupLabel}:${opt.name}`;
+    setSelectedAddons((prev) => {
+      if (prev[key]) {
+        const copy = { ...prev };
+        delete copy[key];
+        return copy;
+      }
+      return { ...prev, [key]: { name: `${groupLabel}: ${opt.name}`, pricePkr: opt.pricePkr } };
+    });
+  }
+
+  function handleAddFromModal() {
+    if (!selectedProduct || !liveIsOpen) return;
+    const chosen = Object.values(selectedAddons);
+    const extraPkr = chosen.reduce((sum, o) => sum + o.pricePkr, 0);
+    const summary = chosen.map((o) => o.name).join(", ");
+
+    setCart((prev) => ({
+      ...prev,
+      [selectedProduct.id]: Math.min(
+        50,
+        (prev[selectedProduct.id] ?? 0) + modalQuantity
+      ),
+    }));
+    if (summary) {
+      setAddonsExtraByItem((prev) => ({
+        ...prev,
+        [selectedProduct.id]: { summary, extraPkr },
+      }));
+    }
+    setSelectedProduct(null);
+  }
+
+  function updateQuantity(itemId: string, delta: number) {
+    if (delta > 0 && !liveIsOpen) return;
+    setCart((prev) => {
+      const nextQty = (prev[itemId] ?? 0) + delta;
+      if (nextQty <= 0) {
+        const copy = { ...prev };
+        delete copy[itemId];
+        return copy;
+      }
+      return { ...prev, [itemId]: Math.min(50, nextQty) };
+    });
+  }
+
+  async function handlePlaceOrder(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMessage(null);
+
+    if (!liveIsOpen) {
+      setErrorMessage(
+        getClosedBannerMessage({
+          manualIsOpen: liveManualIsOpen,
+          openingTime: liveOpeningTime,
+          closingTime: liveClosingTime,
+          enforceSchedule: liveEnforceSchedule,
+        })
+      );
+      return;
+    }
+
+    if (cartItems.length === 0) {
+      setErrorMessage("Please add at least one item to your cart.");
+      return;
+    }
+
+    const finalAddress =
+      orderType === "pickup"
+        ? `Self-Pickup (${restaurant.areaName})`
+        : deliveryAddress;
+
+    setSubmitting(true);
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          restaurantSlug: restaurant.slug,
+          customerName,
+          customerPhone,
+          deliveryAddress: finalAddress,
+          orderType,
+          promoCode: appliedPromo?.code ?? "",
+          notes: [
+            orderType === "pickup" ? "[Pick-up]" : "",
+            notes.trim(),
+            ...cartItems
+              .map((item) => {
+                const extra = addonsExtraByItem[item.id]?.summary;
+                return extra ? `${item.name} (${extra})` : "";
+              })
+              .filter(Boolean),
+          ]
+            .filter(Boolean)
+            .join(" | "),
+          items: cartItems.map((item) => ({
+            menuItemId: item.id,
+            quantity: item.quantity,
+          })),
+        }),
+      });
+
+      const data = (await response.json()) as {
+        error?: string;
+        orderCode?: string;
+        totalPkr?: number;
+      };
+
+      if (!response.ok || !data.orderCode) {
+        setErrorMessage(data.error ?? "Could not place order.");
+        return;
+      }
+
+      setConfirmedOrder({
+        orderCode: data.orderCode,
+        totalPkr: data.totalPkr ?? totalPkr,
+      });
+      setCart({});
+      setAppliedPromo(null);
+      setPromoInput("");
+    } catch {
+      setErrorMessage("Network error. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function renderCartBody(idPrefix: string) {
+    return (
+      <>
+        {/* Delivery / Pick-up Toggle */}
+        <div className="grid grid-cols-2 rounded-xl bg-zinc-100 p-1">
+          <button
+            type="button"
+            onClick={() => setOrderType("delivery")}
+            className={`rounded-lg py-2 text-xs font-bold transition ${
+              orderType === "delivery"
+                ? "bg-white text-zinc-900 shadow-xs"
+                : "text-zinc-600 hover:text-zinc-900"
+            }`}
+          >
+            Delivery
+          </button>
+          <button
+            type="button"
+            onClick={() => setOrderType("pickup")}
+            className={`rounded-lg py-2 text-xs font-bold transition ${
+              orderType === "pickup"
+                ? "bg-white text-zinc-900 shadow-xs"
+                : "text-zinc-600 hover:text-zinc-900"
+            }`}
+          >
+            Pick-up
+          </button>
+        </div>
+
+        {confirmedOrder ? (
+          <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+            <div className="flex items-center gap-2 text-emerald-700">
+              <CheckCircle2 className="h-5 w-5 shrink-0" />
+              <span className="text-sm font-bold">Order Placed!</span>
+            </div>
+            <p className="mt-2 text-xs text-emerald-800">
+              Order Code:{" "}
+              <strong className="font-mono">{confirmedOrder.orderCode}</strong>
+            </p>
+            <p className="mt-1 text-xs text-emerald-800">
+              Total (Cash on Delivery):{" "}
+              <strong>Rs. {confirmedOrder.totalPkr.toLocaleString()}</strong>
+            </p>
+            <div className="mt-4 flex flex-col gap-2">
+              <Link
+                href={`/track?code=${encodeURIComponent(
+                  confirmedOrder.orderCode
+                )}&phone=${encodeURIComponent(customerPhone)}`}
+                className="w-full rounded-xl bg-[#E11D48] py-2 text-center text-xs font-bold text-white transition hover:bg-[#BE123C]"
+              >
+                Track Live Status →
+              </Link>
+              <button
+                type="button"
+                onClick={() => setConfirmedOrder(null)}
+                className="w-full rounded-xl bg-emerald-600 py-2 text-xs font-bold text-white transition hover:bg-emerald-700"
+              >
+                Place Another Order
+              </button>
+            </div>
+          </div>
+        ) : cartItems.length === 0 ? (
+          <div className="py-10 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-[#E11D48]">
+              <ShoppingBag className="h-6 w-6" />
+            </div>
+            <p className="mt-3 text-sm font-bold text-zinc-900">
+              {restaurant.offerText ?? "Cash on Delivery available"}
+            </p>
+            <p className="mt-1 text-xs text-zinc-500">
+              {liveIsOpen
+                ? "Add items from the menu to start your order."
+                : `Store is currently closed (${formatStoreHours(
+                    liveOpeningTime,
+                    liveClosingTime
+                  )}). Add to Cart is disabled until it opens.`}
+            </p>
+            <div className="mt-6 flex items-center justify-between border-t border-zinc-100 pt-3 text-sm font-bold text-zinc-900">
+              <span>Total</span>
+              <span>Rs. 0</span>
+            </div>
+          </div>
+        ) : (
+          <>
+            <ul className="mt-4 max-h-56 divide-y divide-zinc-100 overflow-y-auto">
+              {cartItems.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex items-center justify-between gap-2 py-2.5 text-sm"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-zinc-800">
+                      {item.quantity}x {item.name}
+                    </p>
+                    <p className="text-xs text-zinc-500">
+                      Rs. {(item.pricePkr * item.quantity).toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => updateQuantity(item.id, -1)}
+                      className="rounded-md border border-zinc-200 p-1 text-zinc-600 hover:bg-zinc-50"
+                    >
+                      <Minus className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!liveIsOpen}
+                      onClick={() => updateQuantity(item.id, 1)}
+                      className="rounded-md border border-zinc-200 p-1 text-zinc-600 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <Plus className="h-3 w-3" />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            {/* Promo Code Input */}
+            <div className="mt-3 border-t border-zinc-100 pt-3">
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  value={promoInput}
+                  onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                  placeholder="Promo code (e.g. SOHAWA10)"
+                  className="min-w-0 flex-1 rounded-xl border border-zinc-200 px-3 py-1.5 text-xs font-semibold uppercase outline-none focus:border-[#E11D48]"
+                />
+                <button
+                  type="button"
+                  disabled={applyingPromo || !promoInput.trim()}
+                  onClick={() => void handleApplyPromo()}
+                  className="shrink-0 rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-zinc-800 disabled:opacity-50"
+                >
+                  {applyingPromo ? "..." : "Apply"}
+                </button>
+              </div>
+              {promoError && (
+                <p className="mt-1 text-[11px] font-medium text-rose-600">
+                  {promoError}
+                </p>
+              )}
+              {appliedPromo && (
+                <div className="mt-1.5 flex items-center justify-between text-[11px] font-bold text-emerald-700">
+                  <span>Code {appliedPromo.code} applied!</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAppliedPromo(null);
+                      setPromoInput("");
+                    }}
+                    className="text-zinc-500 hover:text-rose-600"
+                  >
+                    Remove
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-3 space-y-1.5 border-t border-zinc-100 pt-3 text-xs text-zinc-600">
+              <div className="flex justify-between">
+                <span>Subtotal</span>
+                <span>Rs. {subtotalPkr.toLocaleString()}</span>
+              </div>
+              {orderType === "delivery" && (
+                <div className="flex justify-between">
+                  <span>Delivery Fee</span>
+                  <span>
+                    {activeDeliveryFee > 0
+                      ? `Rs. ${activeDeliveryFee.toLocaleString()}`
+                      : "Free"}
+                  </span>
+                </div>
+              )}
+              {discountPkr > 0 && (
+                <div className="flex justify-between font-bold text-emerald-700">
+                  <span>Promo Discount</span>
+                  <span>-Rs. {discountPkr.toLocaleString()}</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between pt-1 text-sm font-bold text-zinc-900">
+                <span>Total (Cash on Delivery)</span>
+                <span className="text-[#E11D48]">
+                  Rs. {totalPkr.toLocaleString()}
+                </span>
+              </div>
+            </div>
+
+            <form onSubmit={handlePlaceOrder} className="mt-4 space-y-3">
+              <div>
+                <label
+                  htmlFor={`${idPrefix}-customer-name`}
+                  className="block text-xs font-semibold text-zinc-700"
+                >
+                  Your Name
+                </label>
+                <input
+                  id={`${idPrefix}-customer-name`}
+                  type="text"
+                  required
+                  maxLength={120}
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="e.g. Ali Raza"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor={`${idPrefix}-customer-phone`}
+                  className="block text-xs font-semibold text-zinc-700"
+                >
+                  Mobile Number
+                </label>
+                <input
+                  id={`${idPrefix}-customer-phone`}
+                  type="tel"
+                  required
+                  maxLength={30}
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="0300-1234567"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                />
+              </div>
+
+              {orderType === "delivery" && (
+                <div>
+                  <label
+                    htmlFor={`${idPrefix}-delivery-address`}
+                    className="block text-xs font-semibold text-zinc-700"
+                  >
+                    Delivery Address ({restaurant.areaName})
+                  </label>
+                  <textarea
+                    id={`${idPrefix}-delivery-address`}
+                    required
+                    rows={2}
+                    maxLength={400}
+                    value={deliveryAddress}
+                    onChange={(e) => setDeliveryAddress(e.target.value)}
+                    placeholder="House / Street / Mohalla / Near landmark"
+                    className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor={`${idPrefix}-order-notes`}
+                  className="block text-xs font-semibold text-zinc-700"
+                >
+                  Notes (Optional)
+                </label>
+                <input
+                  id={`${idPrefix}-order-notes`}
+                  type="text"
+                  maxLength={300}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Less spicy, extra raita, etc."
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                />
+              </div>
+
+              {errorMessage && (
+                <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                  {errorMessage}
+                </p>
+              )}
+
+              {orderType === "delivery" &&
+                restaurant.minOrderPkr > 0 &&
+                subtotalPkr < restaurant.minOrderPkr && (
+                  <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                    Minimum order for delivery is Rs.{" "}
+                    {restaurant.minOrderPkr.toLocaleString()} (add Rs.{" "}
+                    {(restaurant.minOrderPkr - subtotalPkr).toLocaleString()}{" "}
+                    more).
+                  </p>
+                )}
+
+              {!liveIsOpen && (
+                <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                  {getClosedBannerMessage({
+                    manualIsOpen: liveManualIsOpen,
+                    openingTime: liveOpeningTime,
+                    closingTime: liveClosingTime,
+                    enforceSchedule: liveEnforceSchedule,
+                  })}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={
+                  submitting ||
+                  !liveIsOpen ||
+                  (orderType === "delivery" &&
+                    restaurant.minOrderPkr > 0 &&
+                    subtotalPkr < restaurant.minOrderPkr)
+                }
+                className="w-full rounded-xl bg-[#E11D48] py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {!liveIsOpen
+                  ? "Restaurant Currently Closed"
+                  : submitting
+                  ? "Placing Order..."
+                  : "Place Order (Cash on Delivery)"}
+              </button>
+            </form>
+          </>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-white text-zinc-900">
+      {/* Top White Header */}
+      <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+          <Link href="/" className="flex items-center">
+            <Image
+              src="/khaofox-logo.png"
+              alt="Khaofox"
+              width={160}
+              height={50}
+              priority
+              className="h-10 w-auto object-contain sm:h-11"
+            />
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => setIsMobileCartOpen(true)}
+            className="flex items-center gap-2 rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-bold text-zinc-800 transition hover:bg-zinc-200 lg:pointer-events-none"
+          >
+            <ShoppingBag className="h-4 w-4 text-[#E11D48]" />
+            <span>
+              {totalCount} {totalCount === 1 ? "item" : "items"} • Rs.{" "}
+              {totalPkr.toLocaleString()}
+            </span>
+          </button>
+        </div>
+      </header>
+
+      {/* Breadcrumb + Restaurant Info Header */}
+      <section className="border-b border-zinc-200/80 bg-white">
+        <div className="mx-auto max-w-6xl px-4 py-5">
+          {/* Breadcrumb */}
+          <nav
+            aria-label="Breadcrumb"
+            className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-zinc-500"
+          >
+            <Link href="/" className="underline hover:text-zinc-900">
+              Homepage
+            </Link>
+            <ChevronRight className="h-3.5 w-3.5" />
+            <Link href="/" className="underline hover:text-zinc-900">
+              {restaurant.areaName}
+            </Link>
+            <ChevronRight className="h-3.5 w-3.5" />
+            <span className="text-zinc-800">{restaurant.name}</span>
+          </nav>
+
+          {/* Logo + Restaurant Details */}
+          <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3 sm:gap-4">
+              <div className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-zinc-200 bg-[#F7F7F7] p-1 sm:h-24 sm:w-24">
+                <Image
+                  src={restaurant.logoUrl ?? getRestaurantLogoImage(restaurant.categories)}
+                  alt={restaurant.name}
+                  width={120}
+                  height={120}
+                  unoptimized={Boolean(
+                    restaurant.logoUrl?.startsWith("data:") ||
+                      restaurant.logoUrl?.startsWith("/api/media/")
+                  )}
+                  className="h-full w-full rounded-xl object-cover"
+                />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <h1
+                  className={`font-extrabold leading-tight tracking-tight text-zinc-900 ${
+                    restaurant.name.length > 26
+                      ? "text-lg sm:text-2xl"
+                      : restaurant.name.length > 16
+                      ? "text-2xl sm:text-3xl"
+                      : "text-3xl sm:text-4xl"
+                  }`}
+                >
+                  {restaurant.name}
+                </h1>
+
+                {/* Row 1: Live Open/Closed + Rating + Time + Delivery Fee */}
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-zinc-700 sm:text-sm">
+                  {liveIsOpen ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-extrabold text-emerald-700">
+                      <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                      Open Now
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-extrabold text-[#E11D48]">
+                      <span className="h-2 w-2 rounded-full bg-[#E11D48]" />
+                      Currently Closed
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1 font-bold text-zinc-900">
+                    <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-400 sm:h-4 sm:w-4" />
+                    {liveRating.toFixed(1)}/5
+                  </span>
+                  <span className="text-zinc-300">•</span>
+                  <span className="inline-flex items-center gap-1 text-zinc-600">
+                    <Clock className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+                    {restaurant.deliveryTimeMins} mins
+                  </span>
+                  <span className="text-zinc-300">•</span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-[#E11D48]">
+                    <Bike className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                    {restaurant.deliveryFeePkr > 0
+                      ? `Rs. ${restaurant.deliveryFeePkr}`
+                      : "Free Delivery"}
+                  </span>
+                  {restaurant.minOrderPkr > 0 && (
+                    <span className="text-zinc-500">
+                      • Min Rs. {restaurant.minOrderPkr.toLocaleString()}
+                    </span>
+                  )}
+                  {restaurant.offerText && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-xs font-bold text-[#E11D48]">
+                      {restaurant.offerText}
+                    </span>
+                  )}
+                </div>
+
+                {/* Row 2: Store Timings + Self-delivery + Cash on Delivery */}
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-semibold text-zinc-800 sm:text-xs">
+                    <Clock className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
+                    <span>
+                      Timings:{" "}
+                      {formatStoreHours(liveOpeningTime, liveClosingTime)}
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-zinc-100 px-2.5 py-1 text-[11px] font-medium text-zinc-600 sm:text-xs">
+                    <Info className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                    Self-delivery • Cash on Delivery
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Real-Time Store Closed Alert Banner */}
+          {!liveIsOpen && (
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-800">
+              <div className="flex items-start gap-2.5">
+                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#E11D48]" />
+                <div>
+                  <p className="text-xs font-extrabold text-[#E11D48] sm:text-sm">
+                    {restaurant.name} is Currently Closed
+                  </p>
+                  <p className="mt-0.5 text-[11px] font-medium text-rose-700 sm:text-xs">
+                    {getClosedBannerMessage({
+                      manualIsOpen: liveManualIsOpen,
+                      openingTime: liveOpeningTime,
+                      closingTime: liveClosingTime,
+                      enforceSchedule: liveEnforceSchedule,
+                    })}{" "}
+                    Add to Cart is disabled until the restaurant reopens.
+                  </p>
+                </div>
+              </div>
+              <span className="rounded-full bg-white px-3 py-1 text-[11px] font-bold text-[#E11D48] shadow-2xs">
+                Live Status
+              </span>
+            </div>
+          )}
+
+          {/* Available Deals */}
+          {restaurant.offerText && (
+            <div className="mt-6">
+              <h2 className="text-base font-bold text-zinc-900">
+                Available deals
+              </h2>
+              <div className="mt-2.5 inline-flex w-full items-start gap-2.5 rounded-xl bg-[#2B2B30] px-4 py-3 text-white shadow-xs sm:max-w-xs">
+                <Tag className="mt-0.5 h-4 w-4 shrink-0 text-[#FF4D94]" />
+                <div>
+                  <p className="text-xs font-bold text-[#FF85B8]">
+                    {restaurant.offerText}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-zinc-300">
+                    Valid on Cash on Delivery orders in {restaurant.areaName}.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Mobile Delivery / Pick-up Toggle (above Search in menu) */}
+      <div className="border-b border-zinc-100 bg-white px-4 py-2.5 lg:hidden">
+        <div className="mx-auto grid max-w-6xl grid-cols-2 rounded-xl bg-zinc-100 p-1">
+          <button
+            type="button"
+            onClick={() => setOrderType("delivery")}
+            className={`rounded-lg py-2 text-xs font-bold transition ${
+              orderType === "delivery"
+                ? "bg-white text-zinc-900 shadow-xs"
+                : "text-zinc-600 hover:text-zinc-900"
+            }`}
+          >
+            Delivery
+          </button>
+          <button
+            type="button"
+            onClick={() => setOrderType("pickup")}
+            className={`rounded-lg py-2 text-xs font-bold transition ${
+              orderType === "pickup"
+                ? "bg-white text-zinc-900 shadow-xs"
+                : "text-zinc-600 hover:text-zinc-900"
+            }`}
+          >
+            Pick-up
+          </button>
+        </div>
+      </div>
+
+      {/* Sticky Search in Menu + Category Tabs */}
+      <div className="sticky top-[64px] z-20 border-b border-zinc-200 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">
+          <div className="relative w-full sm:w-56">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+            <input
+              type="search"
+              value={menuSearch}
+              onChange={(e) => setMenuSearch(e.target.value)}
+              placeholder="Search in menu"
+              maxLength={60}
+              className="w-full rounded-full bg-zinc-100 py-1.5 pr-3 pl-9 text-sm text-zinc-900 placeholder:text-zinc-500 outline-none focus:ring-2 focus:ring-[#E11D48]/30"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+            <button
+              type="button"
+              onClick={() => setSelectedCategory("All")}
+              className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition sm:text-sm ${
+                selectedCategory === "All"
+                  ? "bg-zinc-900 text-white"
+                  : "text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              All ({liveMenuItems.length})
+            </button>
+
+            {categoryCounts.map((cat) => {
+              const active = selectedCategory === cat.name;
+  return (
+                <button
+                  key={cat.name}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat.name)}
+                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition sm:text-sm ${
+                    active
+                      ? "bg-zinc-900 text-white"
+                      : "text-zinc-700 hover:bg-zinc-100"
+                  }`}
+                >
+                  {cat.name} ({cat.count})
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content: All Menu Sections (Left) + Cart Box (Right) */}
+      <main className="mx-auto grid max-w-6xl gap-8 px-4 py-5 pb-24 lg:grid-cols-12 lg:py-8 lg:pb-8">
+        {/* Left: Grouped Menu Items */}
+        <section className="min-w-0 space-y-6 sm:space-y-8 lg:col-span-8">
+          {groupedMenu.length === 0 ? (
+            <div className="rounded-2xl border border-zinc-200 p-8 text-center text-sm text-zinc-500">
+              No menu items match your search.
+            </div>
+          ) : (
+            groupedMenu.map(([categoryName, items]) => (
+              <div key={categoryName}>
+                <h2 className="text-lg font-extrabold tracking-tight text-zinc-900 sm:text-xl">
+                  {categoryName}
+                </h2>
+
+                <div className="mt-3 grid grid-cols-2 gap-2.5 sm:mt-4 sm:gap-4">
+                  {items.map((item) => {
+                    const qty = cart[item.id] ?? 0;
+                    return (
+                      <div
+                        key={item.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => openProductModal(item)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            openProductModal(item);
+                          }
+                        }}
+                        className="flex cursor-pointer flex-col-reverse justify-between gap-2.5 rounded-2xl border border-zinc-200 bg-white p-2.5 transition hover:border-rose-200 hover:shadow-xs sm:flex-row sm:gap-3 sm:p-4"
+                      >
+                        <div className="flex min-w-0 flex-1 flex-col justify-between">
+                          <div>
+                            <div className="flex items-start justify-between gap-1 sm:items-center sm:justify-start sm:gap-1.5">
+                              <h3 className="line-clamp-2 text-xs font-bold text-zinc-900 sm:text-base">
+                                {item.name}
+                              </h3>
+                              {item.isDeal && (
+                                <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800 sm:px-2 sm:text-[10px]">
+                                  Deal
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-1 text-xs font-bold text-[#E11D48] sm:text-sm sm:font-semibold sm:text-zinc-800">
+                              from Rs. {item.pricePkr.toLocaleString()}
+                            </p>
+                            {item.description && (
+                              <p className="mt-1 line-clamp-1 text-[11px] leading-relaxed text-zinc-500 sm:mt-1.5 sm:line-clamp-2 sm:text-xs">
+                                {item.description}
+                              </p>
+                            )}
+                            {hasAnyAddons(item) && (
+                              <p className="mt-1 text-[10px] font-semibold text-[#E11D48] sm:mt-1.5 sm:text-[11px]">
+                                Customizable options
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Top on mobile / Right on desktop: Item Photo + Floating + / Qty Button */}
+                        <div className="relative h-28 w-full shrink-0 overflow-hidden rounded-xl bg-[#F7F7F7] sm:h-24 sm:w-24">
+                          <Image
+                            src={item.imageUrl ?? getCategoryImage(item.category)}
+                            alt={item.name}
+                            width={120}
+                            height={120}
+                            unoptimized={Boolean(
+                              item.imageUrl?.startsWith("data:") ||
+                                item.imageUrl?.startsWith("/api/media/")
+                            )}
+                            className="h-full w-full object-cover"
+                          />
+
+                          {qty === 0 ? (
+                            <button
+                              type="button"
+                              disabled={!liveIsOpen}
+                              aria-label={
+                                liveIsOpen
+                                  ? `Add ${item.name}`
+                                  : `${item.name} unavailable while restaurant is closed`
+                              }
+                              title={
+                                liveIsOpen
+                                  ? `Add ${item.name} to cart`
+                                  : "Restaurant is closed — ordering disabled"
+                              }
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (!liveIsOpen) return;
+                                if (hasAnyAddons(item)) {
+                                  openProductModal(item);
+                                } else {
+                                  updateQuantity(item.id, 1);
+                                }
+                              }}
+                              className={`absolute right-1.5 bottom-1.5 flex h-8 w-8 items-center justify-center rounded-full border shadow-sm transition ${
+                                liveIsOpen
+                                  ? "border-zinc-200 bg-white text-zinc-800 hover:border-[#E11D48] hover:text-[#E11D48]"
+                                  : "cursor-not-allowed border-zinc-200 bg-zinc-100 text-zinc-400 opacity-75"
+                              }`}
+                            >
+                              <Plus className="h-4 w-4" strokeWidth={2.5} />
+                            </button>
+                          ) : (
+                            <div
+                              onClick={(e) => e.stopPropagation()}
+                              className={`absolute right-1.5 bottom-1.5 flex items-center gap-1 rounded-full px-1.5 py-1 text-white shadow-sm ${
+                                liveIsOpen ? "bg-[#E11D48]" : "bg-zinc-500"
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                aria-label="Decrease quantity"
+                                onClick={() => updateQuantity(item.id, -1)}
+                                className="rounded-full p-0.5 hover:bg-white/20"
+                              >
+                                <Minus className="h-3.5 w-3.5" />
+                              </button>
+                              <span className="min-w-4 text-center text-xs font-bold">
+                                {qty}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={!liveIsOpen}
+                                aria-label="Increase quantity"
+                                onClick={() => updateQuantity(item.id, 1)}
+                                className="rounded-full p-0.5 hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))
+          )}
+
+          {/* Customer Ratings & Reviews (Horizontal Card Strip) */}
+          <div className="border-t border-zinc-200 pt-8">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-extrabold tracking-tight text-zinc-900 sm:text-2xl">
+                What customers say
+              </h2>
+              <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowReviewForm((prev) => !prev)}
+                  className="whitespace-nowrap rounded-full bg-rose-50 px-2.5 py-1 text-xs font-bold text-[#E11D48] transition hover:bg-rose-100"
+                >
+                  {showReviewForm ? "Close form" : "+ Write review"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAllReviewsModal(true)}
+                  className="whitespace-nowrap text-xs font-bold text-zinc-900 hover:text-[#E11D48] sm:text-sm"
+                >
+                  See all
+                </button>
+              </div>
+            </div>
+
+            {showReviewForm && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setReviewNotice(null);
+                  setSubmittingReview(true);
+                  try {
+                    const res = await fetch("/api/reviews", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        restaurantSlug: restaurant.slug,
+                        customerName: reviewName,
+                        rating: reviewRating,
+                        comment: reviewComment,
+                      }),
+                    });
+                    const data = (await res.json()) as {
+                      review?: RestaurantReview;
+                      newRating?: number;
+                      error?: string;
+                    };
+                    if (res.ok && data.review) {
+                      setReviews((prev) => [
+                        data.review as RestaurantReview,
+                        ...prev,
+                      ]);
+                      if (typeof data.newRating === "number") {
+                        setLiveRating(data.newRating);
+                      }
+                      setReviewComment("");
+                      setReviewNotice("Thank you for your review!");
+                    } else {
+                      setReviewNotice(data.error ?? "Could not submit review.");
+                    }
+                  } catch {
+                    setReviewNotice("Network error. Please try again.");
+                  } finally {
+                    setSubmittingReview(false);
+                  }
+                }}
+                className="mt-4 space-y-3 rounded-2xl border border-zinc-200 bg-zinc-50/70 p-4"
+              >
+                <p className="text-xs font-bold text-zinc-800">
+                  Rate your experience
+                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-1">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => setReviewRating(star)}
+                        aria-label={`Rate ${star} stars`}
+                        className="p-0.5 transition hover:scale-110"
+                      >
+                        <Star
+                          className={`h-5 w-5 ${
+                            star <= reviewRating
+                              ? "fill-amber-400 text-amber-400"
+                              : "text-zinc-300"
+                          }`}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={120}
+                    value={reviewName}
+                    onChange={(e) => setReviewName(e.target.value)}
+                    placeholder="Your name"
+                    className="flex-1 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-[#E11D48]"
+                  />
+                </div>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <input
+                    type="text"
+                    maxLength={400}
+                    value={reviewComment}
+                    onChange={(e) => setReviewComment(e.target.value)}
+                    placeholder="Write a short review (optional)..."
+                    className="flex-1 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs outline-none focus:border-[#E11D48]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={submittingReview}
+                    className="shrink-0 rounded-xl bg-[#E11D48] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                  >
+                    {submittingReview ? "Posting..." : "Post Review"}
+                  </button>
+                </div>
+                {reviewNotice && (
+                  <p className="text-xs font-semibold text-emerald-700">
+                    {reviewNotice}
+                  </p>
+                )}
+              </form>
+            )}
+
+            {/* Summary Card + Horizontal Review Cards */}
+            <div className="relative mt-4 flex flex-col items-stretch gap-3 sm:flex-row">
+              {/* Summary Card: horizontal bar on mobile, square card on sm+ */}
+              <div className="flex w-full shrink-0 items-center justify-between rounded-xl border border-zinc-200 bg-white px-4 py-3 sm:w-[175px] sm:flex-col sm:justify-center sm:py-5 sm:text-center">
+                <div className="flex items-center gap-2.5 sm:flex-col sm:gap-0">
+                  <p className="text-xl font-extrabold tracking-tight text-zinc-900 sm:text-3xl">
+                    {liveRating.toFixed(1)} / 5
+                  </p>
+                  <div className="flex items-center justify-center gap-0.5 sm:mt-1.5">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Star
+                        key={star}
+                        className={`h-4 w-4 ${
+                          star <= Math.round(liveRating)
+                            ? "fill-amber-400 text-amber-400"
+                            : "text-zinc-300"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <p className="text-xs font-medium text-zinc-500 sm:mt-1.5">
+                  {reviews.length} {reviews.length === 1 ? "rating" : "ratings"}
+                </p>
+              </div>
+
+              {/* Scrollable Review Cards */}
+              <div
+                ref={reviewsScrollRef}
+                className="flex min-w-0 flex-1 gap-3 overflow-x-auto pb-2 scroll-smooth"
+              >
+                {reviews.length === 0 ? (
+                  <div className="flex min-w-[240px] flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 bg-zinc-50/50 p-5 text-center">
+                    <p className="text-xs font-semibold text-zinc-600">
+                      No reviews yet for {restaurant.name}.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setShowReviewForm(true)}
+                      className="mt-2 rounded-lg bg-[#E11D48] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#BE123C]"
+                    >
+                      Be the first to review
+                    </button>
+                  </div>
+                ) : (
+                  reviews.map((rv) => (
+                    <article
+                      key={rv.id}
+                      className="flex w-[82vw] max-w-[290px] shrink-0 flex-col justify-between rounded-xl border border-zinc-200 bg-white p-4 sm:w-[280px]"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-0.5">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <Star
+                                key={star}
+                                className={`h-3.5 w-3.5 ${
+                                  star <= rv.rating
+                                    ? "fill-amber-400 text-amber-400"
+                                    : "text-zinc-300"
+                                }`}
+                              />
+                            ))}
+                          </div>
+                          <span className="text-[11px] font-medium text-zinc-400">
+                            • {formatRelativeReviewDate(rv.createdAt)}
+                          </span>
+                        </div>
+
+                        <p className="mt-2.5 line-clamp-3 text-xs font-medium leading-relaxed text-zinc-800 sm:text-[13px]">
+                          {rv.comment || `Rated ${rv.rating} out of 5 stars.`}
+                        </p>
+                      </div>
+
+                      <div className="mt-3 flex items-center gap-2">
+                        <span className="truncate text-xs font-bold text-zinc-700">
+                          {rv.customerName}
+                        </span>
+                        {rv.rating >= 5 && (
+                          <span className="shrink-0 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-[#E11D48]">
+                            Top Reviewer
+                          </span>
+                        )}
+                      </div>
+                    </article>
+                  ))
+                )}
+              </div>
+
+              {reviews.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    reviewsScrollRef.current?.scrollBy({
+                      left: 290,
+                      behavior: "smooth",
+                    })
+                  }
+                  aria-label="Scroll reviews right"
+                  className="absolute top-1/2 right-1 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-700 shadow-md transition hover:bg-zinc-50 sm:flex"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* See All Reviews Modal */}
+          {showAllReviewsModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+              <div className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl bg-white shadow-2xl">
+                <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
+                  <div>
+                    <h3 className="text-base font-extrabold text-zinc-900">
+                      What customers say
+                    </h3>
+                    <p className="text-xs text-zinc-500">
+                      {liveRating.toFixed(1)} / 5 • {reviews.length}{" "}
+                      {reviews.length === 1 ? "rating" : "ratings"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowAllReviewsModal(false)}
+                    aria-label="Close reviews modal"
+                    className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+
+                <div className="flex-1 space-y-3 overflow-y-auto p-5">
+                  {reviews.length === 0 ? (
+                    <p className="py-8 text-center text-sm text-zinc-500">
+                      No reviews yet.
+                    </p>
+                  ) : (
+                    reviews.map((rv) => (
+                      <div
+                        key={`modal-${rv.id}`}
+                        className="rounded-xl border border-zinc-200 bg-white p-4"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-0.5">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <Star
+                                key={star}
+                                className={`h-3.5 w-3.5 ${
+                                  star <= rv.rating
+                                    ? "fill-amber-400 text-amber-400"
+                                    : "text-zinc-300"
+                                }`}
+                              />
+                            ))}
+                          </div>
+                          <span className="text-[11px] text-zinc-400">
+                            {formatRelativeReviewDate(rv.createdAt)}
+                          </span>
+                        </div>
+                        <p className="mt-2 text-xs leading-relaxed text-zinc-700 sm:text-sm">
+                          {rv.comment || `Rated ${rv.rating} out of 5 stars.`}
+                        </p>
+                        <div className="mt-2 flex items-center gap-2">
+                          <span className="text-xs font-bold text-zinc-900">
+                            {rv.customerName}
+                          </span>
+                          {rv.rating >= 5 && (
+                            <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-[#E11D48]">
+                              Top Reviewer
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Right: Sticky Cart & Delivery/Pick-up Box (Desktop) */}
+        <aside className="hidden lg:block lg:col-span-4">
+          <div className="sticky top-[130px] rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
+            {renderCartBody("desktop")}
+          </div>
+        </aside>
+      </main>
+
+      {/* Mobile Sticky Bottom Cart Bar */}
+      {(totalCount > 0 || confirmedOrder !== null) && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 px-4 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] backdrop-blur-md lg:hidden">
+          <button
+            type="button"
+            onClick={() => setIsMobileCartOpen(true)}
+            className="flex w-full items-center justify-between rounded-xl bg-[#E11D48] px-4 py-3 text-white shadow-sm transition hover:bg-[#BE123C]"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-white/20 px-1.5 text-xs font-extrabold">
+                {confirmedOrder ? "✓" : totalCount}
+              </span>
+              <span className="text-sm font-bold">
+                {confirmedOrder ? "Order Confirmed • View Details" : "View Cart"}
+              </span>
+            </div>
+            <span className="text-sm font-extrabold">
+              Rs.{" "}
+              {(confirmedOrder
+                ? confirmedOrder.totalPkr
+                : totalPkr
+              ).toLocaleString()}
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* Mobile Slider Cart Drawer */}
+      <div
+        aria-hidden={!isMobileCartOpen}
+        className={`fixed inset-0 z-50 flex justify-end transition-opacity duration-200 lg:hidden ${
+          isMobileCartOpen
+            ? "pointer-events-auto bg-black/50 opacity-100"
+            : "pointer-events-none bg-black/0 opacity-0"
+        }`}
+        onClick={() => setIsMobileCartOpen(false)}
+      >
+        <div
+          className={`flex h-full w-[92vw] max-w-md flex-col bg-white shadow-2xl transition-transform duration-300 ease-out ${
+            isMobileCartOpen ? "translate-x-0" : "translate-x-full"
+          }`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
+            <div className="flex items-center gap-2">
+              <ShoppingBag className="h-5 w-5 text-[#E11D48]" />
+              <h2 className="text-base font-extrabold text-zinc-900">
+                Your Cart
+              </h2>
+              {totalCount > 0 && (
+                <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-bold text-[#E11D48]">
+                  {totalCount} {totalCount === 1 ? "item" : "items"}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsMobileCartOpen(false)}
+              aria-label="Close cart"
+              className="rounded-full p-1.5 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-5">
+            {renderCartBody("mobile")}
+          </div>
+        </div>
+      </div>
+
+      {/* Product Bottom-Sheet Popup */}
+      {selectedProduct && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+          onClick={() => setSelectedProduct(null)}
+        >
+          <div
+            className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Mobile Drag Handle */}
+            <div className="flex justify-center pt-2.5 sm:hidden">
+              <div className="h-1 w-10 rounded-full bg-zinc-300" />
+            </div>
+
+            {/* Product Banner */}
+            <div className="relative mt-2 h-44 w-full shrink-0 bg-zinc-100 sm:mt-0 sm:h-52">
+              <Image
+                src={
+                  selectedProduct.imageUrl ??
+                  getCategoryImage(selectedProduct.category)
+                }
+                alt={selectedProduct.name}
+                fill
+                unoptimized={Boolean(
+                  selectedProduct.imageUrl?.startsWith("data:") ||
+                    selectedProduct.imageUrl?.startsWith("/api/media/")
+                )}
+                className="object-cover"
+              />
+              <button
+                type="button"
+                onClick={() => setSelectedProduct(null)}
+                aria-label="Close product popup"
+                className="absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-zinc-700 shadow-md hover:bg-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Scrollable Details & Options */}
+            <div className="flex-1 space-y-5 overflow-y-auto p-5">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-[#E11D48]">
+                    {selectedProduct.category}
+                  </span>
+                  {selectedProduct.isDeal && (
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                      Deal
+                    </span>
+                  )}
+                </div>
+                <h3 className="mt-1 text-lg font-extrabold text-zinc-900">
+                  {selectedProduct.name}
+                </h3>
+                <p className="mt-0.5 text-base font-bold text-zinc-800">
+                  Rs. {selectedProduct.pricePkr.toLocaleString()}
+                </p>
+                {selectedProduct.description && (
+                  <p className="mt-1.5 text-xs leading-relaxed text-zinc-600">
+                    {selectedProduct.description}
+                  </p>
+                )}
+              </div>
+
+              {(
+                [
+                  {
+                    label: "Base Sauce",
+                    items: selectedProduct.addonsConfig.baseSauces,
+                  },
+                  {
+                    label: "Veggies",
+                    items: selectedProduct.addonsConfig.veggies,
+                  },
+                  {
+                    label: "Topping",
+                    items: selectedProduct.addonsConfig.toppings,
+                  },
+                  {
+                    label: "Frequently Bought Together",
+                    items: selectedProduct.addonsConfig.frequentlyBought,
+                  },
+                ] as const
+              )
+                .filter((g) => g.items.length > 0)
+                .map((group) => (
+                  <div
+                    key={group.label}
+                    className="space-y-2 border-t border-zinc-100 pt-4"
+                  >
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-sm font-bold text-zinc-900">
+                        {group.label}
+                      </h4>
+                      <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold text-zinc-500">
+                        Optional
+                      </span>
+                    </div>
+                    <div className="space-y-2">
+                      {group.items.map((opt) => {
+                        const key = `${group.label}:${opt.name}`;
+                        const checked = Boolean(selectedAddons[key]);
+  return (
+                          <label
+                            key={key}
+                            className={`flex cursor-pointer items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs transition ${
+                              checked
+                                ? "border-[#E11D48] bg-rose-50/50"
+                                : "border-zinc-200 hover:bg-zinc-50"
+                            }`}
+                          >
+                            <span className="flex items-center gap-2.5 font-semibold text-zinc-800">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() =>
+                                  toggleModalAddon(group.label, opt)
+                                }
+                                className="h-4 w-4 rounded border-zinc-300 text-[#E11D48] focus:ring-[#E11D48]"
+                              />
+                              <span>{opt.name}</span>
+                            </span>
+                            <span className="font-bold text-zinc-600">
+                              {opt.pricePkr > 0
+                                ? `+Rs. ${opt.pricePkr}`
+                                : "Free"}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+            </div>
+
+            {/* Bottom Sticky Action Bar */}
+            <div className="flex items-center gap-3 border-t border-zinc-200 bg-white px-5 py-4">
+              <div className="flex items-center gap-2 rounded-xl border border-zinc-200 px-2 py-1.5">
+                <button
+                  type="button"
+                  disabled={!liveIsOpen}
+                  onClick={() => setModalQuantity((q) => Math.max(1, q - 1))}
+                  aria-label="Decrease quantity"
+                  className="rounded-lg p-1 text-zinc-700 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Minus className="h-4 w-4" />
+                </button>
+                <span className="min-w-5 text-center text-sm font-bold">
+                  {modalQuantity}
+                </span>
+                <button
+                  type="button"
+                  disabled={!liveIsOpen}
+                  onClick={() => setModalQuantity((q) => Math.min(50, q + 1))}
+                  aria-label="Increase quantity"
+                  className="rounded-lg p-1 text-zinc-700 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                disabled={!liveIsOpen}
+                onClick={handleAddFromModal}
+                className="flex-1 rounded-xl bg-[#E11D48] py-3 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:cursor-not-allowed disabled:bg-zinc-400"
+              >
+                {!liveIsOpen
+                  ? "Restaurant Closed — Ordering Disabled"
+                  : `Add to Cart — Rs. ${(
+                      (selectedProduct.pricePkr +
+                        Object.values(selectedAddons).reduce(
+                          (s, o) => s + o.pricePkr,
+                          0
+                        )) *
+                      modalQuantity
+                    ).toLocaleString()}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,4353 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Bell,
+  Bike,
+  Bookmark,
+  Calendar,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  CreditCard,
+  Download,
+  ExternalLink,
+  FolderPlus,
+  History,
+  ImagePlus,
+  Layers,
+  LogOut,
+  MapPin,
+  Megaphone,
+  Menu,
+  Pencil,
+  Phone,
+  Plus,
+  RefreshCw,
+  Search,
+  Sparkles,
+  Tag,
+  Trash2,
+  UploadCloud,
+  UtensilsCrossed,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
+import type { PartnerCategory } from "@/app/api/partner/categories/route";
+import type { PartnerCoupon } from "@/app/api/partner/coupons/route";
+import type { PartnerMenuItem } from "@/app/api/partner/menu/route";
+import type {
+  PartnerOrder,
+  PartnerOrdersSummary,
+} from "@/app/api/partner/orders/route";
+import type { PromotionRequestItem } from "@/app/api/partner/promotions/route";
+import type { SubscriptionRequestItem } from "@/app/api/partner/subscription/route";
+import type { PartnerSession } from "@/lib/auth";
+import type { ProductAddonOption, ProductAddonsConfig } from "@/lib/restaurants";
+import {
+  DEFAULT_CLOSING_TIME,
+  DEFAULT_OPENING_TIME,
+  formatStoreHours,
+  formatTime12h,
+  type ShiftWindow,
+} from "@/lib/store-hours";
+
+export type PartnerTab =
+  | "orders"
+  | "history"
+  | "branding"
+  | "categories"
+  | "products"
+  | "deals"
+  | "catalog"
+  | "coupons"
+  | "menu"
+  | "subscription"
+  | "promotions";
+
+const EMPTY_ADDONS: ProductAddonsConfig = {
+  toppings: [],
+  veggies: [],
+  baseSauces: [],
+  frequentlyBought: [],
+};
+
+const ADDON_GROUPS: {
+  key: keyof ProductAddonsConfig;
+  label: string;
+  placeholder: string;
+}[] = [
+  { key: "toppings", label: "Topping", placeholder: "e.g. Extra Cheese, Jalapenos" },
+  { key: "veggies", label: "Veggies", placeholder: "e.g. Onion, Capsicum, Olives" },
+  { key: "baseSauces", label: "Base Sauce", placeholder: "e.g. Garlic Mayo, Chipotle" },
+  {
+    key: "frequentlyBought",
+    label: "Frequently Bought Together",
+    placeholder: "e.g. Cold Drink 345ml, Fries",
+  },
+];
+
+function AddonsBuilder({
+  value,
+  onChange,
+}: {
+  value: ProductAddonsConfig;
+  onChange: (next: ProductAddonsConfig) => void;
+}) {
+  const [draftNames, setDraftNames] = useState<Record<keyof ProductAddonsConfig, string>>({
+    toppings: "",
+    veggies: "",
+    baseSauces: "",
+    frequentlyBought: "",
+  });
+  const [draftPrices, setDraftPrices] = useState<Record<keyof ProductAddonsConfig, string>>({
+    toppings: "",
+    veggies: "",
+    baseSauces: "",
+    frequentlyBought: "",
+  });
+
+  function addOption(groupKey: keyof ProductAddonsConfig) {
+    const name = draftNames[groupKey].trim();
+    if (!name) return;
+    const rawPrice = Number(draftPrices[groupKey]);
+    const pricePkr =
+      Number.isFinite(rawPrice) && rawPrice >= 0 ? Math.round(rawPrice) : 0;
+
+    const existing = value[groupKey];
+    if (existing.some((o) => o.name.toLowerCase() === name.toLowerCase())) return;
+
+    onChange({
+      ...value,
+      [groupKey]: [...existing, { name, pricePkr }],
+    });
+    setDraftNames((prev) => ({ ...prev, [groupKey]: "" }));
+    setDraftPrices((prev) => ({ ...prev, [groupKey]: "" }));
+  }
+
+  function removeOption(groupKey: keyof ProductAddonsConfig, idx: number) {
+    onChange({
+      ...value,
+      [groupKey]: value[groupKey].filter((_, i) => i !== idx),
+    });
+  }
+
+  return (
+    <div className="space-y-3 rounded-[5px] border border-zinc-200 bg-zinc-50/70 p-3.5">
+      <p className="text-xs font-bold text-zinc-800">
+        Product Options (Optional)
+      </p>
+      {ADDON_GROUPS.map((group) => {
+        const items: ProductAddonOption[] = value[group.key];
+        return (
+          <div key={group.key} className="space-y-1.5 border-t border-zinc-200/70 pt-2.5 first:border-t-0 first:pt-0">
+            <span className="block text-[11px] font-bold text-zinc-700">
+              {group.label}
+            </span>
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                value={draftNames[group.key]}
+                onChange={(e) =>
+                  setDraftNames((prev) => ({ ...prev, [group.key]: e.target.value }))
+                }
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addOption(group.key);
+                  }
+                }}
+                placeholder={group.placeholder}
+                className="min-w-0 flex-1 rounded-[5px] border border-zinc-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#E11D48]"
+              />
+              <input
+                type="number"
+                min={0}
+                max={50000}
+                value={draftPrices[group.key]}
+                onChange={(e) =>
+                  setDraftPrices((prev) => ({ ...prev, [group.key]: e.target.value }))
+                }
+                placeholder="+Rs."
+                className="w-20 rounded-[5px] border border-zinc-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-[#E11D48]"
+              />
+              <button
+                type="button"
+                onClick={() => addOption(group.key)}
+                className="shrink-0 rounded-[5px] bg-zinc-900 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-zinc-800"
+              >
+                + Add
+              </button>
+            </div>
+            {items.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {items.map((opt, idx) => (
+                  <span
+                    key={`${group.key}-${opt.name}`}
+                    className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-zinc-800"
+                  >
+                    <span>
+                      {opt.name}
+                      {opt.pricePkr > 0 ? ` (+Rs. ${opt.pricePkr})` : " (Free)"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeOption(group.key, idx)}
+                      aria-label={`Remove ${opt.name}`}
+                      className="text-zinc-400 hover:text-rose-600"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+interface PartnerDashboardProps {
+  session: PartnerSession;
+  initialTab?: PartnerTab;
+}
+
+interface RestaurantProfile {
+  name: string;
+  phone: string;
+  deliveryTimeMins: number;
+  deliveryFeePkr: number;
+  minOrderPkr: number;
+  isOpen: boolean;
+  effectiveIsOpen?: boolean;
+  openingTime: string;
+  closingTime: string;
+  enforceSchedule: boolean;
+  offerText: string | null;
+  logoUrl: string | null;
+  bannerUrl: string | null;
+  areaName: string;
+}
+
+const STATUS_BADGES: Record<string, { label: string; style: string }> = {
+  pending: { label: "Pending", style: "bg-amber-100 text-amber-800" },
+  accepted: { label: "Accepted", style: "bg-blue-100 text-blue-800" },
+  preparing: { label: "Preparing", style: "bg-purple-100 text-purple-800" },
+  out_for_delivery: {
+    label: "Out for Delivery",
+    style: "bg-indigo-100 text-indigo-800",
+  },
+  delivered: { label: "Delivered", style: "bg-emerald-100 text-emerald-800" },
+  cancelled: { label: "Cancelled", style: "bg-zinc-200 text-zinc-700" },
+};
+
+const FILTER_TABS = [
+  { id: "all", label: "All Orders" },
+  { id: "pending", label: "Pending" },
+  { id: "preparing", label: "Preparing" },
+  { id: "out_for_delivery", label: "Out for Delivery" },
+  { id: "delivered", label: "Delivered" },
+] as const;
+
+const PRESET_CATEGORIES = [
+  "Biryani",
+  "Zinger",
+  "Burger",
+  "Pizza",
+  "Karahi",
+  "BBQ",
+  "Chai",
+  "Desserts",
+  "Deals",
+] as const;
+
+function readImageAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      reject(new Error("Please upload a PNG, JPG, or WebP image."));
+      return;
+    }
+    if (file.size > 750 * 1024) {
+      reject(new Error("Image must be smaller than 750 KB."));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        resolve(reader.result);
+      } else {
+        reject(new Error("Failed to read image."));
+      }
+    };
+    reader.onerror = () => reject(new Error("Failed to read image."));
+    reader.readAsDataURL(file);
+  });
+}
+
+function playNewOrderChime() {
+  if (typeof window === "undefined") return;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext })
+      .webkitAudioContext;
+  if (!AudioCtx) return;
+
+  try {
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    const playTone = (freq: number, start: number, duration: number) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.18, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + duration);
+    };
+    playTone(880, now, 0.18);
+    playTone(1174.66, now + 0.16, 0.28);
+  } catch {
+    // Ignore autoplay restrictions before user interaction
+  }
+}
+
+export function PartnerDashboard({
+  session,
+  initialTab = "orders",
+}: PartnerDashboardProps) {
+  const router = useRouter();
+  const [activeTab, setActiveTab] = useState<PartnerTab>(initialTab);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Subscription & Promotions state
+  const [subTxId, setSubTxId] = useState("");
+  const [subRequests, setSubRequests] = useState<SubscriptionRequestItem[]>([]);
+  const [subSubmitting, setSubSubmitting] = useState(false);
+  const [subError, setSubError] = useState<string | null>(null);
+  const [promoPackage, setPromoPackage] = useState<"6days" | "3days">("6days");
+  const [promoTxId, setPromoTxId] = useState("");
+  const [promoRequests, setPromoRequests] = useState<PromotionRequestItem[]>([]);
+  const [promoSubmitting, setPromoSubmitting] = useState(false);
+  const [promoError, setPromoError] = useState<string | null>(null);
+
+  // Orders state + 15s Auto-Refresh & Sound (Current Shift Only)
+  const [orders, setOrders] = useState<PartnerOrder[]>([]);
+  const [shiftInfo, setShiftInfo] = useState<ShiftWindow | null>(null);
+  const [totalHistoryCount, setTotalHistoryCount] = useState(0);
+  const [loadingOrders, setLoadingOrders] = useState(true);
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
+  const [togglingSaveOrderId, setTogglingSaveOrderId] = useState<string | null>(
+    null
+  );
+  const [ordersError, setOrdersError] = useState<string | null>(null);
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [newOrderToast, setNewOrderToast] = useState(false);
+  const knownOrderIdsRef = useRef<Set<string>>(new Set());
+  const initialOrdersLoadedRef = useRef(false);
+
+  // Order History & Search state (All Saved Orders in PostgreSQL)
+  const [historyOrders, setHistoryOrders] = useState<PartnerOrder[]>([]);
+  const [historySummary, setHistorySummary] = useState<PartnerOrdersSummary>({
+    totalOrders: 0,
+    totalRevenuePkr: 0,
+    deliveredCount: 0,
+    cancelledCount: 0,
+    savedCount: 0,
+  });
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [historyStatus, setHistoryStatus] = useState("all");
+  const [historyFrom, setHistoryFrom] = useState("");
+  const [historyTo, setHistoryTo] = useState("");
+  const [historySavedOnly, setHistorySavedOnly] = useState(false);
+
+  // Branding & Store Settings state
+  const [phone, setPhone] = useState("");
+  const [deliveryTimeMins, setDeliveryTimeMins] = useState(30);
+  const [deliveryFeePkr, setDeliveryFeePkr] = useState(0);
+  const [minOrderPkr, setMinOrderPkr] = useState(0);
+  const [isOpen, setIsOpen] = useState(true);
+  const [openingTime, setOpeningTime] = useState(DEFAULT_OPENING_TIME);
+  const [closingTime, setClosingTime] = useState(DEFAULT_CLOSING_TIME);
+  const [enforceSchedule, setEnforceSchedule] = useState(false);
+  const [savingTimings, setSavingTimings] = useState(false);
+  const [timingsNotice, setTimingsNotice] = useState<string | null>(null);
+  const [togglingOpen, setTogglingOpen] = useState(false);
+  const [offerText, setOfferText] = useState("");
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [bannerUrl, setBannerUrl] = useState<string | null>(null);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileNotice, setProfileNotice] = useState<string | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
+
+  // Coupons state
+  const [coupons, setCoupons] = useState<PartnerCoupon[]>([]);
+  const [couponCode, setCouponCode] = useState("");
+  const [couponType, setCouponType] = useState<"flat" | "percent">("flat");
+  const [couponValue, setCouponValue] = useState("");
+  const [couponMinOrder, setCouponMinOrder] = useState("");
+  const [addingCoupon, setAddingCoupon] = useState(false);
+  const [couponError, setCouponError] = useState<string | null>(null);
+
+  // Menu & Categories state (Add + Edit + Dish Photo + Add-ons)
+  const [menuItems, setMenuItems] = useState<PartnerMenuItem[]>([]);
+  const [customCategories, setCustomCategories] = useState<PartnerCategory[]>([]);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [categoryError, setCategoryError] = useState<string | null>(null);
+
+  const [dishName, setDishName] = useState("");
+  const [dishCategory, setDishCategory] = useState("Biryani");
+  const [customCategory, setCustomCategory] = useState("");
+  const [dishPrice, setDishPrice] = useState("");
+  const [dishDescription, setDishDescription] = useState("");
+  const [dishImageUrl, setDishImageUrl] = useState<string | null>(null);
+  const [dishAddons, setDishAddons] = useState<ProductAddonsConfig>(EMPTY_ADDONS);
+  const [addingDish, setAddingDish] = useState(false);
+  const [menuError, setMenuError] = useState<string | null>(null);
+  const [productNotice, setProductNotice] = useState<string | null>(null);
+  const [productSubView, setProductSubView] = useState<"add" | "list">("add");
+  const [productSearch, setProductSearch] = useState("");
+  const [productCategoryFilter, setProductCategoryFilter] = useState("all");
+  const [catalogTypeFilter, setCatalogTypeFilter] = useState<
+    "all" | "products" | "deals"
+  >("all");
+  const [catalogStatusFilter, setCatalogStatusFilter] = useState<
+    "all" | "active" | "inactive"
+  >("all");
+
+  // Deals state
+  const [dealName, setDealName] = useState("");
+  const [dealCategory, setDealCategory] = useState("Deals");
+  const [dealPrice, setDealPrice] = useState("");
+  const [dealDescription, setDealDescription] = useState("");
+  const [dealImageUrl, setDealImageUrl] = useState<string | null>(null);
+  const [dealAddons, setDealAddons] = useState<ProductAddonsConfig>(EMPTY_ADDONS);
+  const [addingDeal, setAddingDeal] = useState(false);
+  const [dealError, setDealError] = useState<string | null>(null);
+  const [dealNotice, setDealNotice] = useState<string | null>(null);
+  const [dealSubView, setDealSubView] = useState<"add" | "list">("add");
+
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editCategory, setEditCategory] = useState("");
+  const [editPrice, setEditPrice] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editImageUrl, setEditImageUrl] = useState<string | null>(null);
+  const [editIsDeal, setEditIsDeal] = useState(false);
+  const [editAddons, setEditAddons] = useState<ProductAddonsConfig>(EMPTY_ADDONS);
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const fetchInitialData = useCallback(async () => {
+    const [
+      ordersRes,
+      profileRes,
+      menuRes,
+      categoriesRes,
+      couponsRes,
+      subRes,
+      promoRes,
+    ] = await Promise.all([
+      fetch("/api/partner/orders", { cache: "no-store" }),
+      fetch("/api/partner/profile", { cache: "no-store" }),
+      fetch("/api/partner/menu", { cache: "no-store" }),
+      fetch("/api/partner/categories", { cache: "no-store" }),
+      fetch("/api/partner/coupons", { cache: "no-store" }),
+      fetch("/api/partner/subscription", { cache: "no-store" }),
+      fetch("/api/partner/promotions", { cache: "no-store" }),
+    ]);
+
+    if (ordersRes.status === 401) {
+      router.push("/partner/login");
+      return null;
+    }
+
+    const ordersJson = (await ordersRes.json()) as {
+      orders?: PartnerOrder[];
+      shiftInfo?: ShiftWindow;
+      totalHistoryCount?: number;
+    };
+    const profileJson = (await profileRes.json()) as {
+      profile?: RestaurantProfile;
+    };
+    const menuJson = (await menuRes.json()) as { items?: PartnerMenuItem[] };
+    const categoriesJson = (await categoriesRes.json()) as {
+      categories?: PartnerCategory[];
+    };
+    const couponsJson = (await couponsRes.json()) as {
+      coupons?: PartnerCoupon[];
+    };
+    const subJson = (await subRes.json()) as {
+      requests?: SubscriptionRequestItem[];
+    };
+    const promoJson = (await promoRes.json()) as {
+      requests?: PromotionRequestItem[];
+    };
+
+    return {
+      orders: ordersJson.orders ?? [],
+      shiftInfo: ordersJson.shiftInfo ?? null,
+      totalHistoryCount: ordersJson.totalHistoryCount ?? 0,
+      profile: profileJson.profile ?? null,
+      menu: menuJson.items ?? [],
+      categories: categoriesJson.categories ?? [],
+      coupons: couponsJson.coupons ?? [],
+      subscriptions: subJson.requests ?? [],
+      promotions: promoJson.requests ?? [],
+    };
+  }, [router]);
+
+  useEffect(() => {
+    let active = true;
+    fetchInitialData()
+      .then((data) => {
+        if (!active || !data) return;
+        setOrders(data.orders);
+        setShiftInfo(data.shiftInfo);
+        setTotalHistoryCount(data.totalHistoryCount);
+        knownOrderIdsRef.current = new Set(data.orders.map((o) => o.id));
+        initialOrdersLoadedRef.current = true;
+        setMenuItems(data.menu);
+        setCustomCategories(data.categories);
+        setCoupons(data.coupons);
+        setSubRequests(data.subscriptions);
+        setPromoRequests(data.promotions);
+        if (data.profile) {
+          setPhone(data.profile.phone);
+          setDeliveryTimeMins(data.profile.deliveryTimeMins);
+          setDeliveryFeePkr(data.profile.deliveryFeePkr);
+          setMinOrderPkr(data.profile.minOrderPkr);
+          setIsOpen(data.profile.isOpen);
+          setOpeningTime(data.profile.openingTime || DEFAULT_OPENING_TIME);
+          setClosingTime(data.profile.closingTime || DEFAULT_CLOSING_TIME);
+          setEnforceSchedule(Boolean(data.profile.enforceSchedule));
+          setOfferText(data.profile.offerText ?? "");
+          setLogoUrl(data.profile.logoUrl);
+          setBannerUrl(data.profile.bannerUrl);
+        }
+      })
+      .catch(() => {
+        if (active) setOrdersError("Could not load dashboard data.");
+      })
+      .finally(() => {
+        if (active) setLoadingOrders(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [fetchInitialData]);
+
+  // 15-second Live Auto-Refresh + New Order Sound (Current Shift)
+  useEffect(() => {
+    if (!autoRefresh) return;
+
+    const timer = window.setInterval(async () => {
+      try {
+        const res = await fetch("/api/partner/orders?scope=shift", {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          orders?: PartnerOrder[];
+          shiftInfo?: ShiftWindow;
+          totalHistoryCount?: number;
+        };
+        const latest = data.orders ?? [];
+
+        if (data.shiftInfo) setShiftInfo(data.shiftInfo);
+        if (typeof data.totalHistoryCount === "number") {
+          setTotalHistoryCount(data.totalHistoryCount);
+        }
+
+        if (initialOrdersLoadedRef.current) {
+          const hasNew = latest.some(
+            (o) => !knownOrderIdsRef.current.has(o.id)
+          );
+          if (hasNew) {
+            if (soundEnabled) {
+              playNewOrderChime();
+            }
+            setNewOrderToast(true);
+            window.setTimeout(() => setNewOrderToast(false), 5000);
+          }
+        }
+        knownOrderIdsRef.current = new Set(latest.map((o) => o.id));
+        initialOrdersLoadedRef.current = true;
+        setOrders(latest);
+      } catch {
+        // Ignore transient poll errors
+      }
+    }, 15_000);
+
+    return () => window.clearInterval(timer);
+  }, [autoRefresh, soundEnabled]);
+
+  const loadOrderHistory = useCallback(
+    async (overrides?: {
+      q?: string;
+      status?: string;
+      from?: string;
+      to?: string;
+      savedOnly?: boolean;
+    }) => {
+      setHistoryLoading(true);
+      setHistoryError(null);
+      try {
+        const params = new URLSearchParams({ scope: "history" });
+        const qVal = (overrides?.q ?? historyQuery).trim();
+        const statusVal = overrides?.status ?? historyStatus;
+        const fromVal = overrides?.from ?? historyFrom;
+        const toVal = overrides?.to ?? historyTo;
+        const savedVal = overrides?.savedOnly ?? historySavedOnly;
+
+        if (qVal) params.set("q", qVal);
+        if (statusVal && statusVal !== "all") params.set("status", statusVal);
+        if (fromVal) params.set("from", fromVal);
+        if (toVal) params.set("to", toVal);
+        if (savedVal) params.set("savedOnly", "true");
+
+        const res = await fetch(`/api/partner/orders?${params.toString()}`, {
+          cache: "no-store",
+        });
+        if (res.status === 401) {
+          router.push("/partner/login");
+          return;
+        }
+        const data = (await res.json()) as {
+          orders?: PartnerOrder[];
+          summary?: PartnerOrdersSummary;
+          error?: string;
+        };
+        if (!res.ok) {
+          setHistoryError(data.error ?? "Could not load order history.");
+          return;
+        }
+        setHistoryOrders(data.orders ?? []);
+        if (data.summary) setHistorySummary(data.summary);
+      } catch {
+        setHistoryError("Network error while loading order history.");
+      } finally {
+        setHistoryLoading(false);
+      }
+    },
+    [
+      historyFrom,
+      historyQuery,
+      historySavedOnly,
+      historyStatus,
+      historyTo,
+      router,
+    ]
+  );
+
+  useEffect(() => {
+    if (activeTab === "history") {
+      void loadOrderHistory();
+    }
+  }, [activeTab, loadOrderHistory]);
+
+  async function handleRefreshOrders() {
+    setLoadingOrders(true);
+    setOrdersError(null);
+    try {
+      const res = await fetch("/api/partner/orders?scope=shift", {
+        cache: "no-store",
+      });
+      if (res.status === 401) {
+        router.push("/partner/login");
+        return;
+      }
+      const data = (await res.json()) as {
+        orders?: PartnerOrder[];
+        shiftInfo?: ShiftWindow;
+        totalHistoryCount?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        setOrdersError(data.error ?? "Could not load orders.");
+        return;
+      }
+      setOrders(data.orders ?? []);
+      if (data.shiftInfo) setShiftInfo(data.shiftInfo);
+      if (typeof data.totalHistoryCount === "number") {
+        setTotalHistoryCount(data.totalHistoryCount);
+      }
+    } catch {
+      setOrdersError("Network error while refreshing orders.");
+    } finally {
+      setLoadingOrders(false);
+    }
+  }
+
+  async function handleToggleSaveOrder(order: PartnerOrder) {
+    setTogglingSaveOrderId(order.id);
+    const nextSaved = !order.isSaved;
+    try {
+      const res = await fetch(`/api/partner/orders/${order.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isSaved: nextSaved }),
+      });
+      if (res.ok) {
+        setOrders((prev) =>
+          prev.map((o) =>
+            o.id === order.id ? { ...o, isSaved: nextSaved } : o
+          )
+        );
+        setHistoryOrders((prev) =>
+          prev
+            .map((o) =>
+              o.id === order.id ? { ...o, isSaved: nextSaved } : o
+            )
+            .filter((o) => (!historySavedOnly ? true : o.isSaved))
+        );
+        setHistorySummary((prev) => ({
+          ...prev,
+          savedCount: Math.max(0, prev.savedCount + (nextSaved ? 1 : -1)),
+        }));
+      }
+    } finally {
+      setTogglingSaveOrderId(null);
+    }
+  }
+
+  function handleExportHistoryCsv() {
+    if (historyOrders.length === 0) return;
+    const esc = (v: unknown) => {
+      const s = String(v ?? "").replace(/"/g, '""');
+      return `"${s}"`;
+    };
+    const header = [
+      "Order Code",
+      "Date & Time",
+      "Status",
+      "Saved",
+      "Customer Name",
+      "Phone",
+      "Address",
+      "Items",
+      "Total (PKR)",
+      "Notes",
+    ];
+    const rows = historyOrders.map((o) => [
+      o.orderCode,
+      new Date(o.createdAt).toLocaleString("en-PK", {
+        timeZone: "Asia/Karachi",
+      }),
+      o.status,
+      o.isSaved ? "Yes" : "No",
+      o.customerName,
+      o.customerPhone,
+      o.deliveryAddress,
+      o.items.map((i) => `${i.quantity}x ${i.itemName}`).join("; "),
+      o.totalPkr,
+      o.notes ?? "",
+    ]);
+    const csv = [header, ...rows].map((r) => r.map(esc).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${session.restaurantSlug}-orders-${new Date()
+      .toISOString()
+      .slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function handleSaveTimingsQuick() {
+    setSavingTimings(true);
+    setTimingsNotice(null);
+    setProfileError(null);
+    try {
+      const res = await fetch("/api/partner/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          openingTime,
+          closingTime,
+          enforceSchedule,
+        }),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        setProfileError(data.error ?? "Could not save store timings.");
+        return;
+      }
+      setTimingsNotice(
+        `Store timings updated (${formatStoreHours(openingTime, closingTime)}) — live for customers!`
+      );
+      void handleRefreshOrders();
+    } catch {
+      setProfileError("Network error while saving timings.");
+    } finally {
+      setSavingTimings(false);
+    }
+  }
+
+  async function handleStatusChange(orderId: string, nextStatus: string) {
+    setUpdatingOrderId(orderId);
+    try {
+      const response = await fetch(`/api/partner/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (response.ok) {
+        setOrders((prev) =>
+          prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o))
+        );
+      }
+    } finally {
+      setUpdatingOrderId(null);
+    }
+  }
+
+  async function handleLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setProfileError(null);
+    try {
+      const url = await readImageAsDataUrl(file);
+      setLogoUrl(url);
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : "Invalid image.");
+    }
+  }
+
+  async function handleBannerUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setProfileError(null);
+    try {
+      const url = await readImageAsDataUrl(file);
+      setBannerUrl(url);
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : "Invalid image.");
+    }
+  }
+
+  async function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingProfile(true);
+    setProfileNotice(null);
+    setProfileError(null);
+    try {
+      const response = await fetch("/api/partner/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone,
+          deliveryTimeMins,
+          deliveryFeePkr,
+          minOrderPkr,
+          isOpen,
+          openingTime,
+          closingTime,
+          enforceSchedule,
+          offerText,
+          logoUrl,
+          bannerUrl,
+        }),
+      });
+      const data = (await response.json()) as { ok?: boolean; error?: string };
+      if (!response.ok || !data.ok) {
+        setProfileError(data.error ?? "Could not save changes.");
+        return;
+      }
+      setProfileNotice("Store settings, timings & branding saved!");
+      void handleRefreshOrders();
+    } catch {
+      setProfileError("Network error while saving.");
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function handleToggleStoreOpen() {
+    setTogglingOpen(true);
+    const nextOpen = !isOpen;
+    try {
+      const res = await fetch("/api/partner/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isOpen: nextOpen }),
+      });
+      if (res.ok) {
+        setIsOpen(nextOpen);
+      }
+    } finally {
+      setTogglingOpen(false);
+    }
+  }
+
+  async function handleAddCoupon(e: React.FormEvent) {
+    e.preventDefault();
+    setCouponError(null);
+    const val = Number(couponValue);
+    const minOrd = Number(couponMinOrder || 0);
+    if (!couponCode.trim() || !Number.isFinite(val) || val <= 0) {
+      setCouponError("Please enter a valid coupon code and discount value.");
+      return;
+    }
+    setAddingCoupon(true);
+    try {
+      const res = await fetch("/api/partner/coupons", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: couponCode,
+          discountType: couponType,
+          discountValue: val,
+          minOrderPkr: Number.isFinite(minOrd) ? minOrd : 0,
+        }),
+      });
+      const data = (await res.json()) as {
+        coupon?: PartnerCoupon;
+        error?: string;
+      };
+      if (!res.ok || !data.coupon) {
+        setCouponError(data.error ?? "Could not create coupon.");
+        return;
+      }
+      setCoupons((prev) => [
+        data.coupon!,
+        ...prev.filter((c) => c.id !== data.coupon!.id),
+      ]);
+      setCouponCode("");
+      setCouponValue("");
+      setCouponMinOrder("");
+    } catch {
+      setCouponError("Network error while saving coupon.");
+    } finally {
+      setAddingCoupon(false);
+    }
+  }
+
+  async function handleToggleCoupon(coupon: PartnerCoupon) {
+    const nextActive = !coupon.isActive;
+    const res = await fetch("/api/partner/coupons", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: coupon.id, isActive: nextActive }),
+    });
+    if (res.ok) {
+      setCoupons((prev) =>
+        prev.map((c) => (c.id === coupon.id ? { ...c, isActive: nextActive } : c))
+      );
+    }
+  }
+
+  async function handleDeleteCoupon(id: string) {
+    const res = await fetch(`/api/partner/coupons?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      setCoupons((prev) => prev.filter((c) => c.id !== id));
+    }
+  }
+
+  async function handleAddCategory(e: React.FormEvent) {
+    e.preventDefault();
+    setCategoryError(null);
+    const trimmed = newCategoryName.trim();
+    if (trimmed.length < 2) {
+      setCategoryError("Category name must be at least 2 characters.");
+      return;
+    }
+
+    setAddingCategory(true);
+    try {
+      const response = await fetch("/api/partner/categories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: trimmed }),
+      });
+      const data = (await response.json()) as {
+        category?: PartnerCategory;
+        error?: string;
+      };
+      if (!response.ok || !data.category) {
+        setCategoryError(data.error ?? "Could not add category.");
+        return;
+      }
+      setCustomCategories((prev) => {
+        const filtered = prev.filter((c) => c.id !== data.category!.id);
+        return [...filtered, data.category!].sort((a, b) =>
+          a.name.localeCompare(b.name)
+        );
+      });
+      setNewCategoryName("");
+    } catch {
+      setCategoryError("Network error while adding category.");
+    } finally {
+      setAddingCategory(false);
+    }
+  }
+
+  async function handleDeleteCategory(id: string) {
+    const response = await fetch(
+      `/api/partner/categories?id=${encodeURIComponent(id)}`,
+      { method: "DELETE" }
+    );
+    if (response.ok) {
+      setCustomCategories((prev) => prev.filter((c) => c.id !== id));
+    }
+  }
+
+  async function handleAddDeal(e: React.FormEvent) {
+    e.preventDefault();
+    setDealError(null);
+    setDealNotice(null);
+    const priceNum = Number(dealPrice);
+    if (!Number.isFinite(priceNum) || priceNum < 0) {
+      setDealError("Please enter a valid PKR deal price.");
+      return;
+    }
+
+    setAddingDeal(true);
+    try {
+      const response = await fetch("/api/partner/menu", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: dealName,
+          category: dealCategory.trim() || "Deals",
+          pricePkr: priceNum,
+          description: dealDescription,
+          imageUrl: dealImageUrl,
+          isDeal: true,
+          addonsConfig: dealAddons,
+        }),
+      });
+      const data = (await response.json()) as {
+        item?: PartnerMenuItem;
+        error?: string;
+      };
+      if (!response.ok || !data.item) {
+        setDealError(data.error ?? "Could not add deal.");
+        return;
+      }
+      setMenuItems((prev) => [data.item as PartnerMenuItem, ...prev]);
+      setDealName("");
+      setDealPrice("");
+      setDealDescription("");
+      setDealImageUrl(null);
+      setDealAddons(EMPTY_ADDONS);
+      setDealNotice("Deal published to your menu!");
+    } catch {
+      setDealError("Network error while adding deal.");
+    } finally {
+      setAddingDeal(false);
+    }
+  }
+
+  async function handleAddDish(e: React.FormEvent) {
+    e.preventDefault();
+    setMenuError(null);
+    setProductNotice(null);
+    const finalCategory =
+      dishCategory === "__custom__" ? customCategory.trim() : dishCategory;
+    const priceNum = Number(dishPrice);
+
+    if (!finalCategory || !Number.isFinite(priceNum) || priceNum < 0) {
+      setMenuError("Please enter a valid category and PKR price.");
+      return;
+    }
+
+    setAddingDish(true);
+    try {
+      const response = await fetch("/api/partner/menu", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: dishName,
+          category: finalCategory,
+          pricePkr: priceNum,
+          description: dishDescription,
+          imageUrl: dishImageUrl,
+          isDeal: false,
+          addonsConfig: dishAddons,
+        }),
+      });
+      const data = (await response.json()) as {
+        item?: PartnerMenuItem;
+        error?: string;
+      };
+      if (!response.ok || !data.item) {
+        setMenuError(data.error ?? "Could not add dish.");
+        return;
+      }
+      setMenuItems((prev) => [...prev, data.item as PartnerMenuItem]);
+      setDishName("");
+      setDishPrice("");
+      setDishDescription("");
+      setDishImageUrl(null);
+      setDishAddons(EMPTY_ADDONS);
+      setProductNotice("Product added to your menu!");
+    } catch {
+      setMenuError("Network error while adding dish.");
+    } finally {
+      setAddingDish(false);
+    }
+  }
+
+  function startEditDish(item: PartnerMenuItem) {
+    setEditingItemId(item.id);
+    setEditName(item.name);
+    setEditCategory(item.category);
+    setEditPrice(String(item.pricePkr));
+    setEditDescription(item.description ?? "");
+    setEditImageUrl(item.imageUrl);
+    setEditIsDeal(item.isDeal);
+    setEditAddons(item.addonsConfig ?? EMPTY_ADDONS);
+    setMenuError(null);
+  }
+
+  async function handleSaveEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingItemId) return;
+    const priceNum = Number(editPrice);
+    if (!Number.isFinite(priceNum) || priceNum < 0) {
+      setMenuError("Please enter a valid PKR price.");
+      return;
+    }
+
+    setSavingEdit(true);
+    setMenuError(null);
+    try {
+      const response = await fetch(`/api/partner/menu/${editingItemId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: editName,
+          category: editCategory,
+          pricePkr: priceNum,
+          description: editDescription,
+          imageUrl: editImageUrl,
+          isDeal: editIsDeal,
+          addonsConfig: editAddons,
+        }),
+      });
+      const data = (await response.json()) as {
+        item?: PartnerMenuItem;
+        error?: string;
+      };
+      if (!response.ok || !data.item) {
+        setMenuError(data.error ?? "Could not update dish.");
+        return;
+      }
+      setMenuItems((prev) =>
+        prev.map((m) =>
+          m.id === editingItemId ? (data.item as PartnerMenuItem) : m
+        )
+      );
+      setEditingItemId(null);
+    } catch {
+      setMenuError("Network error while updating dish.");
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  async function handleToggleAvailability(item: PartnerMenuItem) {
+    const nextAvailable = !item.isAvailable;
+    const response = await fetch(`/api/partner/menu/${item.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isAvailable: nextAvailable }),
+    });
+    if (response.ok) {
+      setMenuItems((prev) =>
+        prev.map((m) =>
+          m.id === item.id ? { ...m, isAvailable: nextAvailable } : m
+        )
+      );
+    }
+  }
+
+  async function handleDeleteDish(id: string) {
+    const response = await fetch(`/api/partner/menu/${id}`, {
+      method: "DELETE",
+    });
+    if (response.ok) {
+      setMenuItems((prev) => prev.filter((m) => m.id !== id));
+    }
+  }
+
+  async function handleLogout() {
+    await fetch("/api/partner/logout", { method: "POST" });
+    router.push("/partner/login");
+    router.refresh();
+  }
+
+  const visibleOrders =
+    statusFilter === "all"
+      ? orders
+      : orders.filter((o) => o.status === statusFilter);
+
+  const pendingCount = orders.filter((o) => o.status === "pending").length;
+  const activeCount = orders.filter((o) =>
+    ["accepted", "preparing", "out_for_delivery"].includes(o.status)
+  ).length;
+  const deliveredCount = orders.filter((o) => o.status === "delivered").length;
+
+  const availableCategories = Array.from(
+    new Set([
+      ...PRESET_CATEGORIES,
+      ...customCategories.map((c) => c.name),
+      ...menuItems.map((m) => m.category),
+    ])
+  ).sort((a, b) => a.localeCompare(b));
+
+  const productItems = menuItems.filter((m) => !m.isDeal);
+  const dealItems = menuItems.filter((m) => m.isDeal);
+
+  return (
+    <div className="min-h-screen bg-zinc-50 text-zinc-900 lg:flex">
+      {/* Mobile Drawer Backdrop */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Left Sidebar (Slider Drawer on Mobile, Fixed on Desktop) */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col justify-between border-r border-zinc-200 bg-white transition-transform duration-200 lg:static lg:translate-x-0 ${
+          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div>
+          <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
+            <Link href="/" className="flex items-center">
+              <Image
+                src="/khaofox-logo.png"
+                alt="Khaofox"
+                width={150}
+                height={47}
+                className="h-9 w-auto object-contain"
+              />
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(false)}
+              aria-label="Close sidebar"
+              className="rounded-[5px] p-1 text-zinc-500 hover:bg-zinc-100 lg:hidden"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          <div className="border-b border-zinc-100 px-5 py-3.5">
+            <p className="truncate text-sm font-bold text-zinc-900">
+              {session.restaurantName}
+            </p>
+            <p className="truncate text-xs text-zinc-500">{session.email}</p>
+          </div>
+
+          <nav className="space-y-1 p-3" aria-label="Partner Dashboard">
+            <Link
+              href="/partner"
+              onClick={() => {
+                setActiveTab("orders");
+                setSidebarOpen(false);
+              }}
+              className={`flex w-full items-center justify-between rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
+                activeTab === "orders"
+                  ? "bg-rose-50 text-[#E11D48]"
+                  : "text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <ClipboardList className="h-4 w-4" />
+                <span>Live Orders</span>
+              </span>
+              <span className="rounded-[5px] bg-white px-2 py-0.5 text-xs font-bold shadow-2xs">
+                {orders.length}
+              </span>
+            </Link>
+
+            <Link
+              href="/partner/history"
+              onClick={() => {
+                setActiveTab("history");
+                setSidebarOpen(false);
+              }}
+              className={`flex w-full items-center justify-between rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
+                activeTab === "history"
+                  ? "bg-rose-50 text-[#E11D48]"
+                  : "text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <History className="h-4 w-4" />
+                <span>Order History</span>
+              </span>
+              <span className="rounded-[5px] bg-white px-2 py-0.5 text-xs font-bold shadow-2xs">
+                {totalHistoryCount}
+              </span>
+            </Link>
+
+            <Link
+              href="/partner/categories"
+              onClick={() => setSidebarOpen(false)}
+              className={`flex w-full items-center justify-between rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
+                activeTab === "categories"
+                  ? "bg-rose-50 text-[#E11D48]"
+                  : "text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <FolderPlus className="h-4 w-4" />
+                <span>Add Category</span>
+              </span>
+              <span className="rounded-[5px] bg-white px-2 py-0.5 text-xs font-bold shadow-2xs">
+                {customCategories.length}
+              </span>
+            </Link>
+
+            <Link
+              href="/partner/products"
+              onClick={() => setSidebarOpen(false)}
+              className={`flex w-full items-center justify-between rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
+                activeTab === "products" || activeTab === "menu"
+                  ? "bg-rose-50 text-[#E11D48]"
+                  : "text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <UtensilsCrossed className="h-4 w-4" />
+                <span>Add Product</span>
+              </span>
+              <span className="rounded-[5px] bg-white px-2 py-0.5 text-xs font-bold shadow-2xs">
+                {productItems.length}
+              </span>
+            </Link>
+
+            <Link
+              href="/partner/deals"
+              onClick={() => setSidebarOpen(false)}
+              className={`flex w-full items-center justify-between rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
+                activeTab === "deals"
+                  ? "bg-rose-50 text-[#E11D48]"
+                  : "text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <Layers className="h-4 w-4" />
+                <span>Add Deal</span>
+              </span>
+              <span className="rounded-[5px] bg-white px-2 py-0.5 text-xs font-bold shadow-2xs">
+                {dealItems.length}
+              </span>
+            </Link>
+
+            <Link
+              href="/partner/catalog"
+              onClick={() => setSidebarOpen(false)}
+              className={`flex w-full items-center justify-between rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
+                activeTab === "catalog"
+                  ? "bg-rose-50 text-[#E11D48]"
+                  : "text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <ClipboardList className="h-4 w-4" />
+                <span>Products &amp; Deals</span>
+              </span>
+              <span className="rounded-[5px] bg-white px-2 py-0.5 text-xs font-bold shadow-2xs">
+                {menuItems.length}
+              </span>
+            </Link>
+
+            <Link
+              href="/partner/coupons"
+              onClick={() => setSidebarOpen(false)}
+              className={`flex w-full items-center justify-between rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
+                activeTab === "coupons"
+                  ? "bg-rose-50 text-[#E11D48]"
+                  : "text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <Tag className="h-4 w-4" />
+                <span>Add Coupon</span>
+              </span>
+              <span className="rounded-[5px] bg-white px-2 py-0.5 text-xs font-bold shadow-2xs">
+                {coupons.length}
+              </span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("branding");
+                setSidebarOpen(false);
+              }}
+              className={`flex w-full items-center gap-2.5 rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
+                activeTab === "branding"
+                  ? "bg-rose-50 text-[#E11D48]"
+                  : "text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              <ImagePlus className="h-4 w-4" />
+              <span>Store Timings &amp; Branding</span>
+            </button>
+
+            <Link
+              href="/partner/subscription"
+              onClick={() => setSidebarOpen(false)}
+              className={`flex w-full items-center gap-2.5 rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
+                activeTab === "subscription"
+                  ? "bg-rose-50 text-[#E11D48]"
+                  : "text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              <CreditCard className="h-4 w-4" />
+              <span>Monthly Subscription</span>
+            </Link>
+
+            <Link
+              href="/partner/promotions"
+              onClick={() => setSidebarOpen(false)}
+              className={`flex w-full items-center gap-2.5 rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
+                activeTab === "promotions"
+                  ? "bg-rose-50 text-[#E11D48]"
+                  : "text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              <Megaphone className="h-4 w-4" />
+              <span>Promotions &amp; Ads</span>
+            </Link>
+
+            <div className="my-3 border-t border-zinc-100" />
+
+            <Link
+              href={`/restaurants/${session.restaurantSlug}`}
+              className="flex w-full items-center gap-2.5 rounded-[5px] px-3.5 py-2.5 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-100"
+            >
+              <ExternalLink className="h-4 w-4" />
+              <span>View Storefront</span>
+            </Link>
+
+            <Link
+              href="/"
+              className="flex w-full items-center gap-2.5 rounded-[5px] px-3.5 py-2.5 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-100"
+            >
+              <Bike className="h-4 w-4" />
+              <span>Khaofox Marketplace</span>
+            </Link>
+          </nav>
+        </div>
+
+        <div className="border-t border-zinc-100 p-3">
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex w-full items-center gap-2.5 rounded-[5px] px-3.5 py-2.5 text-sm font-semibold text-[#E11D48] transition hover:bg-rose-50"
+          >
+            <LogOut className="h-4 w-4" />
+            <span>Log out</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top Mobile/Context Header */}
+        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-3 lg:px-8">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open sidebar"
+              className="rounded-[5px] border border-zinc-200 p-2 text-zinc-700 hover:bg-zinc-50 lg:hidden"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <h1 className="text-base font-extrabold text-zinc-900 sm:text-lg">
+              {activeTab === "orders"
+                ? "Live Shift Orders"
+                : activeTab === "history"
+                ? "Order History & Search"
+                : activeTab === "categories"
+                ? "Add & Manage Categories"
+                : activeTab === "products" || activeTab === "menu"
+                ? "Add & Manage Products"
+                : activeTab === "deals"
+                ? "Add & Manage Deals"
+                : activeTab === "catalog"
+                ? "All Products & Deals"
+                : activeTab === "coupons"
+                ? "Add & Manage Coupons"
+                : activeTab === "branding"
+                ? "Store Timings & Branding"
+                : activeTab === "subscription"
+                ? "Monthly Subscription"
+                : "Promotions & Sponsor Ads"}
+            </h1>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab("branding")}
+              title="Edit restaurant opening & closing time"
+              className="hidden items-center gap-1.5 rounded-[5px] border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E11D48] md:inline-flex"
+            >
+              <Clock className="h-3.5 w-3.5 text-[#E11D48]" />
+              <span>{formatStoreHours(openingTime, closingTime)}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={togglingOpen}
+              onClick={() => void handleToggleStoreOpen()}
+              className={`inline-flex items-center gap-1.5 rounded-[5px] border px-3 py-1.5 text-xs font-bold transition disabled:opacity-50 ${
+                isOpen
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                  : "border-rose-200 bg-rose-50 text-[#E11D48] hover:bg-rose-100"
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  isOpen ? "bg-emerald-500" : "bg-[#E11D48]"
+                }`}
+              />
+              <span>{isOpen ? "Store OPEN" : "Store CLOSED"}</span>
+            </button>
+
+            <Link
+              href={`/restaurants/${session.restaurantSlug}`}
+              className="inline-flex items-center gap-1.5 rounded-[5px] border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">View Storefront</span>
+            </Link>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 lg:px-8">
+
+        {/* TAB 1: LIVE SHIFT ORDERS */}
+        {activeTab === "orders" && (
+          <div>
+            {/* Shift Window & Timings Info Banner */}
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-zinc-200 bg-white px-4 py-3">
+              <div className="flex items-start gap-2.5">
+                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] bg-rose-50 text-[#E11D48]">
+                  <Clock className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="text-xs font-bold text-zinc-900">
+                    Store Timings:{" "}
+                    <span className="text-[#E11D48]">
+                      {shiftInfo?.hoursLabel ??
+                        formatStoreHours(openingTime, closingTime)}
+                    </span>
+                    {enforceSchedule && (
+                      <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                        Auto-Schedule ON
+                      </span>
+                    )}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-zinc-500">
+                    {shiftInfo ? (
+                      <>
+                        Showing real orders since{" "}
+                        <strong className="text-zinc-700">
+                          {shiftInfo.shiftStartFormatted}
+                        </strong>{" "}
+                        • Next fresh shift:{" "}
+                        <strong className="text-zinc-700">
+                          {shiftInfo.nextResetFormatted}
+                        </strong>
+                      </>
+                    ) : (
+                      "Live shift orders automatically reset at your opening time every day."
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("branding")}
+                  className="inline-flex items-center gap-1.5 rounded-[5px] border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E11D48]"
+                >
+                  <Clock className="h-3.5 w-3.5" />
+                  <span>Set Timings</span>
+                </button>
+                <Link
+                  href="/partner/history"
+                  onClick={() => setActiveTab("history")}
+                  className="inline-flex items-center gap-1.5 rounded-[5px] border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E11D48]"
+                >
+                  <History className="h-3.5 w-3.5" />
+                  <span>All Previous Orders ({totalHistoryCount})</span>
+                </Link>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <div className="rounded-[5px] border border-zinc-200 bg-white p-4">
+                <p className="text-xs font-medium text-zinc-500">
+                  Today&apos;s Shift Orders
+                </p>
+                <p className="mt-1 text-2xl font-extrabold text-zinc-900">
+                  {orders.length}
+                </p>
+              </div>
+              <div className="rounded-[5px] border border-amber-200 bg-white p-4">
+                <p className="text-xs font-medium text-amber-700">Pending</p>
+                <p className="mt-1 text-2xl font-extrabold text-amber-600">
+                  {pendingCount}
+                </p>
+              </div>
+              <div className="rounded-[5px] border border-zinc-200 bg-white p-4">
+                <p className="text-xs font-medium text-zinc-500">In Progress</p>
+                <p className="mt-1 text-2xl font-extrabold text-[#E11D48]">
+                  {activeCount}
+                </p>
+              </div>
+              <div className="rounded-[5px] border border-emerald-200 bg-white p-4">
+                <p className="text-xs font-medium text-emerald-700">Delivered</p>
+                <p className="mt-1 text-2xl font-extrabold text-emerald-600">
+                  {deliveredCount}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap gap-2">
+                {FILTER_TABS.map((tab) => {
+                  const active = statusFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setStatusFilter(tab.id)}
+                      className={`rounded-[5px] px-3.5 py-1.5 text-xs font-semibold transition ${
+                        active
+                          ? "bg-[#E11D48] text-white"
+                          : "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAutoRefresh((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 rounded-[5px] border px-3 py-1.5 text-xs font-semibold transition ${
+                    autoRefresh
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                      : "border-zinc-200 bg-white text-zinc-600"
+                  }`}
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      autoRefresh ? "animate-pulse bg-emerald-500" : "bg-zinc-400"
+                    }`}
+                  />
+                  <span>Live 15s</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !soundEnabled;
+                    setSoundEnabled(next);
+                    if (next) playNewOrderChime();
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-[5px] border px-3 py-1.5 text-xs font-semibold transition ${
+                    soundEnabled
+                      ? "border-amber-200 bg-amber-50 text-[#B45309]"
+                      : "border-zinc-200 bg-white text-zinc-500"
+                  }`}
+                >
+                  {soundEnabled ? (
+                    <Volume2 className="h-3.5 w-3.5" />
+                  ) : (
+                    <VolumeX className="h-3.5 w-3.5" />
+                  )}
+                  <span>{soundEnabled ? "Sound ON" : "Muted"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void handleRefreshOrders()}
+                  disabled={loadingOrders}
+                  className="inline-flex items-center gap-1.5 rounded-[5px] border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${loadingOrders ? "animate-spin" : ""}`}
+                  />
+                  <span>Refresh</span>
+                </button>
+              </div>
+            </div>
+
+            {newOrderToast && (
+              <div className="mt-4 flex items-center gap-2 rounded-[5px] border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-800">
+                <Bell className="h-4 w-4 text-emerald-600" />
+                <span>New order received! Check the list below.</span>
+              </div>
+            )}
+
+            {ordersError && (
+              <p className="mt-4 rounded-[5px] bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+                {ordersError}
+              </p>
+            )}
+
+            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {loadingOrders ? (
+                <div className="col-span-full flex justify-center py-12">
+                  <div className="h-9 w-9 animate-spin rounded-[5px] border-4 border-zinc-200 border-t-[#E11D48]" />
+                </div>
+              ) : visibleOrders.length === 0 ? (
+                <div className="col-span-full rounded-[5px] border border-zinc-200 bg-white p-10 text-center">
+                  <p className="text-sm font-semibold text-zinc-700">
+                    No new orders in this shift yet.
+                  </p>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    {shiftInfo
+                      ? `Live shift started at ${shiftInfo.shiftStartFormatted}. Previous shift orders are safely stored in Order History.`
+                      : "All previous orders are safely saved in Order History."}
+                  </p>
+                  {totalHistoryCount > 0 && (
+                    <Link
+                      href="/partner/history"
+                      onClick={() => setActiveTab("history")}
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-[5px] bg-rose-50 px-3.5 py-2 text-xs font-bold text-[#E11D48] transition hover:bg-rose-100"
+                    >
+                      <History className="h-3.5 w-3.5" />
+                      <span>Search {totalHistoryCount} Saved Previous Orders</span>
+                    </Link>
+                  )}
+                </div>
+              ) : (
+                visibleOrders.map((order) => {
+                  const badge = STATUS_BADGES[order.status] ?? {
+                    label: order.status,
+                    style: "bg-zinc-100 text-zinc-700",
+                  };
+
+                  return (
+                    <article
+                      key={order.id}
+                      className="flex flex-col justify-between rounded-[5px] border border-zinc-200 bg-white p-4 shadow-2xs"
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className="font-mono text-sm font-extrabold text-zinc-900">
+                              {order.orderCode}
+                            </span>
+                            <p className="mt-0.5 flex items-center gap-1 text-[11px] text-zinc-500">
+                              <Clock className="h-3 w-3" />
+                              <span>
+                                {new Date(order.createdAt).toLocaleString()}
+                              </span>
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={togglingSaveOrderId === order.id}
+                              onClick={() => void handleToggleSaveOrder(order)}
+                              title={
+                                order.isSaved
+                                  ? "Remove from Saved Orders"
+                                  : "Save / Bookmark Order"
+                              }
+                              aria-label={
+                                order.isSaved ? "Unsave order" : "Save order"
+                              }
+                              className={`rounded-[5px] border p-1 transition disabled:opacity-50 ${
+                                order.isSaved
+                                  ? "border-amber-300 bg-amber-50 text-amber-600"
+                                  : "border-zinc-200 bg-white text-zinc-400 hover:border-amber-200 hover:text-amber-600"
+                              }`}
+                            >
+                              <Bookmark
+                                className={`h-3.5 w-3.5 ${
+                                  order.isSaved ? "fill-amber-500" : ""
+                                }`}
+                              />
+                            </button>
+                            <span
+                              className={`shrink-0 rounded-[5px] px-2 py-0.5 text-[10px] font-bold ${badge.style}`}
+                            >
+                              {badge.label}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 flex items-baseline justify-between border-y border-zinc-100 py-2">
+                          <span className="text-[11px] font-medium text-zinc-500">
+                            Cash on Delivery
+                          </span>
+                          <span className="text-base font-extrabold text-[#E11D48]">
+                            Rs. {order.totalPkr.toLocaleString()}
+                          </span>
+                        </div>
+
+                        <div className="mt-2.5 space-y-1 rounded-[5px] bg-zinc-50 p-2.5 text-xs text-zinc-700">
+                          <p className="truncate font-bold text-zinc-900">
+                            {order.customerName}
+                          </p>
+                          <p className="flex items-center gap-1 text-zinc-600">
+                            <Phone className="h-3 w-3 shrink-0" />
+                            <span>{order.customerPhone}</span>
+                          </p>
+                          <p className="flex items-start gap-1 text-zinc-600">
+                            <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-[#E11D48]" />
+                            <span className="line-clamp-2">
+                              {order.deliveryAddress}
+                            </span>
+                          </p>
+                          {order.notes && (
+                            <p className="line-clamp-2 text-[11px] text-zinc-500">
+                              Note: <em>{order.notes}</em>
+                            </p>
+                          )}
+                        </div>
+
+                        <ul className="mt-2.5 space-y-1 text-xs text-zinc-800">
+                          {order.items.map((item, idx) => (
+                            <li
+                              key={`${order.id}-item-${idx}`}
+                              className="flex justify-between gap-2"
+                            >
+                              <span className="truncate">
+                                <strong>{item.quantity}x</strong> {item.itemName}
+                              </span>
+                              <span className="shrink-0 font-semibold text-zinc-500">
+                                Rs.{" "}
+                                {(
+                                  item.unitPricePkr * item.quantity
+                                ).toLocaleString()}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap gap-1.5 border-t border-zinc-100 pt-3">
+                        {order.status === "pending" && (
+                          <button
+                            type="button"
+                            disabled={updatingOrderId === order.id}
+                            onClick={() =>
+                              handleStatusChange(order.id, "accepted")
+                            }
+                            className="rounded-[5px] bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
+                          >
+                            Accept Order
+                          </button>
+                        )}
+                        {(order.status === "pending" ||
+                          order.status === "accepted") && (
+                          <button
+                            type="button"
+                            disabled={updatingOrderId === order.id}
+                            onClick={() =>
+                              handleStatusChange(order.id, "preparing")
+                            }
+                            className="rounded-[5px] bg-purple-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-purple-700 disabled:opacity-50"
+                          >
+                            Start Preparing
+                          </button>
+                        )}
+                        {order.status === "preparing" && (
+                          <button
+                            type="button"
+                            disabled={updatingOrderId === order.id}
+                            onClick={() =>
+                              handleStatusChange(order.id, "out_for_delivery")
+                            }
+                            className="rounded-[5px] bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50"
+                          >
+                            Out for Delivery
+                          </button>
+                        )}
+                        {order.status !== "delivered" &&
+                          order.status !== "cancelled" && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={updatingOrderId === order.id}
+                                onClick={() =>
+                                  handleStatusChange(order.id, "delivered")
+                                }
+                                className="rounded-[5px] bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                              >
+                                Mark Delivered
+                              </button>
+                              <button
+                                type="button"
+                                disabled={updatingOrderId === order.id}
+                                onClick={() =>
+                                  handleStatusChange(order.id, "cancelled")
+                                }
+                                className="rounded-[5px] border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 disabled:opacity-50"
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          )}
+                      </div>
+                    </article>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 1B: ORDER HISTORY, SEARCH & SAVED ARCHIVE */}
+        {activeTab === "history" && (
+          <div className="space-y-5">
+            {/* Summary KPIs */}
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <div className="rounded-[5px] border border-zinc-200 bg-white p-4">
+                <p className="text-xs font-medium text-zinc-500">
+                  Matched Orders
+                </p>
+                <p className="mt-1 text-2xl font-extrabold text-zinc-900">
+                  {historySummary.totalOrders}
+                </p>
+              </div>
+              <div className="rounded-[5px] border border-rose-200 bg-white p-4">
+                <p className="text-xs font-medium text-[#E11D48]">
+                  Total Sales
+                </p>
+                <p className="mt-1 text-2xl font-extrabold text-[#E11D48]">
+                  Rs. {historySummary.totalRevenuePkr.toLocaleString()}
+                </p>
+              </div>
+              <div className="rounded-[5px] border border-emerald-200 bg-white p-4">
+                <p className="text-xs font-medium text-emerald-700">
+                  Delivered
+                </p>
+                <p className="mt-1 text-2xl font-extrabold text-emerald-600">
+                  {historySummary.deliveredCount}
+                </p>
+              </div>
+              <div className="rounded-[5px] border border-amber-200 bg-white p-4">
+                <p className="text-xs font-medium text-amber-700">
+                  Saved / Bookmarked
+                </p>
+                <p className="mt-1 text-2xl font-extrabold text-amber-600">
+                  {historySummary.savedCount}
+                </p>
+              </div>
+            </div>
+
+            {/* Search & Filter Controls */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void loadOrderHistory();
+              }}
+              className="space-y-3 rounded-[5px] border border-zinc-200 bg-white p-4 shadow-2xs"
+            >
+              <div className="grid gap-3 md:grid-cols-12">
+                <div className="relative md:col-span-5">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                  <input
+                    type="search"
+                    value={historyQuery}
+                    onChange={(e) => setHistoryQuery(e.target.value)}
+                    placeholder="Search Order Code (ZLM-...), Name, Phone, Address, Dish..."
+                    className="w-full rounded-[5px] border border-zinc-200 py-2 pr-3 pl-9 text-xs outline-none focus:border-[#E11D48] sm:text-sm"
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <select
+                    value={historyStatus}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setHistoryStatus(next);
+                      void loadOrderHistory({ status: next });
+                    }}
+                    className="w-full rounded-[5px] border border-zinc-200 bg-white px-2.5 py-2 text-xs font-medium text-zinc-700 outline-none focus:border-[#E11D48] sm:text-sm"
+                  >
+                    <option value="all">All Statuses</option>
+                    <option value="pending">Pending</option>
+                    <option value="accepted">Accepted</option>
+                    <option value="preparing">Preparing</option>
+                    <option value="out_for_delivery">Out for Delivery</option>
+                    <option value="delivered">Delivered</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                </div>
+
+                <div className="relative md:col-span-2">
+                  <Calendar className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+                  <input
+                    type="date"
+                    aria-label="From date"
+                    value={historyFrom}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setHistoryFrom(next);
+                      void loadOrderHistory({ from: next });
+                    }}
+                    className="w-full rounded-[5px] border border-zinc-200 py-2 pr-2 pl-8 text-xs outline-none focus:border-[#E11D48]"
+                  />
+                </div>
+
+                <div className="relative md:col-span-2">
+                  <Calendar className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+                  <input
+                    type="date"
+                    aria-label="To date"
+                    value={historyTo}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setHistoryTo(next);
+                      void loadOrderHistory({ to: next });
+                    }}
+                    className="w-full rounded-[5px] border border-zinc-200 py-2 pr-2 pl-8 text-xs outline-none focus:border-[#E11D48]"
+                  />
+                </div>
+
+                <div className="md:col-span-1">
+                  <button
+                    type="submit"
+                    disabled={historyLoading}
+                    className="w-full rounded-[5px] bg-[#E11D48] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                  >
+                    Find
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !historySavedOnly;
+                      setHistorySavedOnly(next);
+                      void loadOrderHistory({ savedOnly: next });
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-[5px] border px-3 py-1.5 text-xs font-semibold transition ${
+                      historySavedOnly
+                        ? "border-amber-300 bg-amber-50 text-amber-800"
+                        : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                    }`}
+                  >
+                    <Bookmark
+                      className={`h-3.5 w-3.5 ${
+                        historySavedOnly ? "fill-amber-500 text-amber-600" : ""
+                      }`}
+                    />
+                    <span>Saved Orders Only</span>
+                  </button>
+
+                  {(historyQuery ||
+                    historyStatus !== "all" ||
+                    historyFrom ||
+                    historyTo ||
+                    historySavedOnly) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHistoryQuery("");
+                        setHistoryStatus("all");
+                        setHistoryFrom("");
+                        setHistoryTo("");
+                        setHistorySavedOnly(false);
+                        void loadOrderHistory({
+                          q: "",
+                          status: "all",
+                          from: "",
+                          to: "",
+                          savedOnly: false,
+                        });
+                      }}
+                      className="inline-flex items-center gap-1 rounded-[5px] border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-600 hover:bg-zinc-50"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      <span>Clear Filters</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void loadOrderHistory()}
+                    disabled={historyLoading}
+                    className="inline-flex items-center gap-1.5 rounded-[5px] border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${
+                        historyLoading ? "animate-spin" : ""
+                      }`}
+                    />
+                    <span>Refresh</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={historyOrders.length === 0}
+                    onClick={handleExportHistoryCsv}
+                    className="inline-flex items-center gap-1.5 rounded-[5px] bg-zinc-900 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-zinc-800 disabled:opacity-40"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Save CSV</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+
+            {historyError && (
+              <p className="rounded-[5px] bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+                {historyError}
+              </p>
+            )}
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {historyLoading ? (
+                <div className="col-span-full flex justify-center py-12">
+                  <div className="h-9 w-9 animate-spin rounded-[5px] border-4 border-zinc-200 border-t-[#E11D48]" />
+                </div>
+              ) : historyOrders.length === 0 ? (
+                <div className="col-span-full rounded-[5px] border border-zinc-200 bg-white p-10 text-center text-sm text-zinc-500">
+                  No matching orders found in saved history.
+                </div>
+              ) : (
+                historyOrders.map((order) => {
+                  const badge = STATUS_BADGES[order.status] ?? {
+                    label: order.status,
+                    style: "bg-zinc-100 text-zinc-700",
+                  };
+
+                  return (
+                    <article
+                      key={`hist-${order.id}`}
+                      className="flex flex-col justify-between rounded-[5px] border border-zinc-200 bg-white p-4 shadow-2xs"
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className="font-mono text-sm font-extrabold text-zinc-900">
+                              {order.orderCode}
+                            </span>
+                            <p className="mt-0.5 flex items-center gap-1 text-[11px] text-zinc-500">
+                              <Clock className="h-3 w-3" />
+                              <span>
+                                {new Date(order.createdAt).toLocaleString(
+                                  "en-PK",
+                                  { timeZone: "Asia/Karachi" }
+                                )}
+                              </span>
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={togglingSaveOrderId === order.id}
+                              onClick={() => void handleToggleSaveOrder(order)}
+                              title={
+                                order.isSaved
+                                  ? "Saved Order (click to unsave)"
+                                  : "Save / Bookmark Order"
+                              }
+                              aria-label={
+                                order.isSaved ? "Unsave order" : "Save order"
+                              }
+                              className={`inline-flex items-center gap-1 rounded-[5px] border px-2 py-0.5 text-[10px] font-bold transition disabled:opacity-50 ${
+                                order.isSaved
+                                  ? "border-amber-300 bg-amber-50 text-amber-700"
+                                  : "border-zinc-200 bg-white text-zinc-500 hover:border-amber-200 hover:text-amber-700"
+                              }`}
+                            >
+                              <Bookmark
+                                className={`h-3 w-3 ${
+                                  order.isSaved ? "fill-amber-500" : ""
+                                }`}
+                              />
+                              <span>{order.isSaved ? "Saved" : "Save"}</span>
+                            </button>
+                            <span
+                              className={`shrink-0 rounded-[5px] px-2 py-0.5 text-[10px] font-bold ${badge.style}`}
+                            >
+                              {badge.label}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 flex items-baseline justify-between border-y border-zinc-100 py-2">
+                          <span className="text-[11px] font-medium text-zinc-500">
+                            Cash on Delivery
+                            {order.promoCode ? ` • ${order.promoCode}` : ""}
+                          </span>
+                          <span className="text-base font-extrabold text-[#E11D48]">
+                            Rs. {order.totalPkr.toLocaleString()}
+                          </span>
+                        </div>
+
+                        <div className="mt-2.5 space-y-1 rounded-[5px] bg-zinc-50 p-2.5 text-xs text-zinc-700">
+                          <p className="truncate font-bold text-zinc-900">
+                            {order.customerName}
+                          </p>
+                          <p className="flex items-center gap-1 text-zinc-600">
+                            <Phone className="h-3 w-3 shrink-0" />
+                            <span>{order.customerPhone}</span>
+                          </p>
+                          <p className="flex items-start gap-1 text-zinc-600">
+                            <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-[#E11D48]" />
+                            <span className="line-clamp-2">
+                              {order.deliveryAddress}
+                            </span>
+                          </p>
+                          {order.notes && (
+                            <p className="line-clamp-2 text-[11px] text-zinc-500">
+                              Note: <em>{order.notes}</em>
+                            </p>
+                          )}
+                        </div>
+
+                        <ul className="mt-2.5 space-y-1 text-xs text-zinc-800">
+                          {order.items.map((item, idx) => (
+                            <li
+                              key={`hist-${order.id}-item-${idx}`}
+                              className="flex justify-between gap-2"
+                            >
+                              <span className="truncate">
+                                <strong>{item.quantity}x</strong> {item.itemName}
+                              </span>
+                              <span className="shrink-0 font-semibold text-zinc-500">
+                                Rs.{" "}
+                                {(
+                                  item.unitPricePkr * item.quantity
+                                ).toLocaleString()}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </article>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: STORE TIMINGS, LOGO, BANNER & DEALS */}
+        {activeTab === "branding" && (
+          <form
+            onSubmit={handleSaveProfile}
+            className="mx-auto max-w-3xl space-y-6 rounded-[5px] border border-zinc-200 bg-white p-6 shadow-2xs"
+          >
+            {/* Store Opening & Closing Timings Card */}
+            <div className="space-y-4 rounded-[5px] border border-rose-200/80 bg-rose-50/40 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="flex items-center gap-2 text-base font-bold text-zinc-900">
+                    <Clock className="h-4 w-4 text-[#E11D48]" />
+                    <span>Restaurant Opening &amp; Closing Timings</span>
+                  </h2>
+                  <p className="mt-0.5 text-xs text-zinc-600">
+                    Shown live to customers on homepage &amp; menu. Live Shift
+                    Orders automatically reset at your opening time every day
+                    (e.g. 11:00 AM – 1:00 AM overnight supported).
+                  </p>
+                </div>
+                <span className="rounded-full bg-white px-3 py-1 text-xs font-extrabold text-[#E11D48] shadow-2xs">
+                  {formatStoreHours(openingTime, closingTime)}
+                </span>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="prof-opening-time"
+                    className="block text-xs font-semibold text-zinc-700"
+                  >
+                    Opening Time ({formatTime12h(openingTime)})
+                  </label>
+                  <input
+                    id="prof-opening-time"
+                    type="time"
+                    required
+                    value={openingTime}
+                    onChange={(e) => setOpeningTime(e.target.value)}
+                    className="mt-1 w-full rounded-[5px] border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-[#E11D48]"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="prof-closing-time"
+                    className="block text-xs font-semibold text-zinc-700"
+                  >
+                    Closing Time ({formatTime12h(closingTime)})
+                  </label>
+                  <input
+                    id="prof-closing-time"
+                    type="time"
+                    required
+                    value={closingTime}
+                    onChange={(e) => setClosingTime(e.target.value)}
+                    className="mt-1 w-full rounded-[5px] border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-[#E11D48]"
+                  />
+                </div>
+              </div>
+
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-[5px] border border-zinc-200 bg-white p-3">
+                <input
+                  type="checkbox"
+                  checked={enforceSchedule}
+                  onChange={(e) => setEnforceSchedule(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-[#E11D48] focus:ring-[#E11D48]"
+                />
+                <span className="text-xs text-zinc-700">
+                  <strong className="block text-zinc-900">
+                    Auto-close store outside opening &amp; closing hours
+                  </strong>
+                  When checked, ordering is automatically disabled outside{" "}
+                  <strong>{formatStoreHours(openingTime, closingTime)}</strong>.
+                  When unchecked, your top{" "}
+                  <strong>Store OPEN / Store CLOSED</strong> button controls
+                  status directly in real time.
+                </span>
+              </label>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  disabled={savingTimings}
+                  onClick={() => void handleSaveTimingsQuick()}
+                  className="rounded-[5px] bg-zinc-900 px-4 py-2 text-xs font-bold text-white transition hover:bg-zinc-800 disabled:opacity-50"
+                >
+                  {savingTimings ? "Saving Timings..." : "Save Timings Now"}
+                </button>
+                {timingsNotice && (
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {timingsNotice}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <h2 className="text-lg font-bold text-zinc-900">
+                Restaurant Logo, Banner &amp; Deals
+              </h2>
+              <p className="mt-1 text-xs text-zinc-500">
+                Upload your restaurant logo and cover banner (PNG/JPG/WebP, max
+                750 KB) and set your active deal badge.
+              </p>
+            </div>
+
+            <div className="grid gap-6 sm:grid-cols-2">
+              {/* Logo Upload Dropzone */}
+              <div>
+                <span className="block text-xs font-semibold text-zinc-700">
+                  Restaurant Logo (Square)
+                </span>
+                <label className="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-[5px] border-2 border-dashed border-zinc-300 bg-zinc-50 p-5 text-center transition hover:border-[#E11D48] hover:bg-rose-50/30">
+                  {logoUrl ? (
+                    <Image
+                      src={logoUrl}
+                      alt="Logo preview"
+                      width={96}
+                      height={96}
+                      unoptimized
+                      className="h-24 w-24 rounded-[5px] object-cover shadow-xs"
+                    />
+                  ) : (
+                    <>
+                      <UploadCloud className="h-7 w-7 text-[#E11D48]" />
+                      <span className="mt-2 text-xs font-bold text-zinc-800">
+                        Click to upload Logo
+                      </span>
+                      <span className="mt-0.5 text-[11px] text-zinc-500">
+                        PNG, JPG or WebP (max 750KB)
+                      </span>
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handleLogoUpload}
+                    className="sr-only"
+                  />
+                </label>
+                {logoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setLogoUrl(null)}
+                    className="mt-2 text-xs font-semibold text-zinc-500 hover:text-rose-600"
+                  >
+                    Remove logo
+                  </button>
+                )}
+              </div>
+
+              {/* Banner Upload Dropzone */}
+              <div>
+                <span className="block text-xs font-semibold text-zinc-700">
+                  Cover Banner (Wide)
+                </span>
+                <label className="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-[5px] border-2 border-dashed border-zinc-300 bg-zinc-50 p-5 text-center transition hover:border-[#E11D48] hover:bg-rose-50/30">
+                  {bannerUrl ? (
+                    <Image
+                      src={bannerUrl}
+                      alt="Banner preview"
+                      width={320}
+                      height={96}
+                      unoptimized
+                      className="h-24 w-full rounded-[5px] object-cover shadow-xs"
+                    />
+                  ) : (
+                    <>
+                      <ImagePlus className="h-7 w-7 text-[#E11D48]" />
+                      <span className="mt-2 text-xs font-bold text-zinc-800">
+                        Click to upload Cover Banner
+                      </span>
+                      <span className="mt-0.5 text-[11px] text-zinc-500">
+                        PNG, JPG or WebP (max 750KB)
+                      </span>
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handleBannerUpload}
+                    className="sr-only"
+                  />
+                </label>
+                {bannerUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setBannerUrl(null)}
+                    className="mt-2 text-xs font-semibold text-zinc-500 hover:text-rose-600"
+                  >
+                    Remove banner
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <label
+                  htmlFor="prof-offer"
+                  className="block text-xs font-semibold text-zinc-700"
+                >
+                  Deal / Offer Badge
+                </label>
+                <div className="relative mt-1">
+                  <Tag className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                  <input
+                    id="prof-offer"
+                    type="text"
+                    maxLength={120}
+                    value={offerText}
+                    onChange={(e) => setOfferText(e.target.value)}
+                    placeholder="e.g. Free Delivery"
+                    className="w-full rounded-[5px] border border-zinc-200 py-2 pr-3 pl-9 text-sm outline-none focus:border-[#E11D48]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="prof-phone"
+                  className="block text-xs font-semibold text-zinc-700"
+                >
+                  Kitchen Phone
+                </label>
+                <input
+                  id="prof-phone"
+                  type="tel"
+                  required
+                  maxLength={30}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="prof-time"
+                  className="block text-xs font-semibold text-zinc-700"
+                >
+                  Delivery Time (mins)
+                </label>
+                <input
+                  id="prof-time"
+                  type="number"
+                  min={10}
+                  max={120}
+                  required
+                  value={deliveryTimeMins}
+                  onChange={(e) =>
+                    setDeliveryTimeMins(Number(e.target.value) || 30)
+                  }
+                  className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="prof-fee"
+                  className="block text-xs font-semibold text-zinc-700"
+                >
+                  Delivery Fee (Rs. — 0 = Free)
+                </label>
+                <input
+                  id="prof-fee"
+                  type="number"
+                  min={0}
+                  max={2000}
+                  value={deliveryFeePkr}
+                  onChange={(e) =>
+                    setDeliveryFeePkr(Math.max(0, Number(e.target.value) || 0))
+                  }
+                  className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="prof-min-order"
+                  className="block text-xs font-semibold text-zinc-700"
+                >
+                  Minimum Order (Rs. — 0 = None)
+                </label>
+                <input
+                  id="prof-min-order"
+                  type="number"
+                  min={0}
+                  max={20000}
+                  value={minOrderPkr}
+                  onChange={(e) =>
+                    setMinOrderPkr(Math.max(0, Number(e.target.value) || 0))
+                  }
+                  className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                />
+              </div>
+            </div>
+
+            {profileError && (
+              <p className="rounded-[5px] bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                {profileError}
+              </p>
+            )}
+
+            {profileNotice && (
+              <p className="inline-flex items-center gap-1.5 rounded-[5px] bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+                <CheckCircle2 className="h-4 w-4" />
+                {profileNotice}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={savingProfile}
+              className="rounded-[5px] bg-[#E11D48] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+            >
+              {savingProfile ? "Saving..." : "Save Branding & Deals"}
+            </button>
+          </form>
+        )}
+
+        {/* TAB 3A: ADD CATEGORY (DASHBOARD LAYOUT) */}
+        {activeTab === "categories" && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-3 gap-4">
+              <div className="rounded-[5px] border border-zinc-200 bg-white p-4">
+                <p className="text-xs font-medium text-zinc-500">
+                  Total Categories
+                </p>
+                <p className="mt-1 text-2xl font-extrabold text-zinc-900">
+                  {availableCategories.length}
+                </p>
+              </div>
+              <div className="rounded-[5px] border border-rose-200 bg-white p-4">
+                <p className="text-xs font-medium text-[#E11D48]">
+                  Custom Categories
+                </p>
+                <p className="mt-1 text-2xl font-extrabold text-[#E11D48]">
+                  {customCategories.length}
+                </p>
+              </div>
+              <div className="rounded-[5px] border border-emerald-200 bg-white p-4">
+                <p className="text-xs font-medium text-emerald-700">
+                  Menu Products
+                </p>
+                <p className="mt-1 text-2xl font-extrabold text-emerald-600">
+                  {productItems.length}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-12">
+              <form
+                onSubmit={handleAddCategory}
+                className="h-fit space-y-4 rounded-[5px] border border-zinc-200 bg-white p-5 shadow-2xs lg:col-span-5"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-[5px] bg-rose-50 text-[#E11D48]">
+                    <FolderPlus className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <h2 className="text-base font-bold text-zinc-900">
+                      Add New Category
+                    </h2>
+                    <p className="text-[11px] text-zinc-500">
+                      Organize dishes into clear storefront sections
+                    </p>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="new-category-name"
+                    className="block text-xs font-semibold text-zinc-700"
+                  >
+                    Category Name
+                  </label>
+                  <input
+                    id="new-category-name"
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={60}
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    placeholder="e.g. Shawarma & Rolls"
+                    className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                  />
+                </div>
+
+                {categoryError && (
+                  <p className="rounded-[5px] bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                    {categoryError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={addingCategory}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-[5px] bg-[#E11D48] py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>{addingCategory ? "Adding..." : "Save Category"}</span>
+                </button>
+              </form>
+
+              <div className="space-y-4 lg:col-span-7">
+                <div className="rounded-[5px] border border-zinc-200 bg-white p-5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-zinc-900">
+                      Your Custom Categories ({customCategories.length})
+                    </h3>
+                    <Link
+                      href="/partner/products"
+                      className="text-xs font-semibold text-[#E11D48] hover:underline"
+                    >
+                      + Add Product
+                    </Link>
+                  </div>
+                  {customCategories.length === 0 ? (
+                    <p className="mt-3 rounded-[5px] bg-zinc-50 p-4 text-center text-xs text-zinc-500">
+                      No custom categories yet. Add one on the left!
+                    </p>
+                  ) : (
+                    <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                      {customCategories.map((cat) => {
+                        const itemCount = menuItems.filter(
+                          (m) => m.category.toLowerCase() === cat.name.toLowerCase()
+                        ).length;
+                        return (
+                          <div
+                            key={cat.id}
+                            className="flex items-center justify-between rounded-[5px] border border-zinc-200 bg-zinc-50/50 px-3.5 py-2.5"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-bold text-zinc-900">
+                                {cat.name}
+                              </p>
+                              <p className="text-[11px] text-zinc-500">
+                                {itemCount} {itemCount === 1 ? "item" : "items"}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteCategory(cat.id)}
+                              aria-label={`Delete ${cat.name}`}
+                              className="rounded-[5px] border border-zinc-200 bg-white p-1.5 text-zinc-500 hover:border-rose-200 hover:text-rose-600"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-[5px] border border-zinc-200 bg-white p-5">
+                  <h3 className="text-sm font-bold text-zinc-900">
+                    Default Khaofox Categories
+                  </h3>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {PRESET_CATEGORIES.map((cat) => {
+                      const count = menuItems.filter(
+                        (m) => m.category.toLowerCase() === cat.toLowerCase()
+                      ).length;
+                      return (
+                        <span
+                          key={cat}
+                          className="inline-flex items-center gap-1.5 rounded-[5px] border border-zinc-200 bg-zinc-50 px-3 py-1 text-xs font-semibold text-zinc-700"
+                        >
+                          <span>{cat}</span>
+                          {count > 0 && (
+                            <span className="rounded-full bg-rose-100 px-1.5 text-[10px] font-bold text-[#E11D48]">
+                              {count}
+                            </span>
+                          )}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3B: ADD & MANAGE PRODUCTS (2-COLUMN NO-SCROLL ADD VIEW) */}
+        {(activeTab === "products" || activeTab === "menu") && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-zinc-200 bg-white px-4 py-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setProductSubView("add")}
+                  className={`inline-flex items-center gap-1.5 rounded-[5px] px-3.5 py-1.5 text-xs font-bold transition ${
+                    productSubView === "add"
+                      ? "bg-[#E11D48] text-white"
+                      : "border border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100"
+                  }`}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Add New Product</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProductSubView("list")}
+                  className={`inline-flex items-center gap-1.5 rounded-[5px] px-3.5 py-1.5 text-xs font-bold transition ${
+                    productSubView === "list"
+                      ? "bg-[#E11D48] text-white"
+                      : "border border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100"
+                  }`}
+                >
+                  <UtensilsCrossed className="h-3.5 w-3.5" />
+                  <span>Manage Existing ({productItems.length})</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-3 text-xs text-zinc-500">
+                <span>
+                  In Stock:{" "}
+                  <strong className="text-emerald-600">
+                    {productItems.filter((p) => p.isAvailable).length}
+                  </strong>
+                </span>
+                <span>•</span>
+                <span>
+                  Out of Stock:{" "}
+                  <strong className="text-amber-600">
+                    {productItems.filter((p) => !p.isAvailable).length}
+                  </strong>
+                </span>
+              </div>
+            </div>
+
+            {productSubView === "add" ? (
+              <form
+                onSubmit={handleAddDish}
+                className="grid gap-5 rounded-[5px] border border-zinc-200 bg-white p-5 shadow-2xs lg:grid-cols-12"
+              >
+                {/* Left Column: Basic Product Fields */}
+                <div className="space-y-3.5 lg:col-span-6">
+                  <div className="flex items-center gap-2 border-b border-zinc-100 pb-2.5">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-[5px] bg-rose-50 text-[#E11D48]">
+                      <UtensilsCrossed className="h-4 w-4" />
+                    </span>
+                    <h2 className="text-sm font-bold text-zinc-900">
+                      Product Details
+                    </h2>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="dish-name"
+                      className="block text-xs font-semibold text-zinc-700"
+                    >
+                      Dish Name
+                    </label>
+                    <input
+                      id="dish-name"
+                      type="text"
+                      required
+                      minLength={2}
+                      maxLength={150}
+                      value={dishName}
+                      onChange={(e) => setDishName(e.target.value)}
+                      placeholder="e.g. Chicken Zinger Burger"
+                      className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                    />
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="dish-category"
+                        className="block text-xs font-semibold text-zinc-700"
+                      >
+                        Category
+                      </label>
+                      <select
+                        id="dish-category"
+                        value={dishCategory}
+                        onChange={(e) => setDishCategory(e.target.value)}
+                        className="mt-1 w-full rounded-[5px] border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                      >
+                        {availableCategories.map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat}
+                          </option>
+                        ))}
+                        <option value="__custom__">+ Custom Category</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="dish-price"
+                        className="block text-xs font-semibold text-zinc-700"
+                      >
+                        Price (Rs.)
+                      </label>
+                      <input
+                        id="dish-price"
+                        type="number"
+                        min={0}
+                        max={100000}
+                        required
+                        value={dishPrice}
+                        onChange={(e) => setDishPrice(e.target.value)}
+                        placeholder="450"
+                        className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                      />
+                    </div>
+                  </div>
+
+                  {dishCategory === "__custom__" && (
+                    <div>
+                      <label
+                        htmlFor="custom-category"
+                        className="block text-xs font-semibold text-zinc-700"
+                      >
+                        Custom Category Name
+                      </label>
+                      <input
+                        id="custom-category"
+                        type="text"
+                        required
+                        maxLength={60}
+                        value={customCategory}
+                        onChange={(e) => setCustomCategory(e.target.value)}
+                        placeholder="e.g. Paratha Rolls"
+                        className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                      />
+                    </div>
+                  )}
+
+                  <div>
+                    <label
+                      htmlFor="dish-desc"
+                      className="block text-xs font-semibold text-zinc-700"
+                    >
+                      Description (Optional)
+                    </label>
+                    <textarea
+                      id="dish-desc"
+                      rows={2}
+                      maxLength={300}
+                      value={dishDescription}
+                      onChange={(e) => setDishDescription(e.target.value)}
+                      placeholder="Crispy chicken fillet with cheese & signature sauce"
+                      className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                    />
+                  </div>
+
+                  <div>
+                    <span className="block text-xs font-semibold text-zinc-700">
+                      Dish Photo (Optional)
+                    </span>
+                    <label className="mt-1 flex cursor-pointer items-center gap-3 rounded-[5px] border-2 border-dashed border-zinc-300 bg-zinc-50 p-2.5 transition hover:border-[#E11D48]">
+                      {dishImageUrl ? (
+                        <Image
+                          src={dishImageUrl}
+                          alt="Dish preview"
+                          width={48}
+                          height={48}
+                          unoptimized
+                          className="h-12 w-12 shrink-0 rounded-[5px] object-cover"
+                        />
+                      ) : (
+                        <ImagePlus className="h-5 w-5 shrink-0 text-[#E11D48]" />
+                      )}
+                      <div className="min-w-0 flex-1 text-xs">
+                        <p className="font-semibold text-zinc-800">
+                          {dishImageUrl ? "Change dish photo" : "Upload dish photo"}
+                        </p>
+                        <p className="text-[11px] text-zinc-400">
+                          PNG, JPG up to 750KB
+                        </p>
+                      </div>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          setMenuError(null);
+                          try {
+                            setDishImageUrl(await readImageAsDataUrl(file));
+                          } catch (err) {
+                            setMenuError(
+                              err instanceof Error ? err.message : "Invalid photo."
+                            );
+                          }
+                        }}
+                        className="sr-only"
+                      />
+                    </label>
+                    {dishImageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setDishImageUrl(null)}
+                        className="mt-1 text-[11px] font-semibold text-zinc-500 hover:text-rose-600"
+                      >
+                        Remove photo
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Right Column: Add-ons (Topping, Veggies, Base Sauce, Frequently Bought) + Submit */}
+                <div className="flex flex-col justify-between space-y-3.5 lg:col-span-6">
+                  <AddonsBuilder value={dishAddons} onChange={setDishAddons} />
+
+                  <div className="space-y-2.5">
+                    {menuError && (
+                      <p className="rounded-[5px] bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                        {menuError}
+                      </p>
+                    )}
+                    {productNotice && (
+                      <p className="inline-flex w-full items-center gap-1.5 rounded-[5px] bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>{productNotice}</span>
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={addingDish}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-[5px] bg-[#E11D48] py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span>{addingDish ? "Adding..." : "Add Product"}</span>
+                    </button>
+                  </div>
+                </div>
+              </form>
+            ) : (
+              /* Existing Products Management View */
+              <div className="space-y-3">
+              <div className="flex flex-wrap gap-2 rounded-[5px] border border-zinc-200 bg-white p-3">
+                <input
+                  type="text"
+                  value={productSearch}
+                  onChange={(e) => setProductSearch(e.target.value)}
+                  placeholder="Search products..."
+                  className="min-w-0 flex-1 rounded-[5px] border border-zinc-200 px-3 py-1.5 text-xs outline-none focus:border-[#E11D48]"
+                />
+                <select
+                  value={productCategoryFilter}
+                  onChange={(e) => setProductCategoryFilter(e.target.value)}
+                  className="rounded-[5px] border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 outline-none focus:border-[#E11D48]"
+                >
+                  <option value="all">All Categories</option>
+                  {availableCategories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {productItems.filter((item) => {
+                const catOk =
+                  productCategoryFilter === "all" ||
+                  item.category === productCategoryFilter;
+                const q = productSearch.trim().toLowerCase();
+                const searchOk =
+                  !q ||
+                  item.name.toLowerCase().includes(q) ||
+                  item.category.toLowerCase().includes(q);
+                return catOk && searchOk;
+              }).length === 0 ? (
+                <div className="rounded-[5px] border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500">
+                  No products match this filter. Add a product on the left!
+                </div>
+              ) : (
+                productItems
+                  .filter((item) => {
+                    const catOk =
+                      productCategoryFilter === "all" ||
+                      item.category === productCategoryFilter;
+                    const q = productSearch.trim().toLowerCase();
+                    const searchOk =
+                      !q ||
+                      item.name.toLowerCase().includes(q) ||
+                      item.category.toLowerCase().includes(q);
+                    return catOk && searchOk;
+                  })
+                  .map((item) =>
+                  editingItemId === item.id ? (
+                    <form
+                      key={item.id}
+                      onSubmit={handleSaveEdit}
+                      className="space-y-3 rounded-[5px] border-2 border-[#E11D48]/40 bg-white p-4 shadow-xs"
+                    >
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <input
+                          type="text"
+                          required
+                          minLength={2}
+                          maxLength={150}
+                          value={editName}
+                          onChange={(e) => setEditName(e.target.value)}
+                          placeholder="Dish name"
+                          className="rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48] sm:col-span-2"
+                        />
+                        <input
+                          type="number"
+                          required
+                          min={0}
+                          max={100000}
+                          value={editPrice}
+                          onChange={(e) => setEditPrice(e.target.value)}
+                          placeholder="Price (Rs.)"
+                          className="rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                        />
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <input
+                          type="text"
+                          required
+                          minLength={2}
+                          maxLength={60}
+                          value={editCategory}
+                          onChange={(e) => setEditCategory(e.target.value)}
+                          placeholder="Category"
+                          className="rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                        />
+                        <label className="flex cursor-pointer items-center gap-2 rounded-[5px] border border-dashed border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:border-[#E11D48]">
+                          <ImagePlus className="h-4 w-4 text-[#E11D48]" />
+                          <span>
+                            {editImageUrl ? "Change Photo" : "Upload Photo"}
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              try {
+                                setEditImageUrl(await readImageAsDataUrl(file));
+                              } catch (err) {
+                                setMenuError(
+                                  err instanceof Error
+                                    ? err.message
+                                    : "Invalid photo."
+                                );
+                              }
+                            }}
+                            className="sr-only"
+                          />
+                        </label>
+                      </div>
+
+                      <input
+                        type="text"
+                        maxLength={300}
+                        value={editDescription}
+                        onChange={(e) => setEditDescription(e.target.value)}
+                        placeholder="Description (optional)"
+                        className="w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                      />
+
+                      <AddonsBuilder value={editAddons} onChange={setEditAddons} />
+
+                      <div className="flex gap-2">
+                        <button
+                          type="submit"
+                          disabled={savingEdit}
+                          className="rounded-[5px] bg-[#E11D48] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#BE123C] disabled:opacity-50"
+                        >
+                          {savingEdit ? "Saving..." : "Save Changes"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingItemId(null)}
+                          className="rounded-[5px] border border-zinc-200 px-4 py-1.5 text-xs font-semibold text-zinc-600 hover:bg-zinc-50"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div
+                      key={item.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-zinc-200 bg-white p-4"
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        {item.imageUrl && (
+                          <Image
+                            src={item.imageUrl}
+                            alt={item.name}
+                            width={56}
+                            height={56}
+                            unoptimized={item.imageUrl.startsWith("data:")}
+                            className="h-14 w-14 shrink-0 rounded-[5px] object-cover"
+                          />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <span className="text-[11px] font-bold uppercase tracking-wide text-[#E11D48]">
+                            {item.category}
+                          </span>
+                          <h3 className="truncate text-sm font-bold text-zinc-900 sm:text-base">
+                            {item.name}
+                          </h3>
+                          {item.description && (
+                            <p className="mt-0.5 line-clamp-1 text-xs text-zinc-500">
+                              {item.description}
+                            </p>
+                          )}
+                          <p className="mt-1 text-sm font-extrabold text-zinc-900">
+                            Rs. {item.pricePkr.toLocaleString()}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleAvailability(item)}
+                          className={`rounded-[5px] px-2.5 py-1.5 text-xs font-bold transition ${
+                            item.isAvailable
+                              ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                              : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
+                          }`}
+                        >
+                          {item.isAvailable ? "Available" : "Out of Stock"}
+                        </button>
+
+                        <button
+                          type="button"
+                          aria-label={`Edit ${item.name}`}
+                          onClick={() => startEditDish(item)}
+                          className="rounded-[5px] border border-zinc-200 p-2 text-zinc-600 transition hover:border-amber-300 hover:text-[#B45309]"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+
+                        <button
+                          type="button"
+                          aria-label={`Delete ${item.name}`}
+                          onClick={() => void handleDeleteDish(item.id)}
+                          className="rounded-[5px] border border-zinc-200 p-2 text-zinc-500 transition hover:border-rose-200 hover:text-rose-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  )
+                )
+              )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3C: ADD & MANAGE DEALS (2-COLUMN NO-SCROLL ADD VIEW) */}
+        {activeTab === "deals" && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-zinc-200 bg-white px-4 py-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDealSubView("add")}
+                  className={`inline-flex items-center gap-1.5 rounded-[5px] px-3.5 py-1.5 text-xs font-bold transition ${
+                    dealSubView === "add"
+                      ? "bg-[#E11D48] text-white"
+                      : "border border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100"
+                  }`}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Add New Deal / Meal</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDealSubView("list")}
+                  className={`inline-flex items-center gap-1.5 rounded-[5px] px-3.5 py-1.5 text-xs font-bold transition ${
+                    dealSubView === "list"
+                      ? "bg-[#E11D48] text-white"
+                      : "border border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100"
+                  }`}
+                >
+                  <Layers className="h-3.5 w-3.5" />
+                  <span>Manage Existing ({dealItems.length})</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-3 text-xs text-zinc-500">
+                <span>
+                  Active:{" "}
+                  <strong className="text-emerald-600">
+                    {dealItems.filter((d) => d.isAvailable).length}
+                  </strong>
+                </span>
+                <span>•</span>
+                <span>
+                  Paused:{" "}
+                  <strong className="text-amber-600">
+                    {dealItems.filter((d) => !d.isAvailable).length}
+                  </strong>
+                </span>
+              </div>
+            </div>
+
+            {dealSubView === "add" ? (
+              <form
+                onSubmit={handleAddDeal}
+                className="grid gap-5 rounded-[5px] border border-zinc-200 bg-white p-5 shadow-2xs lg:grid-cols-12"
+              >
+                {/* Left Column: Deal / Meal Details */}
+                <div className="space-y-3.5 lg:col-span-6">
+                  <div className="flex items-center gap-2 border-b border-zinc-100 pb-2.5">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-[5px] bg-rose-50 text-[#E11D48]">
+                      <Layers className="h-4 w-4" />
+                    </span>
+                    <h2 className="text-sm font-bold text-zinc-900">
+                      Deal / Meal Details
+                    </h2>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="deal-name"
+                      className="block text-xs font-semibold text-zinc-700"
+                    >
+                      Deal or Meal Title
+                    </label>
+                    <input
+                      id="deal-name"
+                      type="text"
+                      required
+                      minLength={2}
+                      maxLength={150}
+                      value={dealName}
+                      onChange={(e) => setDealName(e.target.value)}
+                      placeholder="e.g. Family Zinger Deal (4 Burgers + 1.5L Drink)"
+                      className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                    />
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="deal-category"
+                        className="block text-xs font-semibold text-zinc-700"
+                      >
+                        Deal Category
+                      </label>
+                      <input
+                        id="deal-category"
+                        type="text"
+                        required
+                        maxLength={60}
+                        value={dealCategory}
+                        onChange={(e) => setDealCategory(e.target.value)}
+                        placeholder="Deals"
+                        className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="deal-price"
+                        className="block text-xs font-semibold text-zinc-700"
+                      >
+                        Deal Price (Rs.)
+                      </label>
+                      <input
+                        id="deal-price"
+                        type="number"
+                        min={0}
+                        max={100000}
+                        required
+                        value={dealPrice}
+                        onChange={(e) => setDealPrice(e.target.value)}
+                        placeholder="1450"
+                        className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="deal-desc"
+                      className="block text-xs font-semibold text-zinc-700"
+                    >
+                      What&apos;s Included in Deal / Meal
+                    </label>
+                    <textarea
+                      id="deal-desc"
+                      rows={2}
+                      maxLength={300}
+                      value={dealDescription}
+                      onChange={(e) => setDealDescription(e.target.value)}
+                      placeholder="2 Zinger Burgers, Large Fries, 2 Garlic Mayo & 1.5L Drink"
+                      className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                    />
+                  </div>
+
+                  <div>
+                    <span className="block text-xs font-semibold text-zinc-700">
+                      Deal Photo (Optional)
+                    </span>
+                    <label className="mt-1 flex cursor-pointer items-center gap-3 rounded-[5px] border-2 border-dashed border-zinc-300 bg-zinc-50 p-2.5 transition hover:border-[#E11D48]">
+                      {dealImageUrl ? (
+                        <Image
+                          src={dealImageUrl}
+                          alt="Deal preview"
+                          width={48}
+                          height={48}
+                          unoptimized
+                          className="h-12 w-12 shrink-0 rounded-[5px] object-cover"
+                        />
+                      ) : (
+                        <ImagePlus className="h-5 w-5 shrink-0 text-[#E11D48]" />
+                      )}
+                      <div className="min-w-0 flex-1 text-xs">
+                        <p className="font-semibold text-zinc-800">
+                          {dealImageUrl ? "Change deal photo" : "Upload deal photo"}
+                        </p>
+                        <p className="text-[11px] text-zinc-400">
+                          PNG, JPG up to 750KB
+                        </p>
+                      </div>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          setDealError(null);
+                          try {
+                            setDealImageUrl(await readImageAsDataUrl(file));
+                          } catch (err) {
+                            setDealError(
+                              err instanceof Error ? err.message : "Invalid photo."
+                            );
+                          }
+                        }}
+                        className="sr-only"
+                      />
+                    </label>
+                    {dealImageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setDealImageUrl(null)}
+                        className="mt-1 text-[11px] font-semibold text-zinc-500 hover:text-rose-600"
+                      >
+                        Remove photo
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Right Column: Add-ons + Publish Deal */}
+                <div className="flex flex-col justify-between space-y-3.5 lg:col-span-6">
+                  <AddonsBuilder value={dealAddons} onChange={setDealAddons} />
+
+                  <div className="space-y-2.5">
+                    {dealError && (
+                      <p className="rounded-[5px] bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                        {dealError}
+                      </p>
+                    )}
+                    {dealNotice && (
+                      <p className="inline-flex w-full items-center gap-1.5 rounded-[5px] bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>{dealNotice}</span>
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={addingDeal}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-[5px] bg-[#E11D48] py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span>{addingDeal ? "Creating..." : "Publish Deal"}</span>
+                    </button>
+                  </div>
+                </div>
+              </form>
+            ) : (
+              <div className="space-y-3">
+                {dealItems.length === 0 ? (
+                  <div className="rounded-[5px] border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500">
+                    No deals yet. Create your first combo deal!
+                  </div>
+                ) : (
+                  dealItems.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-amber-200 bg-white p-4"
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        {item.imageUrl && (
+                          <Image
+                            src={item.imageUrl}
+                            alt={item.name}
+                            width={56}
+                            height={56}
+                            unoptimized={item.imageUrl.startsWith("data:")}
+                            className="h-14 w-14 shrink-0 rounded-[5px] object-cover"
+                          />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800">
+                            Deal • {item.category}
+                          </span>
+                          <h3 className="mt-1 truncate text-sm font-bold text-zinc-900 sm:text-base">
+                            {item.name}
+                          </h3>
+                          {item.description && (
+                            <p className="mt-0.5 line-clamp-1 text-xs text-zinc-500">
+                              {item.description}
+                            </p>
+                          )}
+                          <p className="mt-1 text-sm font-extrabold text-zinc-900">
+                            Rs. {item.pricePkr.toLocaleString()}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleAvailability(item)}
+                          className={`rounded-[5px] px-2.5 py-1.5 text-xs font-bold transition ${
+                            item.isAvailable
+                              ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                              : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
+                          }`}
+                        >
+                          {item.isAvailable ? "Active" : "Paused"}
+                        </button>
+
+                        <button
+                          type="button"
+                          aria-label={`Delete ${item.name}`}
+                          onClick={() => void handleDeleteDish(item.id)}
+                          className="rounded-[5px] border border-zinc-200 p-2 text-zinc-500 transition hover:border-rose-200 hover:text-rose-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3E: ALL PRODUCTS & DEALS (ONLY VIEW/MANAGE PAGE) */}
+        {activeTab === "catalog" && (
+          <div className="space-y-5">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <div className="rounded-[5px] border border-zinc-200 bg-white p-4">
+                <p className="text-xs font-medium text-zinc-500">Total Items</p>
+                <p className="mt-1 text-2xl font-extrabold text-zinc-900">
+                  {menuItems.length}
+                </p>
+              </div>
+              <div className="rounded-[5px] border border-zinc-200 bg-white p-4">
+                <p className="text-xs font-medium text-zinc-500">Products</p>
+                <p className="mt-1 text-2xl font-extrabold text-zinc-900">
+                  {productItems.length}
+                </p>
+              </div>
+              <div className="rounded-[5px] border border-amber-200 bg-white p-4">
+                <p className="text-xs font-medium text-amber-700">Deals</p>
+                <p className="mt-1 text-2xl font-extrabold text-amber-600">
+                  {dealItems.length}
+                </p>
+              </div>
+              <div className="rounded-[5px] border border-emerald-200 bg-white p-4">
+                <p className="text-xs font-medium text-emerald-700">In Stock</p>
+                <p className="mt-1 text-2xl font-extrabold text-emerald-600">
+                  {menuItems.filter((m) => m.isAvailable).length}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2.5 rounded-[5px] border border-zinc-200 bg-white p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: "all", label: `All (${menuItems.length})` },
+                      { id: "products", label: `Products (${productItems.length})` },
+                      { id: "deals", label: `Deals (${dealItems.length})` },
+                    ] as const
+                  ).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setCatalogTypeFilter(t.id)}
+                      className={`rounded-[5px] px-3 py-1.5 text-xs font-bold transition ${
+                        catalogTypeFilter === t.id
+                          ? "bg-[#E11D48] text-white"
+                          : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                  <span className="mx-1 hidden text-zinc-300 sm:inline">|</span>
+                  {(
+                    [
+                      { id: "all", label: "All Status" },
+                      { id: "active", label: "Active" },
+                      { id: "inactive", label: "Inactive" },
+                    ] as const
+                  ).map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setCatalogStatusFilter(st.id)}
+                      className={`rounded-[5px] px-2.5 py-1.5 text-xs font-semibold transition ${
+                        catalogStatusFilter === st.id
+                          ? "bg-zinc-900 text-white"
+                          : "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Link
+                    href="/partner/products"
+                    className="rounded-[5px] bg-zinc-900 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-zinc-800"
+                  >
+                    + Product
+                  </Link>
+                  <Link
+                    href="/partner/deals"
+                    className="rounded-[5px] bg-[#E11D48] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#BE123C]"
+                  >
+                    + Deal
+                  </Link>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  type="text"
+                  value={productSearch}
+                  onChange={(e) => setProductSearch(e.target.value)}
+                  placeholder="Search products or deals..."
+                  className="min-w-0 flex-1 rounded-[5px] border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#E11D48]"
+                />
+                <select
+                  value={productCategoryFilter}
+                  onChange={(e) => setProductCategoryFilter(e.target.value)}
+                  className="rounded-[5px] border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-700 outline-none focus:border-[#E11D48] sm:w-48"
+                >
+                  <option value="all">All Categories</option>
+                  {availableCategories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {menuItems
+                .filter((item) => {
+                  if (catalogTypeFilter === "products" && item.isDeal) return false;
+                  if (catalogTypeFilter === "deals" && !item.isDeal) return false;
+                  if (catalogStatusFilter === "active" && !item.isAvailable) return false;
+                  if (catalogStatusFilter === "inactive" && item.isAvailable) return false;
+                  if (
+                    productCategoryFilter !== "all" &&
+                    item.category !== productCategoryFilter
+                  ) {
+                    return false;
+                  }
+                  const q = productSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    item.name.toLowerCase().includes(q) ||
+                    item.category.toLowerCase().includes(q)
+                  );
+                })
+                .map((item) =>
+                  editingItemId === item.id ? (
+                    <form
+                      key={`edit-${item.id}`}
+                      onSubmit={handleSaveEdit}
+                      className="space-y-3 rounded-[5px] border-2 border-[#E11D48]/50 bg-white p-4 shadow-xs sm:col-span-2 lg:col-span-3"
+                    >
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <input
+                          type="text"
+                          required
+                          minLength={2}
+                          maxLength={150}
+                          value={editName}
+                          onChange={(e) => setEditName(e.target.value)}
+                          placeholder="Name"
+                          className="rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48] sm:col-span-2"
+                        />
+                        <input
+                          type="number"
+                          required
+                          min={0}
+                          max={100000}
+                          value={editPrice}
+                          onChange={(e) => setEditPrice(e.target.value)}
+                          placeholder="Price (Rs.)"
+                          className="rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                        />
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <input
+                          type="text"
+                          required
+                          maxLength={60}
+                          value={editCategory}
+                          onChange={(e) => setEditCategory(e.target.value)}
+                          placeholder="Category"
+                          className="rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                        />
+                        <input
+                          type="text"
+                          maxLength={300}
+                          value={editDescription}
+                          onChange={(e) => setEditDescription(e.target.value)}
+                          placeholder="Description (optional)"
+                          className="rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                        />
+                      </div>
+                      <AddonsBuilder value={editAddons} onChange={setEditAddons} />
+                      <div className="flex gap-2">
+                        <button
+                          type="submit"
+                          disabled={savingEdit}
+                          className="rounded-[5px] bg-[#E11D48] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#BE123C] disabled:opacity-50"
+                        >
+                          {savingEdit ? "Saving..." : "Save Changes"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingItemId(null)}
+                          className="rounded-[5px] border border-zinc-200 px-4 py-1.5 text-xs font-semibold text-zinc-600 hover:bg-zinc-50"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <article
+                      key={`cat-${item.id}`}
+                      className={`flex flex-col justify-between rounded-[5px] border bg-white p-4 shadow-2xs ${
+                        item.isDeal ? "border-amber-200" : "border-zinc-200"
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[11px] font-bold uppercase tracking-wide text-[#E11D48]">
+                              {item.category}
+                            </span>
+                            {item.isDeal && (
+                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                                Deal
+                              </span>
+                            )}
+                          </div>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              item.isAvailable
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-zinc-200 text-zinc-600"
+                            }`}
+                          >
+                            {item.isAvailable ? "Active" : "Inactive"}
+                          </span>
+                        </div>
+
+                        <div className="mt-3 flex items-center gap-3">
+                          {item.imageUrl ? (
+                            <Image
+                              src={item.imageUrl}
+                              alt={item.name}
+                              width={64}
+                              height={64}
+                              unoptimized={item.imageUrl.startsWith("data:")}
+                              className="h-16 w-16 shrink-0 rounded-[5px] object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-[5px] bg-zinc-100 text-zinc-400">
+                              <UtensilsCrossed className="h-5 w-5" />
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <h3 className="truncate text-sm font-bold text-zinc-900">
+                              {item.name}
+                            </h3>
+                            <p className="mt-0.5 text-base font-extrabold text-[#E11D48]">
+                              Rs. {item.pricePkr.toLocaleString()}
+                            </p>
+                          </div>
+                        </div>
+
+                        {item.description && (
+                          <p className="mt-2.5 line-clamp-2 text-xs text-zinc-500">
+                            {item.description}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="mt-4 flex items-center gap-1.5 border-t border-zinc-100 pt-3">
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleAvailability(item)}
+                          className={`flex-1 rounded-[5px] px-2.5 py-1.5 text-xs font-bold transition ${
+                            item.isAvailable
+                              ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                              : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
+                          }`}
+                        >
+                          {item.isAvailable ? "Active" : "Inactive"}
+                        </button>
+
+                        <button
+                          type="button"
+                          aria-label={`Edit ${item.name}`}
+                          onClick={() => startEditDish(item)}
+                          className="rounded-[5px] border border-zinc-200 px-2.5 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-amber-300 hover:text-[#B45309]"
+                        >
+                          Edit
+                        </button>
+
+                        <button
+                          type="button"
+                          aria-label={`Delete ${item.name}`}
+                          onClick={() => void handleDeleteDish(item.id)}
+                          className="rounded-[5px] border border-zinc-200 p-1.5 text-zinc-500 transition hover:border-rose-200 hover:text-rose-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </article>
+                  )
+                )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3D: ADD & MANAGE COUPONS (DEDICATED PAGE) */}
+        {activeTab === "coupons" && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-3 gap-4">
+              <div className="rounded-[5px] border border-zinc-200 bg-white p-4">
+                <p className="text-xs font-medium text-zinc-500">
+                  Total Coupons
+                </p>
+                <p className="mt-1 text-2xl font-extrabold text-zinc-900">
+                  {coupons.length}
+                </p>
+              </div>
+              <div className="rounded-[5px] border border-emerald-200 bg-white p-4">
+                <p className="text-xs font-medium text-emerald-700">Active</p>
+                <p className="mt-1 text-2xl font-extrabold text-emerald-600">
+                  {coupons.filter((c) => c.isActive).length}
+                </p>
+              </div>
+              <div className="rounded-[5px] border border-amber-200 bg-white p-4">
+                <p className="text-xs font-medium text-amber-700">Paused</p>
+                <p className="mt-1 text-2xl font-extrabold text-amber-600">
+                  {coupons.filter((c) => !c.isActive).length}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-12">
+              <form
+                onSubmit={handleAddCoupon}
+                className="h-fit space-y-4 rounded-[5px] border border-zinc-200 bg-white p-5 shadow-2xs lg:col-span-5"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-[5px] bg-rose-50 text-[#E11D48]">
+                    <Tag className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <h2 className="text-base font-bold text-zinc-900">
+                      Create Promo / Coupon Code
+                    </h2>
+                    <p className="text-[11px] text-zinc-500">
+                      Customers apply this at checkout for instant discount
+                    </p>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="coupon-code"
+                    className="block text-xs font-semibold text-zinc-700"
+                  >
+                    Coupon Code
+                  </label>
+                  <input
+                    id="coupon-code"
+                    type="text"
+                    required
+                    minLength={3}
+                    maxLength={32}
+                    value={couponCode}
+                    onChange={(e) =>
+                      setCouponCode(e.target.value.toUpperCase())
+                    }
+                    placeholder="e.g. SOHAWA10"
+                    className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm font-bold uppercase outline-none focus:border-[#E11D48]"
+                  />
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <label
+                      htmlFor="coupon-type"
+                      className="block text-xs font-semibold text-zinc-700"
+                    >
+                      Type
+                    </label>
+                    <select
+                      id="coupon-type"
+                      value={couponType}
+                      onChange={(e) =>
+                        setCouponType(
+                          e.target.value === "percent" ? "percent" : "flat"
+                        )
+                      }
+                      className="mt-1 w-full rounded-[5px] border border-zinc-200 bg-white px-2.5 py-2 text-sm outline-none focus:border-[#E11D48]"
+                    >
+                      <option value="flat">Flat (Rs.)</option>
+                      <option value="percent">Percent (%)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="coupon-value"
+                      className="block text-xs font-semibold text-zinc-700"
+                    >
+                      {couponType === "percent" ? "Discount %" : "Off (Rs.)"}
+                    </label>
+                    <input
+                      id="coupon-value"
+                      type="number"
+                      required
+                      min={1}
+                      max={couponType === "percent" ? 80 : 10000}
+                      value={couponValue}
+                      onChange={(e) => setCouponValue(e.target.value)}
+                      placeholder={couponType === "percent" ? "10" : "100"}
+                      className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="coupon-min"
+                      className="block text-xs font-semibold text-zinc-700"
+                    >
+                      Min Order (Rs.)
+                    </label>
+                    <input
+                      id="coupon-min"
+                      type="number"
+                      min={0}
+                      max={50000}
+                      value={couponMinOrder}
+                      onChange={(e) => setCouponMinOrder(e.target.value)}
+                      placeholder="500"
+                      className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                    />
+                  </div>
+                </div>
+
+                {couponError && (
+                  <p className="rounded-[5px] bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                    {couponError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={addingCoupon}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-[5px] bg-[#E11D48] py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>{addingCoupon ? "Saving..." : "Publish Coupon"}</span>
+                </button>
+              </form>
+
+              <div className="space-y-3 lg:col-span-7">
+                {coupons.length === 0 ? (
+                  <div className="rounded-[5px] border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500">
+                    No promo codes yet. Create your first coupon on the left!
+                  </div>
+                ) : (
+                  coupons.map((cp) => (
+                    <div
+                      key={cp.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-zinc-200 bg-white p-4"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="rounded-[5px] bg-rose-50 px-2.5 py-1 text-xs font-extrabold tracking-wide text-[#E11D48]">
+                            {cp.code}
+                          </span>
+                          <span className="text-sm font-bold text-zinc-900">
+                            {cp.discountType === "percent"
+                              ? `${cp.discountValue}% OFF`
+                              : `Rs. ${cp.discountValue} OFF`}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-zinc-500">
+                          {cp.minOrderPkr > 0
+                            ? `Min order Rs. ${cp.minOrderPkr.toLocaleString()}`
+                            : "No minimum order"}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleCoupon(cp)}
+                          className={`rounded-[5px] px-2.5 py-1.5 text-xs font-bold ${
+                            cp.isActive
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-zinc-100 text-zinc-600"
+                          }`}
+                        >
+                          {cp.isActive ? "Active" : "Paused"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteCoupon(cp.id)}
+                          aria-label={`Delete ${cp.code}`}
+                          className="rounded-[5px] border border-zinc-200 p-2 text-zinc-500 hover:text-rose-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: MONTHLY SUBSCRIPTION */}
+        {activeTab === "subscription" && (
+          <div className="mx-auto max-w-3xl space-y-6">
+            <div className="rounded-[5px] border border-emerald-200 bg-white p-6 shadow-2xs">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Launch Offer Active — FREE
+                  </span>
+                  <h2 className="mt-3 text-xl font-extrabold text-zinc-900">
+                    Khaofox Monthly Partner Plan
+                  </h2>
+                  <p className="mt-1 text-sm text-zinc-600">
+                    First 6–8 months are completely free for Khaofox partner
+                    restaurants. After the free launch period, the standard plan
+                    is only <strong>Rs. 1,500 / month</strong>.
+                  </p>
+                </div>
+
+                <div className="rounded-[5px] bg-rose-50 px-5 py-3 text-right">
+                  <p className="text-xs font-semibold text-zinc-600">
+                    Standard Plan
+                  </p>
+                  <p className="text-2xl font-extrabold text-[#E11D48]">
+                    Rs. 1,500
+                    <span className="text-xs font-semibold text-zinc-500">
+                      /mo
+                    </span>
+                  </p>
+                </div>
+              </div>
+
+              <ul className="mt-5 grid gap-2 text-xs font-medium text-zinc-700 sm:grid-cols-2">
+                <li className="flex items-center gap-2 rounded-[5px] bg-zinc-50 p-3">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <span>Unlimited Cash on Delivery orders</span>
+                </li>
+                <li className="flex items-center gap-2 rounded-[5px] bg-zinc-50 p-3">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <span>Full Logo, Banner &amp; Menu management</span>
+                </li>
+                <li className="flex items-center gap-2 rounded-[5px] bg-zinc-50 p-3">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <span>0% commission during free launch period</span>
+                </li>
+                <li className="flex items-center gap-2 rounded-[5px] bg-zinc-50 p-3">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <span>Direct self-delivery &amp; instant cash</span>
+                </li>
+              </ul>
+            </div>
+
+            {/* Renewal / Payment Submission */}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setSubError(null);
+                setSubSubmitting(true);
+                try {
+                  const res = await fetch("/api/partner/subscription", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ transactionId: subTxId }),
+                  });
+                  const data = (await res.json()) as {
+                    request?: SubscriptionRequestItem;
+                    error?: string;
+                  };
+                  if (!res.ok || !data.request) {
+                    setSubError(data.error ?? "Could not submit request.");
+                    return;
+                  }
+                  setSubRequests((prev) => [
+                    data.request as SubscriptionRequestItem,
+                    ...prev,
+                  ]);
+                  setSubTxId("");
+                } catch {
+                  setSubError("Network error. Please try again.");
+                } finally {
+                  setSubSubmitting(false);
+                }
+              }}
+              className="rounded-[5px] border border-zinc-200 bg-white p-6 shadow-2xs"
+            >
+              <h3 className="text-base font-bold text-zinc-900">
+                Submit Monthly Renewal (Rs. 1,500)
+              </h3>
+              <p className="mt-1 text-xs text-zinc-500">
+                When your free launch period ends, send Rs. 1,500 via
+                Easypaisa/JazzCash and enter the Transaction ID below.
+              </p>
+
+              <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+                <input
+                  type="text"
+                  required
+                  minLength={4}
+                  maxLength={80}
+                  value={subTxId}
+                  onChange={(e) => setSubTxId(e.target.value)}
+                  placeholder="Enter Easypaisa / JazzCash Transaction ID"
+                  className="flex-1 rounded-[5px] border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#E11D48]"
+                />
+                <button
+                  type="submit"
+                  disabled={subSubmitting}
+                  className="shrink-0 rounded-[5px] bg-[#E11D48] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                >
+                  {subSubmitting ? "Submitting..." : "Verify Payment"}
+                </button>
+              </div>
+
+              {subError && (
+                <p className="mt-3 rounded-[5px] bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                  {subError}
+                </p>
+              )}
+
+              {subRequests.length > 0 && (
+                <div className="mt-5 border-t border-zinc-100 pt-4">
+                  <p className="text-xs font-bold text-zinc-700">
+                    Submitted Requests
+                  </p>
+                  <ul className="mt-2 space-y-2">
+                    {subRequests.map((req) => (
+                      <li
+                        key={req.id}
+                        className="flex items-center justify-between rounded-[5px] bg-zinc-50 px-3 py-2 text-xs"
+                      >
+                        <span>
+                          <strong className="font-mono">
+                            {req.transactionId}
+                          </strong>{" "}
+                          • Rs. {req.amountPkr.toLocaleString()}
+                        </span>
+                        <span className="rounded-[5px] bg-amber-100 px-2.5 py-0.5 font-bold uppercase text-amber-800">
+                          {req.status}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </form>
+          </div>
+        )}
+
+        {/* TAB 5: PROMOTIONS & SPONSOR ADS */}
+        {activeTab === "promotions" && (
+          <div className="mx-auto max-w-4xl space-y-6">
+            <div className="rounded-[5px] border border-rose-200 bg-gradient-to-r from-[#FFF5F8] via-white to-[#FFF0F5] p-6">
+              <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-rose-100 px-3 py-1 text-xs font-bold text-[#E11D48]">
+                <Sparkles className="h-3.5 w-3.5" />
+                Location-Based Sponsor Ads
+              </span>
+              <h2 className="mt-3 text-xl font-extrabold text-zinc-900">
+                Appear at the TOP in your City
+              </h2>
+              <p className="mt-1 text-sm text-zinc-600">
+                Your restaurant is pinned at the top of{" "}
+                <strong>Popular Restaurants</strong> &amp;{" "}
+                <strong>All Restaurants</strong> only for customers in your own
+                city on Khaofox. Automatically turns off after the duration
+                ends.
+              </p>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setPromoPackage("6days")}
+                className={`rounded-[5px] border p-5 text-left transition ${
+                  promoPackage === "6days"
+                    ? "border-[#E11D48] bg-white ring-2 ring-[#E11D48]/20"
+                    : "border-zinc-200 bg-white hover:border-zinc-300"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="rounded-[5px] bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-[#E11D48]">
+                    Most Popular
+                  </span>
+                  <span className="text-xs font-semibold text-zinc-500">
+                    6 Days
+                  </span>
+                </div>
+                <p className="mt-3 text-2xl font-extrabold text-zinc-900">
+                  Rs. 2,000
+                </p>
+                <p className="mt-1 text-xs text-zinc-600">
+                  Top Sponsored spot in your city for 6 days. Auto-expires after
+                  6 days.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPromoPackage("3days")}
+                className={`rounded-[5px] border p-5 text-left transition ${
+                  promoPackage === "3days"
+                    ? "border-[#E11D48] bg-white ring-2 ring-[#E11D48]/20"
+                    : "border-zinc-200 bg-white hover:border-zinc-300"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="rounded-[5px] bg-zinc-100 px-2.5 py-0.5 text-xs font-bold text-zinc-700">
+                    Starter Boost
+                  </span>
+                  <span className="text-xs font-semibold text-zinc-500">
+                    3 Days
+                  </span>
+                </div>
+                <p className="mt-3 text-2xl font-extrabold text-zinc-900">
+                  Rs. 1,000
+                </p>
+                <p className="mt-1 text-xs text-zinc-600">
+                  Weekend or special-deal boost for 3 days in your local area.
+                </p>
+              </button>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setPromoError(null);
+                setPromoSubmitting(true);
+                try {
+                  const res = await fetch("/api/partner/promotions", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      packageKey: promoPackage,
+                      transactionId: promoTxId,
+                    }),
+                  });
+                  const data = (await res.json()) as {
+                    request?: PromotionRequestItem;
+                    error?: string;
+                  };
+                  if (!res.ok || !data.request) {
+                    setPromoError(data.error ?? "Could not submit request.");
+                    return;
+                  }
+                  setPromoRequests((prev) => [
+                    data.request as PromotionRequestItem,
+                    ...prev,
+                  ]);
+                  setPromoTxId("");
+                } catch {
+                  setPromoError("Network error. Please try again.");
+                } finally {
+                  setPromoSubmitting(false);
+                }
+              }}
+              className="rounded-[5px] border border-zinc-200 bg-white p-6 shadow-2xs"
+            >
+              <h3 className="text-base font-bold text-zinc-900">
+                Activate Sponsor Ad (
+                {promoPackage === "6days"
+                  ? "Rs. 2,000 / 6 Days"
+                  : "Rs. 1,000 / 3 Days"}
+                )
+              </h3>
+              <p className="mt-1 text-xs text-zinc-500">
+                Enter your Easypaisa / JazzCash Transaction ID to request your
+                Top Sponsored placement.
+              </p>
+
+              <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+                <input
+                  type="text"
+                  required
+                  minLength={4}
+                  maxLength={80}
+                  value={promoTxId}
+                  onChange={(e) => setPromoTxId(e.target.value)}
+                  placeholder="Enter Easypaisa / JazzCash Transaction ID"
+                  className="flex-1 rounded-[5px] border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#E11D48]"
+                />
+                <button
+                  type="submit"
+                  disabled={promoSubmitting}
+                  className="shrink-0 rounded-[5px] bg-[#E11D48] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                >
+                  {promoSubmitting ? "Submitting..." : "Request Sponsor Ad"}
+                </button>
+              </div>
+
+              {promoError && (
+                <p className="mt-3 rounded-[5px] bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                  {promoError}
+                </p>
+              )}
+
+              {promoRequests.length > 0 && (
+                <div className="mt-5 border-t border-zinc-100 pt-4">
+                  <p className="text-xs font-bold text-zinc-700">
+                    Sponsor Ad History
+                  </p>
+                  <ul className="mt-2 space-y-2">
+                    {promoRequests.map((req) => (
+                      <li
+                        key={req.id}
+                        className="flex items-center justify-between rounded-[5px] bg-zinc-50 px-3 py-2 text-xs"
+                      >
+                        <span>
+                          <strong className="font-mono">
+                            {req.transactionId}
+                          </strong>{" "}
+                          • {req.days} Days (Rs.{" "}
+                          {req.amountPkr.toLocaleString()})
+                        </span>
+                        <span className="rounded-[5px] bg-amber-100 px-2.5 py-0.5 font-bold uppercase text-amber-800">
+                          {req.status}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </form>
+          </div>
+        )}
+      </main>
+      </div>
+    </div>
+  );
+}

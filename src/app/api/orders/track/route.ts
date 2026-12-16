@@ -1,0 +1,98 @@
+import { NextResponse } from "next/server";
+import { query } from "@/lib/db";
+
+function normalizeDigits(phone: string): string {
+  return phone.replace(/\D/g, "");
+}
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const code = searchParams.get("code")?.trim().toUpperCase() ?? "";
+  const phone = searchParams.get("phone")?.trim() ?? "";
+
+  if (!code || !/^ZLM-\d{4}$/.test(code) || normalizeDigits(phone).length < 7) {
+    return NextResponse.json(
+      { error: "Please enter a valid Order Code (e.g. ZLM-1234) and phone number." },
+      { status: 400 }
+    );
+  }
+
+  const inputDigits = normalizeDigits(phone);
+
+  try {
+    const result = await query<{
+      order_code: string;
+      customer_phone: string;
+      status: string;
+      total_pkr: number;
+      created_at: string;
+      updated_at: string;
+      restaurant_name: string;
+      restaurant_slug: string;
+      delivery_time_mins: number;
+      items: Array<{ itemName: string; quantity: number; unitPricePkr: number }>;
+    }>(
+      `SELECT
+        o.order_code,
+        o.customer_phone,
+        o.status,
+        o.total_pkr,
+        o.created_at::text AS created_at,
+        o.updated_at::text AS updated_at,
+        r.name AS restaurant_name,
+        r.slug AS restaurant_slug,
+        r.delivery_time_mins,
+        COALESCE(
+          JSON_AGG(
+            JSON_BUILD_OBJECT(
+              'itemName', oi.item_name,
+              'quantity', oi.quantity,
+              'unitPricePkr', oi.unit_price_pkr
+            )
+          ) FILTER (WHERE oi.id IS NOT NULL),
+          '[]'
+        ) AS items
+      FROM orders o
+      INNER JOIN restaurants r ON r.id = o.restaurant_id
+      LEFT JOIN order_items oi ON oi.order_id = o.id
+      WHERE UPPER(o.order_code) = $1
+      GROUP BY o.id, r.name, r.slug, r.delivery_time_mins
+      LIMIT 1`,
+      [code]
+    );
+
+    const row = result.rows[0];
+    if (!row) {
+      return NextResponse.json({ error: "Order not found." }, { status: 404 });
+    }
+
+    const storedDigits = normalizeDigits(row.customer_phone);
+    if (
+      storedDigits.slice(-7) !== inputDigits.slice(-7)
+    ) {
+      return NextResponse.json(
+        { error: "Phone number does not match this order." },
+        { status: 403 }
+      );
+    }
+
+    return NextResponse.json({
+      order: {
+        orderCode: row.order_code,
+        status: row.status,
+        totalPkr: row.total_pkr,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+        restaurantName: row.restaurant_name,
+        restaurantSlug: row.restaurant_slug,
+        deliveryTimeMins: row.delivery_time_mins,
+        items: row.items ?? [],
+      },
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Could not look up order." },
+      { status: 500 }
+    );
+  }
+}
