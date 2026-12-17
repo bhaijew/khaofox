@@ -343,12 +343,34 @@ export function ZeelemaHome({
     setDetectingLocation(true);
     setLocationDetectNote(null);
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const nearestSlug = detectNearestAreaSlug(
-          pos.coords.latitude,
-          pos.coords.longitude
-        );
-        selectArea(nearestSlug);
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        let detectedSlug = detectNearestAreaSlug(lat, lng);
+        let detectedCityLabel: string | null = null;
+        try {
+          const res = await fetch(
+            `/api/geocode/reverse?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`,
+            { cache: "no-store" }
+          );
+          if (res.ok) {
+            const geo = (await res.json()) as {
+              areaSlug?: string;
+              city?: string;
+              address?: string;
+            };
+            if (geo.areaSlug && areas.some((a) => a.slug === geo.areaSlug)) {
+              detectedSlug = geo.areaSlug;
+            }
+            if (geo.city) detectedCityLabel = geo.city;
+          }
+        } catch {
+          // Keep coordinate-based nearest area
+        }
+        selectArea(detectedSlug);
+        if (detectedCityLabel) {
+          setLocationDetectNote(`Location detected: ${detectedCityLabel}`);
+        }
         setDetectingLocation(false);
         setAreaMenuOpen(false);
       },

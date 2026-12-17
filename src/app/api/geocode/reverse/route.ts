@@ -1,0 +1,150 @@
+import { NextResponse } from "next/server";
+
+const AREA_COORDS = [
+  { slug: "sohawa", name: "Sohawa", lat: 33.1333, lng: 73.4167 },
+  { slug: "gujar-khan", name: "Gujar Khan", lat: 33.2556, lng: 73.3047 },
+] as const;
+
+function detectNearestArea(
+  lat: number,
+  lng: number,
+  textHint: string
+): { slug: string; name: string } {
+  const lower = textHint.toLowerCase();
+  if (lower.includes("gujar khan") || lower.includes("gujjar khan")) {
+    return { slug: "gujar-khan", name: "Gujar Khan" };
+  }
+  if (lower.includes("sohawa")) {
+    return { slug: "sohawa", name: "Sohawa" };
+  }
+
+  let best: (typeof AREA_COORDS)[number] = AREA_COORDS[0];
+  let bestDist = Infinity;
+  for (const area of AREA_COORDS) {
+    const d = (lat - area.lat) ** 2 + (lng - area.lng) ** 2;
+    if (d < bestDist) {
+      bestDist = d;
+      best = area;
+    }
+  }
+  return { slug: best.slug, name: best.name };
+}
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const lat = Number(searchParams.get("lat"));
+  const lng = Number(searchParams.get("lng"));
+
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    lat < -90 ||
+    lat > 90 ||
+    lng < -180 ||
+    lng > 180
+  ) {
+    return NextResponse.json(
+      { error: "Valid latitude and longitude are required." },
+      { status: 400 }
+    );
+  }
+
+  let address = "";
+  let city = "";
+
+  // Provider 1: OpenStreetMap Nominatim (server-side with compliant User-Agent)
+  try {
+    const nomRes = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+        lat
+      )}&lon=${encodeURIComponent(lng)}&zoom=18&addressdetails=1`,
+      {
+        headers: {
+          "User-Agent": "KhaofoxMarketplace/1.0 (https://khaofox.vercel.app)",
+          "Accept-Language": "en",
+        },
+        signal: AbortSignal.timeout(7_000),
+        cache: "no-store",
+      }
+    );
+
+    if (nomRes.ok) {
+      const nom = (await nomRes.json()) as {
+        display_name?: string;
+        address?: {
+          road?: string;
+          neighbourhood?: string;
+          suburb?: string;
+          town?: string;
+          city?: string;
+          county?: string;
+          state_district?: string;
+        };
+      };
+      if (nom.display_name) {
+        address = nom.display_name.slice(0, 380);
+      }
+      city =
+        nom.address?.town ||
+        nom.address?.city ||
+        nom.address?.county ||
+        nom.address?.state_district ||
+        "";
+    }
+  } catch {
+    // Fall through to Provider 2
+  }
+
+  // Provider 2 (Fallback): BigDataCloud free reverse geocode API
+  if (!address) {
+    try {
+      const bdcRes = await fetch(
+        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(
+          lat
+        )}&longitude=${encodeURIComponent(lng)}&localityLanguage=en`,
+        {
+          signal: AbortSignal.timeout(7_000),
+          cache: "no-store",
+        }
+      );
+      if (bdcRes.ok) {
+        const bdc = (await bdcRes.json()) as {
+          locality?: string;
+          city?: string;
+          principalSubdivision?: string;
+          countryName?: string;
+        };
+        const parts = [
+          bdc.locality,
+          bdc.city,
+          bdc.principalSubdivision,
+          bdc.countryName,
+        ].filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx);
+        if (parts.length > 0) {
+          address = parts.join(", ").slice(0, 380);
+        }
+        city = bdc.locality || bdc.city || "";
+      }
+    } catch {
+      // Fallback to coordinate label
+    }
+  }
+
+  if (!address) {
+    address = `GPS Pin: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+  }
+
+  const area = detectNearestArea(lat, lng, `${city} ${address}`);
+
+  return NextResponse.json(
+    {
+      address,
+      city: city || area.name,
+      areaSlug: area.slug,
+      areaName: area.name,
+      latitude: Number(lat.toFixed(6)),
+      longitude: Number(lng.toFixed(6)),
+    },
+    { headers: { "Cache-Control": "no-store" } }
+  );
+}

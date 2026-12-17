@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import type { PartnerCategory } from "@/app/api/partner/categories/route";
 import type { PartnerCoupon } from "@/app/api/partner/coupons/route";
+import type { PartnerDeletionRequest } from "@/app/api/partner/delete-request/route";
 import type { PartnerMenuItem } from "@/app/api/partner/menu/route";
 import type {
   PartnerOrder,
@@ -46,6 +47,7 @@ import type {
 } from "@/app/api/partner/orders/route";
 import type { PromotionRequestItem } from "@/app/api/partner/promotions/route";
 import type { SubscriptionRequestItem } from "@/app/api/partner/subscription/route";
+import { LocationPickerMap } from "@/components/LocationPickerMap";
 import type { PartnerSession } from "@/lib/auth";
 import type { ProductAddonOption, ProductAddonsConfig } from "@/lib/restaurants";
 import {
@@ -232,7 +234,11 @@ interface RestaurantProfile {
   offerText: string | null;
   logoUrl: string | null;
   bannerUrl: string | null;
+  fullAddress?: string;
+  latitude?: number | null;
+  longitude?: number | null;
   areaName: string;
+  areaSlug?: string;
 }
 
 const STATUS_BADGES: Record<string, { label: string; style: string }> = {
@@ -388,9 +394,23 @@ export function PartnerDashboard({
   const [offerText, setOfferText] = useState("");
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [bannerUrl, setBannerUrl] = useState<string | null>(null);
+  const [fullAddress, setFullAddress] = useState("");
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+  const [areaSlug, setAreaSlug] = useState("sohawa");
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
+
+  // Restaurant Delete Request (Admin approval required)
+  const [deletionRequest, setDeletionRequest] =
+    useState<PartnerDeletionRequest | null>(null);
+  const [showDeleteForm, setShowDeleteForm] = useState(false);
+  const [deleteReason, setDeleteReason] = useState("");
+  const [deleteConfirmed, setDeleteConfirmed] = useState(false);
+  const [submittingDelete, setSubmittingDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteNotice, setDeleteNotice] = useState<string | null>(null);
 
   // Coupons state
   const [coupons, setCoupons] = useState<PartnerCoupon[]>([]);
@@ -459,6 +479,7 @@ export function PartnerDashboard({
       couponsRes,
       subRes,
       promoRes,
+      deleteReqRes,
     ] = await Promise.all([
       fetch("/api/partner/orders", { cache: "no-store" }),
       fetch("/api/partner/profile", { cache: "no-store" }),
@@ -467,6 +488,7 @@ export function PartnerDashboard({
       fetch("/api/partner/coupons", { cache: "no-store" }),
       fetch("/api/partner/subscription", { cache: "no-store" }),
       fetch("/api/partner/promotions", { cache: "no-store" }),
+      fetch("/api/partner/delete-request", { cache: "no-store" }),
     ]);
 
     if (ordersRes.status === 401) {
@@ -495,6 +517,11 @@ export function PartnerDashboard({
     const promoJson = (await promoRes.json()) as {
       requests?: PromotionRequestItem[];
     };
+    const deleteReqJson = deleteReqRes.ok
+      ? ((await deleteReqRes.json()) as {
+          request?: PartnerDeletionRequest | null;
+        })
+      : { request: null };
 
     return {
       orders: ordersJson.orders ?? [],
@@ -506,6 +533,7 @@ export function PartnerDashboard({
       coupons: couponsJson.coupons ?? [],
       subscriptions: subJson.requests ?? [],
       promotions: promoJson.requests ?? [],
+      deletionRequest: deleteReqJson.request ?? null,
     };
   }, [router]);
 
@@ -524,6 +552,7 @@ export function PartnerDashboard({
         setCoupons(data.coupons);
         setSubRequests(data.subscriptions);
         setPromoRequests(data.promotions);
+        setDeletionRequest(data.deletionRequest);
         if (data.profile) {
           setPhone(data.profile.phone);
           setDeliveryTimeMins(data.profile.deliveryTimeMins);
@@ -536,6 +565,10 @@ export function PartnerDashboard({
           setOfferText(data.profile.offerText ?? "");
           setLogoUrl(data.profile.logoUrl);
           setBannerUrl(data.profile.bannerUrl);
+          setFullAddress(data.profile.fullAddress ?? "");
+          setLatitude(data.profile.latitude ?? null);
+          setLongitude(data.profile.longitude ?? null);
+          if (data.profile.areaSlug) setAreaSlug(data.profile.areaSlug);
         }
       })
       .catch(() => {
@@ -861,6 +894,9 @@ export function PartnerDashboard({
           offerText,
           logoUrl,
           bannerUrl,
+          fullAddress,
+          latitude,
+          longitude,
         }),
       });
       const data = (await response.json()) as { ok?: boolean; error?: string };
@@ -874,6 +910,61 @@ export function PartnerDashboard({
       setProfileError("Network error while saving.");
     } finally {
       setSavingProfile(false);
+    }
+  }
+
+  async function handleSubmitDeleteRequest(e: React.FormEvent) {
+    e.preventDefault();
+    setDeleteError(null);
+    setDeleteNotice(null);
+    if (!deleteConfirmed) {
+      setDeleteError("Please confirm the checkbox before submitting.");
+      return;
+    }
+    setSubmittingDelete(true);
+    try {
+      const res = await fetch("/api/partner/delete-request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: deleteReason }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        request?: PartnerDeletionRequest;
+        error?: string;
+      };
+      if (!res.ok || !data.ok || !data.request) {
+        setDeleteError(data.error ?? "Could not submit deletion request.");
+        return;
+      }
+      setDeletionRequest(data.request);
+      setShowDeleteForm(false);
+      setDeleteReason("");
+      setDeleteConfirmed(false);
+      setDeleteNotice(
+        "Delete request sent! Super Admin will review and approve it."
+      );
+    } catch {
+      setDeleteError("Network error while submitting request.");
+    } finally {
+      setSubmittingDelete(false);
+    }
+  }
+
+  async function handleCancelDeleteRequest() {
+    setSubmittingDelete(true);
+    setDeleteError(null);
+    setDeleteNotice(null);
+    try {
+      const res = await fetch("/api/partner/delete-request", {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        setDeletionRequest(null);
+        setDeleteNotice("Deletion request cancelled.");
+      }
+    } finally {
+      setSubmittingDelete(false);
     }
   }
 
@@ -1457,7 +1548,31 @@ export function PartnerDashboard({
           </nav>
         </div>
 
-        <div className="border-t border-zinc-100 p-3">
+        <div className="space-y-1 border-t border-zinc-100 p-3">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("branding");
+              setSidebarOpen(false);
+              window.setTimeout(() => {
+                document
+                  .getElementById("delete-restaurant-zone")
+                  ?.scrollIntoView({ behavior: "smooth" });
+              }, 120);
+            }}
+            className="flex w-full items-center justify-between rounded-[5px] px-3.5 py-2 text-xs font-semibold text-zinc-600 transition hover:bg-rose-50 hover:text-[#E11D48]"
+          >
+            <span className="flex items-center gap-2.5">
+              <Trash2 className="h-3.5 w-3.5 text-[#E11D48]" />
+              <span>Delete Restaurant</span>
+            </span>
+            {deletionRequest?.status === "pending" && (
+              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                Pending
+              </span>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={handleLogout}
@@ -2563,6 +2678,37 @@ export function PartnerDashboard({
               </div>
             </div>
 
+            {/* Live GPS Map Pin & Address */}
+            <div className="space-y-2.5 rounded-[5px] border border-zinc-200 bg-zinc-50/70 p-4">
+              <label
+                htmlFor="prof-address"
+                className="block text-xs font-bold text-zinc-800"
+              >
+                Restaurant Live GPS Location &amp; Full Address
+              </label>
+              <LocationPickerMap
+                areaSlug={areaSlug}
+                latitude={latitude}
+                longitude={longitude}
+                onLocationChange={(loc) => {
+                  setLatitude(loc.latitude);
+                  setLongitude(loc.longitude);
+                  if (loc.address) {
+                    setFullAddress(loc.address);
+                  }
+                }}
+              />
+              <textarea
+                id="prof-address"
+                rows={2}
+                maxLength={400}
+                value={fullAddress}
+                onChange={(e) => setFullAddress(e.target.value)}
+                placeholder="Click 'Fetch Live Location' or pin your restaurant on the map..."
+                className="w-full rounded-[5px] border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+              />
+            </div>
+
             {profileError && (
               <p className="rounded-[5px] bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
                 {profileError}
@@ -2581,8 +2727,149 @@ export function PartnerDashboard({
               disabled={savingProfile}
               className="rounded-[5px] bg-[#E11D48] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
             >
-              {savingProfile ? "Saving..." : "Save Branding & Deals"}
+              {savingProfile ? "Saving..." : "Save Branding, Location & Deals"}
             </button>
+
+            {/* Danger Zone: Request Restaurant Deletion (Super Admin Approval Required) */}
+            <div
+              id="delete-restaurant-zone"
+              className="mt-6 rounded-[5px] border border-rose-200 bg-rose-50/40 p-4"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-[#E11D48]">
+                    <Trash2 className="h-4 w-4" />
+                    <span>Delete Restaurant</span>
+                  </h3>
+                  <p className="mt-1 text-xs text-zinc-600">
+                    Request permanent deletion of{" "}
+                    <strong>{session.restaurantName}</strong> from Khaofox.
+                    Deletion only happens after{" "}
+                    <strong>Super Admin approves</strong> your request.
+                  </p>
+                </div>
+
+                {deletionRequest?.status !== "pending" && !showDeleteForm && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowDeleteForm(true);
+                      setDeleteError(null);
+                      setDeleteNotice(null);
+                    }}
+                    className="shrink-0 rounded-[5px] border border-rose-300 bg-white px-3.5 py-2 text-xs font-bold text-[#E11D48] transition hover:bg-[#E11D48] hover:text-white"
+                  >
+                    Request Delete Restaurant
+                  </button>
+                )}
+              </div>
+
+              {deletionRequest?.status === "pending" && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-amber-200 bg-amber-50 p-3 text-xs">
+                  <div>
+                    <p className="font-bold text-amber-900">
+                      Deletion Request Pending Super Admin Approval
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-amber-800">
+                      Submitted:{" "}
+                      {new Date(deletionRequest.createdAt).toLocaleString(
+                        "en-PK",
+                        { timeZone: "Asia/Karachi" }
+                      )}
+                      {deletionRequest.reason
+                        ? ` • Reason: ${deletionRequest.reason}`
+                        : ""}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={submittingDelete}
+                    onClick={() => void handleCancelDeleteRequest()}
+                    className="rounded-[5px] border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                  >
+                    {submittingDelete ? "Cancelling..." : "Cancel Request"}
+                  </button>
+                </div>
+              )}
+
+              {deletionRequest?.status === "rejected" && !showDeleteForm && (
+                <p className="mt-2.5 rounded-[5px] bg-white px-3 py-2 text-xs font-medium text-zinc-600">
+                  Your previous deletion request was rejected by Super Admin.
+                  You can submit a new request if needed.
+                </p>
+              )}
+
+              {showDeleteForm && deletionRequest?.status !== "pending" && (
+                <div className="mt-3 space-y-3 rounded-[5px] border border-rose-200 bg-white p-3.5">
+                  <div>
+                    <label
+                      htmlFor="delete-reason"
+                      className="block text-xs font-semibold text-zinc-700"
+                    >
+                      Reason for deleting restaurant (Optional)
+                    </label>
+                    <textarea
+                      id="delete-reason"
+                      rows={2}
+                      maxLength={400}
+                      value={deleteReason}
+                      onChange={(e) => setDeleteReason(e.target.value)}
+                      placeholder="e.g. Permanently closed branch, moving to new location..."
+                      className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#E11D48]"
+                    />
+                  </div>
+
+                  <label className="flex cursor-pointer items-start gap-2 text-xs text-zinc-700">
+                    <input
+                      type="checkbox"
+                      checked={deleteConfirmed}
+                      onChange={(e) => setDeleteConfirmed(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-[#E11D48] focus:ring-[#E11D48]"
+                    />
+                    <span>
+                      I understand that once <strong>Super Admin approves</strong>{" "}
+                      this request, my restaurant, menu items, and partner login
+                      will be permanently deleted.
+                    </span>
+                  </label>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={submittingDelete || !deleteConfirmed}
+                      onClick={(e) => void handleSubmitDeleteRequest(e)}
+                      className="rounded-[5px] bg-[#E11D48] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                    >
+                      {submittingDelete
+                        ? "Sending Request..."
+                        : "Send Delete Request to Admin"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowDeleteForm(false);
+                        setDeleteConfirmed(false);
+                        setDeleteError(null);
+                      }}
+                      className="rounded-[5px] border border-zinc-200 px-3 py-2 text-xs font-semibold text-zinc-600 hover:bg-zinc-50"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {deleteError && (
+                <p className="mt-2.5 rounded-[5px] bg-rose-100 px-3 py-2 text-xs font-semibold text-rose-800">
+                  {deleteError}
+                </p>
+              )}
+              {deleteNotice && (
+                <p className="mt-2.5 rounded-[5px] bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+                  {deleteNotice}
+                </p>
+              )}
+            </div>
           </form>
         )}
 

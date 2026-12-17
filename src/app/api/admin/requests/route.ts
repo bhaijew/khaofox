@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/admin-auth";
 import { getPool, query } from "@/lib/db";
+import { invalidateRestaurantCache } from "@/lib/restaurants";
 
 export async function PATCH(request: Request) {
   const session = await getAdminSession();
@@ -25,10 +26,13 @@ export async function PATCH(request: Request) {
 
   if (
     !id ||
-    (type !== "subscription" && type !== "promotion") ||
+    (type !== "subscription" && type !== "promotion" && type !== "deletion") ||
     (action !== "approve" && action !== "reject")
   ) {
-    return NextResponse.json({ error: "Invalid request payload." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid request payload." },
+      { status: 400 }
+    );
   }
 
   if (type === "subscription") {
@@ -39,7 +43,10 @@ export async function PATCH(request: Request) {
         [nextStatus, id]
       );
       if (result.rowCount === 0) {
-        return NextResponse.json({ error: "Request not found." }, { status: 404 });
+        return NextResponse.json(
+          { error: "Request not found." },
+          { status: 404 }
+        );
       }
       return NextResponse.json({ ok: true, status: nextStatus });
     } catch {
@@ -47,6 +54,87 @@ export async function PATCH(request: Request) {
         { error: "Could not update subscription request." },
         { status: 500 }
       );
+    }
+  }
+
+  if (type === "deletion") {
+    if (action === "reject") {
+      try {
+        const res = await query(
+          `UPDATE deletion_requests
+           SET status = 'rejected', resolved_at = NOW()
+           WHERE id = $1 AND status = 'pending'
+           RETURNING id`,
+          [id]
+        );
+        if (res.rowCount === 0) {
+          return NextResponse.json(
+            { error: "Deletion request not found or already resolved." },
+            { status: 404 }
+          );
+        }
+        return NextResponse.json({ ok: true, status: "rejected" });
+      } catch {
+        return NextResponse.json(
+          { error: "Could not reject deletion request." },
+          { status: 500 }
+        );
+      }
+    }
+
+    // Approve deletion: permanently delete restaurant & its orders/data inside a transaction
+    const pool = getPool();
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+
+      const reqRes = await client.query<{
+        restaurant_id: string;
+        slug: string;
+      }>(
+        `SELECT d.restaurant_id, r.slug
+         FROM deletion_requests d
+         INNER JOIN restaurants r ON r.id = d.restaurant_id
+         WHERE d.id = $1 AND d.status = 'pending'
+         LIMIT 1`,
+        [id]
+      );
+
+      const target = reqRes.rows[0];
+      if (!target) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          { error: "Deletion request not found or already resolved." },
+          { status: 404 }
+        );
+      }
+
+      // orders.restaurant_id has ON DELETE RESTRICT, so remove its orders first (order_items cascade)
+      await client.query(`DELETE FROM orders WHERE restaurant_id = $1`, [
+        target.restaurant_id,
+      ]);
+
+      // Cascades restaurant_users, menu_items, categories, promo_codes, reviews, requests
+      await client.query(`DELETE FROM restaurants WHERE id = $1`, [
+        target.restaurant_id,
+      ]);
+
+      await client.query("COMMIT");
+      invalidateRestaurantCache(target.slug);
+
+      return NextResponse.json({
+        ok: true,
+        status: "approved",
+        deletedRestaurantId: target.restaurant_id,
+      });
+    } catch {
+      await client.query("ROLLBACK");
+      return NextResponse.json(
+        { error: "Could not delete restaurant." },
+        { status: 500 }
+      );
+    } finally {
+      client.release();
     }
   }
 
@@ -71,7 +159,10 @@ export async function PATCH(request: Request) {
 
     if (promoRes.rowCount === 0) {
       await client.query("ROLLBACK");
-      return NextResponse.json({ error: "Request not found." }, { status: 404 });
+      return NextResponse.json(
+        { error: "Request not found." },
+        { status: 404 }
+      );
     }
 
     if (action === "approve") {
@@ -87,6 +178,7 @@ export async function PATCH(request: Request) {
     }
 
     await client.query("COMMIT");
+    invalidateRestaurantCache();
     return NextResponse.json({ ok: true, status: nextStatus });
   } catch {
     await client.query("ROLLBACK");

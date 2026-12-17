@@ -26,7 +26,11 @@ interface ProfileRow {
   offer_text: string | null;
   logo_url: string | null;
   banner_url: string | null;
+  full_address: string | null;
+  latitude: number | null;
+  longitude: number | null;
   area_name: string;
+  area_slug: string;
   updated_at: string;
 }
 
@@ -111,7 +115,11 @@ export async function GET() {
         r.offer_text,
         r.logo_url,
         r.banner_url,
+        r.full_address,
+        r.latitude,
+        r.longitude,
         a.name AS area_name,
+        a.slug AS area_slug,
         r.updated_at::text AS updated_at
       FROM restaurants r
       INNER JOIN areas a ON a.id = r.area_id
@@ -150,7 +158,11 @@ export async function GET() {
         offerText: row.offer_text,
         logoUrl: row.logo_url,
         bannerUrl: row.banner_url,
+        fullAddress: row.full_address ?? "",
+        latitude: row.latitude ?? null,
+        longitude: row.longitude ?? null,
         areaName: row.area_name,
+        areaSlug: row.area_slug,
       },
       mode: "postgres",
     });
@@ -180,6 +192,9 @@ export async function PATCH(request: Request) {
     offerText?: unknown;
     logoUrl?: unknown;
     bannerUrl?: unknown;
+    fullAddress?: unknown;
+    latitude?: unknown;
+    longitude?: unknown;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -309,6 +324,24 @@ export async function PATCH(request: Request) {
 
   const logoUrl = body.logoUrl ? body.logoUrl : null;
   const bannerUrl = body.bannerUrl ? body.bannerUrl : null;
+  const fullAddress =
+    typeof body.fullAddress === "string" && body.fullAddress.trim().length > 0
+      ? body.fullAddress.trim().slice(0, 400)
+      : null;
+  const latitude =
+    typeof body.latitude === "number" &&
+    Number.isFinite(body.latitude) &&
+    body.latitude >= -90 &&
+    body.latitude <= 90
+      ? Number(body.latitude.toFixed(6))
+      : null;
+  const longitude =
+    typeof body.longitude === "number" &&
+    Number.isFinite(body.longitude) &&
+    body.longitude >= -180 &&
+    body.longitude <= 180
+      ? Number(body.longitude.toFixed(6))
+      : null;
 
   try {
     await query(
@@ -324,8 +357,11 @@ export async function PATCH(request: Request) {
            offer_text = $9,
            logo_url = $10,
            banner_url = $11,
+           full_address = COALESCE($12, full_address),
+           latitude = COALESCE($13, latitude),
+           longitude = COALESCE($14, longitude),
            updated_at = NOW()
-       WHERE id = $12`,
+       WHERE id = $15`,
       [
         phone,
         deliveryTimeMins,
@@ -338,6 +374,9 @@ export async function PATCH(request: Request) {
         offerText,
         logoUrl,
         bannerUrl,
+        fullAddress,
+        latitude,
+        longitude,
         session.restaurantId,
       ]
     );

@@ -12,6 +12,8 @@ interface RegisterBody {
   restaurantName?: unknown;
   areaSlug?: unknown;
   fullAddress?: unknown;
+  latitude?: unknown;
+  longitude?: unknown;
   phone?: unknown;
   deliveryTimeMins?: unknown;
   email?: unknown;
@@ -42,6 +44,20 @@ export async function POST(request: Request) {
     typeof body.areaSlug === "string" ? body.areaSlug.trim().toLowerCase() : "";
   const fullAddress =
     typeof body.fullAddress === "string" ? body.fullAddress.trim() : "";
+  const latitude =
+    typeof body.latitude === "number" &&
+    Number.isFinite(body.latitude) &&
+    body.latitude >= -90 &&
+    body.latitude <= 90
+      ? Number(body.latitude.toFixed(6))
+      : null;
+  const longitude =
+    typeof body.longitude === "number" &&
+    Number.isFinite(body.longitude) &&
+    body.longitude >= -180 &&
+    body.longitude <= 180
+      ? Number(body.longitude.toFixed(6))
+      : null;
   const rawPhone = typeof body.phone === "string" ? body.phone.trim() : "";
   const normalizedPhone = normalizeWhatsAppPhone(rawPhone);
   const email =
@@ -129,10 +145,19 @@ export async function POST(request: Request) {
     }
 
     const restaurantResult = await client.query<{ id: string }>(
-      `INSERT INTO restaurants (area_id, name, slug, phone, full_address, delivery_time_mins, is_active)
-       VALUES ($1, $2, $3, $4, $5, $6, FALSE)
+      `INSERT INTO restaurants (area_id, name, slug, phone, full_address, latitude, longitude, delivery_time_mins, is_active)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, FALSE)
        RETURNING id`,
-      [areaId, restaurantName, slug, normalizedPhone, fullAddress, deliveryTimeMins]
+      [
+        areaId,
+        restaurantName,
+        slug,
+        normalizedPhone,
+        fullAddress,
+        latitude,
+        longitude,
+        deliveryTimeMins,
+      ]
     );
     const restaurantId = restaurantResult.rows[0].id;
 

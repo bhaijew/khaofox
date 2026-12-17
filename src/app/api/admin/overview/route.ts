@@ -64,6 +64,20 @@ export interface AdminLiveVisitors {
   activePages: Array<{ path: string; count: number }>;
 }
 
+export interface AdminDeletionRequest {
+  id: string;
+  restaurantId: string;
+  restaurantName: string;
+  areaName: string;
+  phone: string;
+  menuCount: number;
+  orderCount: number;
+  reason: string | null;
+  status: string;
+  createdAt: string;
+  resolvedAt: string | null;
+}
+
 export async function GET() {
   const session = await getAdminSession();
   if (!session) {
@@ -71,8 +85,15 @@ export async function GET() {
   }
 
   try {
-    const [restaurantsRes, subsRes, promosRes, usersRes, visitorsRes, pagesRes] =
-      await Promise.all([
+    const [
+      restaurantsRes,
+      subsRes,
+      promosRes,
+      usersRes,
+      visitorsRes,
+      pagesRes,
+      deletionsRes,
+    ] = await Promise.all([
         query<{
           id: string;
           name: string;
@@ -222,6 +243,38 @@ export async function GET() {
           ORDER BY cnt DESC, current_path ASC
           LIMIT 8`
         ),
+        query<{
+          id: string;
+          restaurant_id: string;
+          restaurant_name: string;
+          area_name: string;
+          phone: string;
+          menu_count: number;
+          order_count: number;
+          reason: string | null;
+          status: string;
+          created_at: string;
+          resolved_at: string | null;
+        }>(
+          `SELECT
+            d.id,
+            d.restaurant_id,
+            r.name AS restaurant_name,
+            a.name AS area_name,
+            r.phone,
+            (SELECT COUNT(*)::int FROM menu_items m WHERE m.restaurant_id = r.id) AS menu_count,
+            (SELECT COUNT(*)::int FROM orders o WHERE o.restaurant_id = r.id) AS order_count,
+            d.reason,
+            d.status,
+            d.created_at::text AS created_at,
+            d.resolved_at::text AS resolved_at
+          FROM deletion_requests d
+          INNER JOIN restaurants r ON r.id = d.restaurant_id
+          INNER JOIN areas a ON a.id = r.area_id
+          WHERE d.status <> 'cancelled'
+          ORDER BY (d.status = 'pending') DESC, d.created_at DESC
+          LIMIT 50`
+        ),
       ]);
 
     const totalOnline = visitorsRes.rows[0]?.total_online ?? 0;
@@ -294,6 +347,19 @@ export async function GET() {
         })),
         users,
         liveVisitors,
+        deletionRequests: deletionsRes.rows.map((d) => ({
+          id: d.id,
+          restaurantId: d.restaurant_id,
+          restaurantName: d.restaurant_name,
+          areaName: d.area_name,
+          phone: d.phone,
+          menuCount: d.menu_count ?? 0,
+          orderCount: d.order_count ?? 0,
+          reason: d.reason,
+          status: d.status,
+          createdAt: d.created_at,
+          resolvedAt: d.resolved_at,
+        })),
       },
       { headers: { "Cache-Control": "no-store" } }
     );

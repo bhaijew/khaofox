@@ -255,3 +255,23 @@ CREATE TABLE IF NOT EXISTS site_visitors (
 
 CREATE INDEX IF NOT EXISTS idx_site_visitors_last_seen
   ON site_visitors (last_seen_at DESC);
+
+-- 13. Restaurant GPS Coordinates & Admin-Approved Deletion Requests
+ALTER TABLE restaurants
+  ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
+
+ALTER TABLE restaurants
+  ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
+
+CREATE TABLE IF NOT EXISTS deletion_requests (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id UUID NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+  reason VARCHAR(400),
+  status VARCHAR(20) NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  resolved_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_deletion_requests_restaurant
+  ON deletion_requests (restaurant_id, created_at DESC);

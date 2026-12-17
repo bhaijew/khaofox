@@ -24,6 +24,7 @@ import {
   ShieldCheck,
   Sparkles,
   Store,
+  Trash2,
   Users,
   Volume2,
   VolumeX,
@@ -31,6 +32,7 @@ import {
   XCircle,
 } from "lucide-react";
 import type {
+  AdminDeletionRequest,
   AdminLiveVisitors,
   AdminPromotionRequest,
   AdminRestaurant,
@@ -77,8 +79,14 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<
-    "verification" | "restaurants" | "users" | "subscriptions" | "promotions"
+    | "verification"
+    | "restaurants"
+    | "users"
+    | "subscriptions"
+    | "promotions"
+    | "deletions"
   >("verification");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<
     "all" | "pending" | "active" | "sponsored"
   >("all");
@@ -91,6 +99,9 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
     []
   );
   const [promotions, setPromotions] = useState<AdminPromotionRequest[]>([]);
+  const [deletionRequests, setDeletionRequests] = useState<
+    AdminDeletionRequest[]
+  >([]);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [liveVisitors, setLiveVisitors] = useState<AdminLiveVisitors>({
     totalOnline: 0,
@@ -117,6 +128,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
       restaurants?: AdminRestaurant[];
       subscriptions?: AdminSubscriptionRequest[];
       promotions?: AdminPromotionRequest[];
+      deletionRequests?: AdminDeletionRequest[];
       users?: AdminUser[];
       liveVisitors?: AdminLiveVisitors;
       error?: string;
@@ -128,6 +140,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
       restaurants: data.restaurants ?? [],
       subscriptions: data.subscriptions ?? [],
       promotions: data.promotions ?? [],
+      deletionRequests: data.deletionRequests ?? [],
       users: data.users ?? [],
       liveVisitors: data.liveVisitors ?? {
         totalOnline: 0,
@@ -150,6 +163,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
         initialLoadedRef.current = true;
         setSubscriptions(data.subscriptions);
         setPromotions(data.promotions);
+        setDeletionRequests(data.deletionRequests);
         setUsers(data.users);
         setLiveVisitors(data.liveVisitors);
       })
@@ -195,6 +209,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
         setRestaurants(data.restaurants);
         setSubscriptions(data.subscriptions);
         setPromotions(data.promotions);
+        setDeletionRequests(data.deletionRequests);
         setUsers(data.users);
         setLiveVisitors(data.liveVisitors);
       } catch {
@@ -217,6 +232,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
         );
         setSubscriptions(data.subscriptions);
         setPromotions(data.promotions);
+        setDeletionRequests(data.deletionRequests);
         setUsers(data.users);
         setLiveVisitors(data.liveVisitors);
       }
@@ -298,7 +314,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
   }
 
   async function handleRequestAction(
-    type: "subscription" | "promotion",
+    type: "subscription" | "promotion" | "deletion",
     id: string,
     action: "approve" | "reject"
   ) {
@@ -310,6 +326,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
         body: JSON.stringify({ type, id, action }),
       });
       if (res.ok) {
+        setConfirmDeleteId(null);
         await handleRefresh();
       }
     } finally {
@@ -329,6 +346,9 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
   const sponsoredCount = restaurants.filter((r) => r.isSponsored).length;
   const onlineUsersCount = users.filter((u) => u.isOnline).length;
   const blockedUsersCount = users.filter((u) => u.isBlocked).length;
+  const pendingDeletionsCount = deletionRequests.filter(
+    (d) => d.status === "pending"
+  ).length;
 
   const filteredUsers = users.filter((u) => {
     if (userFilter === "online" && !u.isOnline) return false;
@@ -668,6 +688,33 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
               </span>
             </button>
 
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("deletions");
+                setSidebarOpen(false);
+              }}
+              className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                activeTab === "deletions"
+                  ? "bg-rose-50 text-[#E11D48]"
+                  : "text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <Trash2 className="h-4 w-4" />
+                <span>Delete Requests</span>
+              </span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-xs font-bold ${
+                  pendingDeletionsCount > 0
+                    ? "bg-rose-100 text-[#E11D48]"
+                    : "bg-white text-zinc-600 shadow-2xs"
+                }`}
+              >
+                {pendingDeletionsCount}
+              </span>
+            </button>
+
             <div className="my-3 border-t border-zinc-100" />
 
             <Link
@@ -713,6 +760,8 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                 ? "Users & Live Site Visitors"
                 : activeTab === "subscriptions"
                 ? "Monthly Subscriptions"
+                : activeTab === "deletions"
+                ? "Restaurant Delete Requests"
                 : "Promotions & Sponsor Ads"}
             </h1>
           </div>
@@ -1331,6 +1380,115 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                     );
                   })}
                 </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB: RESTAURANT DELETE REQUESTS (ADMIN APPROVAL REQUIRED) */}
+          {activeTab === "deletions" && (
+            <div className="space-y-3">
+              {deletionRequests.length === 0 ? (
+                <div className="rounded-2xl border border-zinc-200 bg-white p-10 text-center text-sm text-zinc-500">
+                  No restaurant deletion requests right now.
+                </div>
+              ) : (
+                deletionRequests.map((req) => (
+                  <div
+                    key={req.id}
+                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-rose-200/80 bg-white p-5 shadow-2xs"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-extrabold text-zinc-900">
+                          {req.restaurantName}{" "}
+                          <span className="text-xs font-medium text-zinc-500">
+                            ({req.areaName})
+                          </span>
+                        </p>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
+                            req.status === "pending"
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-zinc-100 text-zinc-600"
+                          }`}
+                        >
+                          {req.status}
+                        </span>
+                      </div>
+                      <p className="text-xs text-zinc-600">
+                        Phone: <strong className="font-mono">{req.phone}</strong>{" "}
+                        • {req.menuCount} Menu Items • {req.orderCount} Orders •
+                        Requested:{" "}
+                        {new Date(req.createdAt).toLocaleString("en-PK", {
+                          timeZone: "Asia/Karachi",
+                        })}
+                      </p>
+                      {req.reason && (
+                        <p className="rounded-lg bg-zinc-50 px-3 py-1.5 text-xs text-zinc-700">
+                          <strong>Reason:</strong> {req.reason}
+                        </p>
+                      )}
+                    </div>
+
+                    {req.status === "pending" && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {confirmDeleteId === req.id ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled={busyId === req.id}
+                              onClick={() =>
+                                void handleRequestAction(
+                                  "deletion",
+                                  req.id,
+                                  "approve"
+                                )
+                              }
+                              className="rounded-xl bg-[#E11D48] px-3.5 py-2 text-xs font-extrabold text-white hover:bg-[#BE123C] disabled:opacity-50"
+                            >
+                              {busyId === req.id
+                                ? "Deleting..."
+                                : "Yes, Delete Permanently"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="rounded-xl border border-zinc-200 px-3 py-2 text-xs font-semibold text-zinc-600 hover:bg-zinc-50"
+                            >
+                              Cancel
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              disabled={busyId === req.id}
+                              onClick={() => setConfirmDeleteId(req.id)}
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-[#E11D48] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#BE123C] disabled:opacity-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              <span>Approve &amp; Delete</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === req.id}
+                              onClick={() =>
+                                void handleRequestAction(
+                                  "deletion",
+                                  req.id,
+                                  "reject"
+                                )
+                              }
+                              className="rounded-xl border border-zinc-200 px-3.5 py-2 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 disabled:opacity-50"
+                            >
+                              Reject
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))
               )}
             </div>
           )}

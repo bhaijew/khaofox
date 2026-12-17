@@ -8,20 +8,21 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
-  LocateFixed,
   Lock,
   Mail,
   MapPin,
   MessageCircle,
   Store,
 } from "lucide-react";
+import { LocationPickerMap } from "@/components/LocationPickerMap";
 
 export default function PartnerRegisterPage() {
   const router = useRouter();
   const [restaurantName, setRestaurantName] = useState("");
   const [areaSlug, setAreaSlug] = useState("sohawa");
   const [fullAddress, setFullAddress] = useState("");
-  const [locating, setLocating] = useState(false);
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
 
   const [phone, setPhone] = useState("");
   const [otpSent, setOtpSent] = useState(false);
@@ -43,52 +44,6 @@ export default function PartnerRegisterPage() {
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  function handleAutoFetchLocation() {
-    setError(null);
-    if (!navigator.geolocation) {
-      setError(
-        "Geolocation is not supported by your browser. Please enter address manually."
-      );
-      return;
-    }
-
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        try {
-          const { latitude, longitude } = position.coords;
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}`
-          );
-          if (res.ok) {
-            const data = (await res.json()) as { display_name?: string };
-            if (data.display_name) {
-              setFullAddress(data.display_name.slice(0, 380));
-              setLocating(false);
-              return;
-            }
-          }
-          setFullAddress(
-            `Lat ${latitude.toFixed(5)}, Lng ${longitude.toFixed(5)}`
-          );
-        } catch {
-          setError(
-            "Could not fetch address name. Please enter address manually."
-          );
-        } finally {
-          setLocating(false);
-        }
-      },
-      () => {
-        setLocating(false);
-        setError(
-          "Location permission denied. Please enter your full address manually."
-        );
-      },
-      { enableHighAccuracy: true, timeout: 10_000 }
-    );
-  }
 
   async function handleSendOtp() {
     setError(null);
@@ -170,6 +125,8 @@ export default function PartnerRegisterPage() {
           restaurantName,
           areaSlug,
           fullAddress,
+          latitude,
+          longitude,
           phone,
           deliveryTimeMins,
           email,
@@ -193,7 +150,7 @@ export default function PartnerRegisterPage() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-900 lg:flex lg:h-screen lg:flex-col lg:overflow-hidden">
+    <div className="min-h-screen bg-zinc-50 text-zinc-900 flex flex-col">
       {/* Full-Width Compact Header */}
       <header className="shrink-0 border-b border-zinc-200/80 bg-white">
         <div className="flex w-full items-center justify-between px-4 py-2.5 sm:px-6 lg:px-8">
@@ -228,20 +185,20 @@ export default function PartnerRegisterPage() {
         </div>
       </header>
 
-      {/* Full-Width No-Scroll Desktop Form */}
-      <main className="flex w-full flex-1 items-center px-3 py-4 sm:px-6 lg:overflow-hidden lg:px-8 lg:py-4">
+      {/* Main Registration Form */}
+      <main className="mx-auto flex w-full max-w-6xl flex-1 items-center px-3 py-5 sm:px-6 lg:px-8">
         <div className="w-full rounded-[5px] border border-zinc-200 bg-white p-5 shadow-xs sm:p-6 lg:p-7">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3.5">
             <div>
               <span className="inline-block rounded-[5px] bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-[#E11D48]">
-                Partner with Zeelema
+                Partner with Khaofox
               </span>
               <h1 className="mt-1 text-xl font-extrabold tracking-tight text-zinc-900 sm:text-2xl">
                 Register your Restaurant
               </h1>
             </div>
             <p className="text-xs text-zinc-500">
-              Auto-fetch or type your address &amp; verify WhatsApp OTP to start.
+              Pin your live GPS location on the map &amp; verify WhatsApp OTP to start.
             </p>
           </div>
 
@@ -321,37 +278,44 @@ export default function PartnerRegisterPage() {
                 </div>
               </div>
 
-              {/* Full Address with Auto-Fetch Location or Manual Entry */}
-              <div>
-                <div className="flex items-center justify-between">
-                  <label
-                    htmlFor="reg-address"
-                    className="block text-xs font-semibold text-zinc-700"
-                  >
-                    Full Kitchen Address
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handleAutoFetchLocation}
-                    disabled={locating}
-                    className="inline-flex items-center gap-1 rounded-[5px] bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-[#B45309] ring-1 ring-amber-200 transition hover:bg-amber-100 disabled:opacity-50"
-                  >
-                    <LocateFixed className="h-3.5 w-3.5 text-[#E11D48]" />
-                    <span>
-                      {locating ? "Fetching..." : "Auto-fetch Location"}
-                    </span>
-                  </button>
-                </div>
+              {/* Interactive Live GPS Map Picker + Full Address */}
+              <div className="space-y-2.5 rounded-[5px] border border-zinc-200 bg-zinc-50/70 p-3">
+                <label
+                  htmlFor="reg-address"
+                  className="block text-xs font-bold text-zinc-800"
+                >
+                  Restaurant Live Location &amp; Full Address
+                </label>
+
+                <LocationPickerMap
+                  areaSlug={areaSlug}
+                  latitude={latitude}
+                  longitude={longitude}
+                  onLocationChange={(loc) => {
+                    setLatitude(loc.latitude);
+                    setLongitude(loc.longitude);
+                    if (loc.address) {
+                      setFullAddress(loc.address);
+                    }
+                    if (
+                      loc.areaSlug &&
+                      ["sohawa", "gujar-khan"].includes(loc.areaSlug)
+                    ) {
+                      setAreaSlug(loc.areaSlug);
+                    }
+                  }}
+                />
+
                 <textarea
                   id="reg-address"
                   required
-                  rows={3}
+                  rows={2}
                   minLength={5}
                   maxLength={400}
                   value={fullAddress}
                   onChange={(e) => setFullAddress(e.target.value)}
-                  placeholder="Click 'Auto-fetch Location' or type your full shop/street address..."
-                  className="mt-1.5 w-full rounded-[5px] border border-zinc-200 px-3.5 py-2 text-sm outline-none focus:border-[#E11D48]"
+                  placeholder="Tap 'Fetch Live Location' or pin on map — you can also edit street/shop details here..."
+                  className="w-full rounded-[5px] border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
                 />
               </div>
             </div>
