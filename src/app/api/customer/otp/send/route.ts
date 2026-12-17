@@ -74,7 +74,7 @@ export async function POST(request: Request) {
     if (channel === "whatsapp") {
       await sendWhatsAppMessage(
         target,
-        `Assalam-o-Alaikum! Your Zeelema verification code is: *${code}*\nValid for 10 minutes.`
+        `Assalam-o-Alaikum! Your Khaofox verification code is: *${code}*\nValid for 10 minutes.`
       );
       return NextResponse.json({ ok: true, channel: "whatsapp", target });
     }

@@ -61,6 +61,10 @@ export async function POST(request: Request) {
     const insertRes = await query<{ id: string }>(
       `INSERT INTO customers (name, phone, email, password_hash, default_address)
        VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (email) DO UPDATE
+         SET name = EXCLUDED.name,
+             phone = EXCLUDED.phone,
+             default_address = COALESCE(EXCLUDED.default_address, customers.default_address)
        RETURNING id`,
       [name, phone, syntheticEmail, randomPasswordHash, defaultAddress]
     );
@@ -95,7 +99,8 @@ export async function POST(request: Request) {
       maxAge: 60 * 60 * 24 * 30,
     });
     return response;
-  } catch {
+  } catch (err) {
+    console.error("[WhatsApp Register] Failed:", err);
     return NextResponse.json(
       { error: "Could not complete WhatsApp signup." },
       { status: 500 }

@@ -149,7 +149,8 @@ export async function POST(request: Request) {
       maxAge: 60 * 60 * 24 * 30,
     });
     return response;
-  } catch {
+  } catch (err) {
+    console.error("[OTP Verify] Failed:", err);
     return NextResponse.json(
       { error: "Could not verify code right now." },
       { status: 500 }

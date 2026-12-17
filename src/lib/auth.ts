@@ -16,7 +16,7 @@ export interface PartnerSession {
 }
 
 function getSessionSecret(): string {
-  const secret = process.env.SESSION_SECRET;
+  const secret = process.env.SESSION_SECRET?.trim();
   if (secret && secret.length >= 16) {
     return secret;
   }
