@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
+import { OfflineGuard } from "@/components/OfflineGuard";
 import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 import { SitePresenceTracker } from "@/components/SitePresenceTracker";
 import { getSiteUrl, SEO_KEYWORDS, SITE_NAME, SITE_TAGLINE } from "@/lib/seo";
@@ -134,6 +135,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdGraph) }}
         />
+        <OfflineGuard />
         {children}
         <SitePresenceTracker />
         <PwaInstallPrompt />
