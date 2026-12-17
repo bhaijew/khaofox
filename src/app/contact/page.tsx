@@ -1,5 +1,13 @@
+import type { Metadata } from "next";
 import { Mail, MapPin, MessageCircle } from "lucide-react";
 import { InfoPageShell } from "@/components/InfoPageShell";
+
+export const metadata: Metadata = {
+  title: "Contact Khaofox — Order Support & Restaurant Onboarding",
+  description:
+    "Contact Khaofox for order support or register your restaurant in Sohawa & Gujar Khan on our local food delivery marketplace.",
+  alternates: { canonical: "/contact" },
+};
 
 export default function ContactPage() {
   return (

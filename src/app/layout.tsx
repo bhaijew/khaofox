@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
+import { getSiteUrl, SEO_KEYWORDS, SITE_NAME, SITE_TAGLINE } from "@/lib/seo";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -9,19 +10,68 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   weight: ["400", "500", "600", "700", "800"],
 });
 
+const siteUrl = getSiteUrl();
+const defaultTitle = `${SITE_NAME} — Food Delivery in Sohawa & Gujar Khan | ${SITE_TAGLINE}`;
+const defaultDescription =
+  "Order fresh Biryani, Pizza, Zinger Burgers, Karahi & BBQ online from top local restaurants in Sohawa & Gujar Khan on Khaofox. Fast local delivery, live order tracking & Cash on Delivery.";
+
 export const viewport: Viewport = {
   themeColor: "#E11D48",
 };
 
 export const metadata: Metadata = {
-  applicationName: "Khaofox",
-  title: "Khaofox — Dil Se, Ghar Tak | Local Food Marketplace",
-  description:
-    "Order fresh food from local restaurants on Khaofox with Cash on Delivery.",
+  metadataBase: new URL(siteUrl),
+  applicationName: SITE_NAME,
+  title: {
+    default: defaultTitle,
+    template: `%s | ${SITE_NAME}`,
+  },
+  description: defaultDescription,
+  keywords: SEO_KEYWORDS,
+  authors: [{ name: SITE_NAME, url: siteUrl }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  category: "food",
+  alternates: {
+    canonical: "/",
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_PK",
+    url: siteUrl,
+    siteName: SITE_NAME,
+    title: defaultTitle,
+    description: defaultDescription,
+    images: [
+      {
+        url: "/og-image.jpg",
+        width: 1200,
+        height: 630,
+        alt: `${SITE_NAME} — ${SITE_TAGLINE} | Food Delivery in Sohawa & Gujar Khan`,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: defaultTitle,
+    description: defaultDescription,
+    images: ["/og-image.jpg"],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Khaofox",
+    title: SITE_NAME,
   },
   formatDetection: {
     telephone: false,
@@ -40,6 +90,38 @@ export const metadata: Metadata = {
   },
 };
 
+const jsonLdGraph = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `${siteUrl}/#organization`,
+      name: SITE_NAME,
+      url: siteUrl,
+      logo: {
+        "@type": "ImageObject",
+        url: `${siteUrl}/icons/khaofox-app-512.png`,
+        width: 512,
+        height: 512,
+      },
+      slogan: SITE_TAGLINE,
+      areaServed: [
+        { "@type": "City", name: "Sohawa" },
+        { "@type": "City", name: "Gujar Khan" },
+      ],
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${siteUrl}/#website`,
+      url: siteUrl,
+      name: SITE_NAME,
+      description: defaultDescription,
+      publisher: { "@id": `${siteUrl}/#organization` },
+      inLanguage: ["en-PK", "ur-PK"],
+    },
+  ],
+};
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -47,6 +129,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${plusJakartaSans.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col font-sans">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdGraph) }}
+        />
         {children}
         <PwaInstallPrompt />
       </body>

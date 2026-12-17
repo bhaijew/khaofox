@@ -1,5 +1,13 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { InfoPageShell } from "@/components/InfoPageShell";
+
+export const metadata: Metadata = {
+  title: "About Khaofox — Local Food Delivery in Sohawa & Gujar Khan",
+  description:
+    "Learn about Khaofox (Dil Se, Ghar Tak) — connecting food lovers in Sohawa & Gujar Khan directly with top local restaurants with Cash on Delivery.",
+  alternates: { canonical: "/about" },
+};
 
 export default function AboutPage() {
   return (

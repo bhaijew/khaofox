@@ -1,4 +1,11 @@
+import type { Metadata } from "next";
 import { InfoPageShell } from "@/components/InfoPageShell";
+
+export const metadata: Metadata = {
+  title: "Privacy Policy",
+  description: "How Khaofox collects, uses, and protects your order and account information.",
+  alternates: { canonical: "/privacy-policy" },
+};
 
 export default function PrivacyPolicyPage() {
   return (

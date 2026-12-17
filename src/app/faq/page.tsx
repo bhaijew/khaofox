@@ -1,4 +1,12 @@
+import type { Metadata } from "next";
 import { InfoPageShell } from "@/components/InfoPageShell";
+
+export const metadata: Metadata = {
+  title: "Frequently Asked Questions (FAQ)",
+  description:
+    "Find answers about Cash on Delivery, Sohawa & Gujar Khan delivery areas, live order tracking, and restaurant partner registration on Khaofox.",
+  alternates: { canonical: "/faq" },
+};
 
 const FAQS = [
   {

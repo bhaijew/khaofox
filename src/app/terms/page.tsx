@@ -1,4 +1,11 @@
+import type { Metadata } from "next";
 import { InfoPageShell } from "@/components/InfoPageShell";
+
+export const metadata: Metadata = {
+  title: "Terms & Conditions",
+  description: "Terms and conditions for ordering food or operating a restaurant storefront on Khaofox.",
+  alternates: { canonical: "/terms" },
+};
 
 export default function TermsPage() {
   return (
