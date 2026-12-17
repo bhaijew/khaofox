@@ -58,13 +58,28 @@ export async function POST(request: Request) {
       crypto.randomBytes(24).toString("hex")
     );
 
+    const existingBlocked = await query<{ is_blocked: boolean }>(
+      `SELECT is_blocked FROM customers
+       WHERE LOWER(email) = LOWER($1)
+          OR RIGHT(REGEXP_REPLACE(phone, '\\D', '', 'g'), 10) = $2
+       LIMIT 1`,
+      [syntheticEmail, phone.slice(-10)]
+    );
+    if (existingBlocked.rows[0]?.is_blocked) {
+      return NextResponse.json(
+        { error: "Your account has been blocked by Khaofox Admin." },
+        { status: 403 }
+      );
+    }
+
     const insertRes = await query<{ id: string }>(
-      `INSERT INTO customers (name, phone, email, password_hash, default_address)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO customers (name, phone, email, password_hash, default_address, last_seen_at)
+       VALUES ($1, $2, $3, $4, $5, NOW())
        ON CONFLICT (email) DO UPDATE
          SET name = EXCLUDED.name,
              phone = EXCLUDED.phone,
-             default_address = COALESCE(EXCLUDED.default_address, customers.default_address)
+             default_address = COALESCE(EXCLUDED.default_address, customers.default_address),
+             last_seen_at = NOW()
        RETURNING id`,
       [name, phone, syntheticEmail, randomPasswordHash, defaultAddress]
     );

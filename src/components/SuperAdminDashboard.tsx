@@ -5,29 +5,37 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Activity,
+  Ban,
   Bell,
   CheckCircle2,
   Clock,
   CreditCard,
   ExternalLink,
+  Eye,
   LogOut,
+  Mail,
   MapPin,
   Megaphone,
   Menu,
   Phone,
   RefreshCw,
+  Search,
   ShieldCheck,
   Sparkles,
   Store,
+  Users,
   Volume2,
   VolumeX,
   X,
   XCircle,
 } from "lucide-react";
 import type {
+  AdminLiveVisitors,
   AdminPromotionRequest,
   AdminRestaurant,
   AdminSubscriptionRequest,
+  AdminUser,
 } from "@/app/api/admin/overview/route";
 import type { AdminSession } from "@/lib/admin-auth";
 
@@ -69,16 +77,27 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<
-    "verification" | "restaurants" | "subscriptions" | "promotions"
+    "verification" | "restaurants" | "users" | "subscriptions" | "promotions"
   >("verification");
   const [statusFilter, setStatusFilter] = useState<
     "all" | "pending" | "active" | "sponsored"
   >("all");
+  const [userFilter, setUserFilter] = useState<"all" | "online" | "blocked">(
+    "all"
+  );
+  const [userSearch, setUserSearch] = useState("");
   const [restaurants, setRestaurants] = useState<AdminRestaurant[]>([]);
   const [subscriptions, setSubscriptions] = useState<AdminSubscriptionRequest[]>(
     []
   );
   const [promotions, setPromotions] = useState<AdminPromotionRequest[]>([]);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [liveVisitors, setLiveVisitors] = useState<AdminLiveVisitors>({
+    totalOnline: 0,
+    loggedInOnline: 0,
+    guestOnline: 0,
+    activePages: [],
+  });
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -98,6 +117,8 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
       restaurants?: AdminRestaurant[];
       subscriptions?: AdminSubscriptionRequest[];
       promotions?: AdminPromotionRequest[];
+      users?: AdminUser[];
+      liveVisitors?: AdminLiveVisitors;
       error?: string;
     };
     if (!response.ok) {
@@ -107,6 +128,13 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
       restaurants: data.restaurants ?? [],
       subscriptions: data.subscriptions ?? [],
       promotions: data.promotions ?? [],
+      users: data.users ?? [],
+      liveVisitors: data.liveVisitors ?? {
+        totalOnline: 0,
+        loggedInOnline: 0,
+        guestOnline: 0,
+        activePages: [],
+      },
     };
   }, [router]);
 
@@ -122,6 +150,8 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
         initialLoadedRef.current = true;
         setSubscriptions(data.subscriptions);
         setPromotions(data.promotions);
+        setUsers(data.users);
+        setLiveVisitors(data.liveVisitors);
       })
       .catch((err) => {
         if (active) {
@@ -165,6 +195,8 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
         setRestaurants(data.restaurants);
         setSubscriptions(data.subscriptions);
         setPromotions(data.promotions);
+        setUsers(data.users);
+        setLiveVisitors(data.liveVisitors);
       } catch {
         // Ignore transient poll errors
       }
@@ -185,11 +217,40 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
         );
         setSubscriptions(data.subscriptions);
         setPromotions(data.promotions);
+        setUsers(data.users);
+        setLiveVisitors(data.liveVisitors);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to refresh.");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleToggleBlockUser(user: AdminUser) {
+    setBusyId(user.id);
+    try {
+      const nextBlocked = !user.isBlocked;
+      const res = await fetch(`/api/admin/users/${user.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isBlocked: nextBlocked }),
+      });
+      if (res.ok) {
+        setUsers((prev) =>
+          prev.map((u) =>
+            u.id === user.id
+              ? {
+                  ...u,
+                  isBlocked: nextBlocked,
+                  isOnline: nextBlocked ? false : u.isOnline,
+                }
+              : u
+          )
+        );
+      }
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -266,6 +327,21 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
   const pendingRestaurantsCount = pendingRestaurants.length;
   const activeRestaurantsCount = restaurants.filter((r) => r.isActive).length;
   const sponsoredCount = restaurants.filter((r) => r.isSponsored).length;
+  const onlineUsersCount = users.filter((u) => u.isOnline).length;
+  const blockedUsersCount = users.filter((u) => u.isBlocked).length;
+
+  const filteredUsers = users.filter((u) => {
+    if (userFilter === "online" && !u.isOnline) return false;
+    if (userFilter === "blocked" && !u.isBlocked) return false;
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      u.name.toLowerCase().includes(q) ||
+      u.phone.toLowerCase().includes(q) ||
+      u.email.toLowerCase().includes(q) ||
+      (u.defaultAddress ?? "").toLowerCase().includes(q)
+    );
+  });
 
   const filteredRestaurants = restaurants.filter((r) => {
     if (statusFilter === "pending") return !r.isActive;
@@ -521,6 +597,38 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
             <button
               type="button"
               onClick={() => {
+                setActiveTab("users");
+                setSidebarOpen(false);
+              }}
+              className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                activeTab === "users"
+                  ? "bg-rose-50 text-[#E11D48]"
+                  : "text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <Users className="h-4 w-4" />
+                <span>Users &amp; Visitors</span>
+              </span>
+              <span className="flex items-center gap-1">
+                {onlineUsersCount > 0 && (
+                  <span
+                    title={`${onlineUsersCount} online right now`}
+                    className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-700"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    {onlineUsersCount}
+                  </span>
+                )}
+                <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold shadow-2xs">
+                  {users.length}
+                </span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
                 setActiveTab("subscriptions");
                 setSidebarOpen(false);
               }}
@@ -601,6 +709,8 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                 ? "New Restaurant Verification"
                 : activeTab === "restaurants"
                 ? "All Restaurants"
+                : activeTab === "users"
+                ? "Users & Live Site Visitors"
                 : activeTab === "subscriptions"
                 ? "Monthly Subscriptions"
                 : "Promotions & Sponsor Ads"}
@@ -608,6 +718,19 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab("users")}
+              title="Real-time visitors currently active on your site"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100"
+            >
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+              </span>
+              <span>{liveVisitors.totalOnline} Live Visitors</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setAutoRefresh((prev) => !prev)}
@@ -926,6 +1049,288 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                     )}
                   </div>
                 ))
+              )}
+            </div>
+          )}
+
+          {/* TAB: USERS & REAL-TIME VISITORS */}
+          {activeTab === "users" && (
+            <div className="space-y-5">
+              {/* Live Visitors & Users KPI Cards */}
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                <div className="rounded-2xl border border-emerald-200 bg-white p-4">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-semibold text-emerald-700">
+                      Live Visitors Now
+                    </p>
+                    <span className="relative flex h-2.5 w-2.5">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                    </span>
+                  </div>
+                  <p className="mt-1 text-2xl font-extrabold text-emerald-600">
+                    {liveVisitors.totalOnline}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-zinc-500">
+                    {liveVisitors.loggedInOnline} logged-in •{" "}
+                    {liveVisitors.guestOnline} guests
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-emerald-200/70 bg-white p-4">
+                  <p className="text-xs font-medium text-zinc-500">
+                    Active Logged-In Users
+                  </p>
+                  <p className="mt-1 flex items-center gap-2 text-2xl font-extrabold text-zinc-900">
+                    <span className="h-3 w-3 rounded-full bg-emerald-500" />
+                    <span>{onlineUsersCount}</span>
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-zinc-500">
+                    Active in last 90 seconds
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+                  <p className="text-xs font-medium text-zinc-500">
+                    Total Registered Users
+                  </p>
+                  <p className="mt-1 text-2xl font-extrabold text-zinc-900">
+                    {users.length}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-zinc-500">
+                    WhatsApp &amp; Email accounts
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-rose-200 bg-white p-4">
+                  <p className="text-xs font-medium text-[#E11D48]">
+                    Blocked Users
+                  </p>
+                  <p className="mt-1 text-2xl font-extrabold text-[#E11D48]">
+                    {blockedUsersCount}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-zinc-500">
+                    Cannot login or order
+                  </p>
+                </div>
+              </div>
+
+              {/* Active Pages Breakdown */}
+              {liveVisitors.activePages.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-200/70 bg-emerald-50/50 px-4 py-3 text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-bold text-emerald-800">
+                    <Activity className="h-3.5 w-3.5" />
+                    <span>Live Pages Being Viewed:</span>
+                  </span>
+                  {liveVisitors.activePages.map((pg) => (
+                    <span
+                      key={pg.path}
+                      className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 font-mono text-[11px] font-semibold text-zinc-700"
+                    >
+                      <Eye className="h-3 w-3 text-emerald-600" />
+                      <span>{pg.path}</span>
+                      <strong className="text-emerald-700">({pg.count})</strong>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {/* Search & Filter Controls */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4">
+                <div className="relative min-w-[220px] flex-1">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                  <input
+                    type="search"
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    placeholder="Search user by name, phone, email or address..."
+                    className="w-full rounded-xl border border-zinc-200 py-2 pr-3 pl-9 text-xs outline-none focus:border-[#E11D48] sm:text-sm"
+                  />
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: "all", label: `All (${users.length})` },
+                      { id: "online", label: `Online (${onlineUsersCount})` },
+                      { id: "blocked", label: `Blocked (${blockedUsersCount})` },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setUserFilter(f.id)}
+                      className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                        userFilter === f.id
+                          ? "bg-[#E11D48] text-white"
+                          : "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Users List */}
+              {filteredUsers.length === 0 ? (
+                <div className="rounded-2xl border border-zinc-200 bg-white p-10 text-center text-sm text-zinc-500">
+                  No users match your filter.
+                </div>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {filteredUsers.map((user) => {
+                    const initial = (user.name.trim()[0] || "U").toUpperCase();
+                    return (
+                      <article
+                        key={user.id}
+                        className={`flex flex-col justify-between rounded-2xl border bg-white p-4 shadow-2xs transition ${
+                          user.isBlocked
+                            ? "border-rose-200 bg-rose-50/30"
+                            : user.isOnline
+                            ? "border-emerald-200"
+                            : "border-zinc-200"
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-3">
+                              {/* Avatar with Real-Time Active Green Circle */}
+                              <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-sm font-extrabold text-white">
+                                {initial}
+                                <span
+                                  title={
+                                    user.isOnline
+                                      ? "Active Online Now"
+                                      : "Offline"
+                                  }
+                                  className={`absolute -right-0.5 -bottom-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 border-white ${
+                                    user.isOnline
+                                      ? "bg-emerald-500"
+                                      : "bg-zinc-300"
+                                  }`}
+                                >
+                                  {user.isOnline && (
+                                    <span className="h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                                  )}
+                                </span>
+                              </div>
+                              <div className="min-w-0">
+                                <h3 className="truncate text-sm font-bold text-zinc-900">
+                                  {user.name}
+                                </h3>
+                                <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                                  {user.isOnline ? (
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">
+                                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                      Online Now
+                                    </span>
+                                  ) : (
+                                    <span className="text-[10px] font-medium text-zinc-400">
+                                      {user.lastSeenAt
+                                        ? `Last seen ${new Date(
+                                            user.lastSeenAt
+                                          ).toLocaleString("en-PK", {
+                                            timeZone: "Asia/Karachi",
+                                          })}`
+                                        : "Offline"}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex shrink-0 flex-col items-end gap-1">
+                              {user.isBlocked ? (
+                                <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-[#E11D48]">
+                                  Blocked
+                                </span>
+                              ) : (
+                                <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-bold text-zinc-600">
+                                  {user.loginMethod}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="mt-3 space-y-1.5 rounded-xl bg-zinc-50 p-2.5 text-xs text-zinc-700">
+                            <p className="flex items-center gap-1.5">
+                              <Phone className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                              <span className="font-mono font-semibold">
+                                {user.phone}
+                              </span>
+                            </p>
+                            {user.loginMethod === "Email" && (
+                              <p className="flex items-center gap-1.5 truncate">
+                                <Mail className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                                <span className="truncate">{user.email}</span>
+                              </p>
+                            )}
+                            {user.defaultAddress && (
+                              <p className="flex items-start gap-1.5">
+                                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
+                                <span className="line-clamp-2">
+                                  {user.defaultAddress}
+                                </span>
+                              </p>
+                            )}
+                            <p className="text-[11px] text-zinc-500">
+                              Joined:{" "}
+                              <strong>
+                                {new Date(user.createdAt).toLocaleDateString(
+                                  "en-PK",
+                                  { timeZone: "Asia/Karachi" }
+                                )}
+                              </strong>
+                            </p>
+                          </div>
+
+                          <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-zinc-50 p-2 text-center text-xs">
+                            <div>
+                              <p className="text-[10px] text-zinc-400">Orders</p>
+                              <p className="font-extrabold text-zinc-900">
+                                {user.orderCount}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-[10px] text-zinc-400">
+                                Total Spent
+                              </p>
+                              <p className="font-extrabold text-[#E11D48]">
+                                Rs. {user.totalSpentPkr.toLocaleString()}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 border-t border-zinc-100 pt-3">
+                          <button
+                            type="button"
+                            disabled={busyId === user.id}
+                            onClick={() => void handleToggleBlockUser(user)}
+                            className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition disabled:opacity-50 ${
+                              user.isBlocked
+                                ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                                : "border border-rose-200 bg-rose-50 text-[#E11D48] hover:bg-rose-100"
+                            }`}
+                          >
+                            {user.isBlocked ? (
+                              <>
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                <span>Unblock User</span>
+                              </>
+                            ) : (
+                              <>
+                                <Ban className="h-3.5 w-3.5" />
+                                <span>Block User</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
               )}
             </div>
           )}

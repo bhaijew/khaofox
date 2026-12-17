@@ -234,3 +234,24 @@ CREATE TABLE IF NOT EXISTS otp_verifications (
 
 CREATE INDEX IF NOT EXISTS idx_otp_channel_target_created
   ON otp_verifications (channel, target, created_at DESC);
+
+-- 12. Customer Blocking & Real-Time Presence / Live Site Visitors
+ALTER TABLE customers
+  ADD COLUMN IF NOT EXISTS is_blocked BOOLEAN NOT NULL DEFAULT FALSE;
+
+ALTER TABLE customers
+  ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ;
+
+CREATE INDEX IF NOT EXISTS idx_customers_last_seen
+  ON customers (last_seen_at DESC);
+
+CREATE TABLE IF NOT EXISTS site_visitors (
+  visitor_id VARCHAR(64) PRIMARY KEY,
+  customer_id UUID REFERENCES customers(id) ON DELETE SET NULL,
+  current_path VARCHAR(200) NOT NULL DEFAULT '/',
+  user_agent VARCHAR(200),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_site_visitors_last_seen
+  ON site_visitors (last_seen_at DESC);

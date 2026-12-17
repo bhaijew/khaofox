@@ -2,7 +2,15 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { Download, PlusSquare, Share, X } from "lucide-react";
+import {
+  CheckCircle2,
+  Download,
+  MoreVertical,
+  PlusSquare,
+  Share,
+  Smartphone,
+  X,
+} from "lucide-react";
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -29,7 +37,10 @@ function isStandaloneMode(): boolean {
 function isIosDevice(): boolean {
   if (typeof window === "undefined") return false;
   const ua = window.navigator.userAgent;
-  return /iPad|iPhone|iPod/.test(ua) && !(window as unknown as { MSStream?: unknown }).MSStream;
+  return (
+    /iPad|iPhone|iPod/.test(ua) &&
+    !(window as unknown as { MSStream?: unknown }).MSStream
+  );
 }
 
 function isDismissedRecently(): boolean {
@@ -44,10 +55,65 @@ function isDismissedRecently(): boolean {
   }
 }
 
+export function triggerInstallAppPrompt() {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent("khaofox:open-install"));
+}
+
+export function FooterInstallAppButton() {
+  const [installed, setInstalled] = useState(false);
+
+  useEffect(() => {
+    setInstalled(isStandaloneMode());
+    const onInstalled = () => setInstalled(true);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => window.removeEventListener("appinstalled", onInstalled);
+  }, []);
+
+  if (installed) {
+    return (
+      <div className="mt-4 inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-700">
+        <CheckCircle2 className="h-4 w-4 shrink-0" />
+        <span>Khaofox App Installed</span>
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={triggerInstallAppPrompt}
+      className="mt-4 flex w-full items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-gradient-to-r from-[#E11D48] to-[#BE123C] px-3.5 py-2.5 text-left text-white shadow-sm transition hover:brightness-105 active:scale-[0.99] sm:w-auto sm:min-w-[230px]"
+    >
+      <span className="flex items-center gap-2.5">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-0.5 shadow-2xs">
+          <Image
+            src="/icons/khaofox-app-192.png"
+            alt="Khaofox App"
+            width={36}
+            height={36}
+            className="h-full w-full object-contain"
+          />
+        </span>
+        <span>
+          <span className="block text-xs font-extrabold leading-tight">
+            Install Khaofox App
+          </span>
+          <span className="mt-0.5 block text-[10px] font-medium text-rose-100">
+            1-tap mobile &amp; desktop app
+          </span>
+        </span>
+      </span>
+      <Download className="h-4 w-4 shrink-0 text-white" />
+    </button>
+  );
+}
+
 export function PwaInstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [showIosGuide, setShowIosGuide] = useState(false);
+  const [showManualGuide, setShowManualGuide] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [visible, setVisible] = useState(false);
 
@@ -67,9 +133,12 @@ export function PwaInstallPrompt() {
       return;
     }
 
+    let latestPrompt: BeforeInstallPromptEvent | null = null;
+
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
       const promptEvent = e as BeforeInstallPromptEvent;
+      latestPrompt = promptEvent;
       setDeferredPrompt(promptEvent);
       if (!isDismissedRecently()) {
         setVisible(true);
@@ -77,13 +146,46 @@ export function PwaInstallPrompt() {
     };
 
     const handleAppInstalled = () => {
+      latestPrompt = null;
       setDeferredPrompt(null);
       setVisible(false);
       setShowIosGuide(false);
+      setShowManualGuide(false);
+    };
+
+    const handleManualOpen = async () => {
+      if (isStandaloneMode()) return;
+      if (latestPrompt) {
+        setInstalling(true);
+        try {
+          await latestPrompt.prompt();
+          const choice = await latestPrompt.userChoice;
+          if (choice.outcome === "accepted") {
+            latestPrompt = null;
+            setDeferredPrompt(null);
+            setVisible(false);
+          }
+        } catch {
+          setShowManualGuide(true);
+          setVisible(true);
+        } finally {
+          setInstalling(false);
+        }
+        return;
+      }
+
+      if (isIosDevice()) {
+        setShowIosGuide(true);
+        setShowManualGuide(false);
+      } else {
+        setShowManualGuide(true);
+      }
+      setVisible(true);
     };
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
     window.addEventListener("appinstalled", handleAppInstalled);
+    window.addEventListener("khaofox:open-install", handleManualOpen);
 
     // iOS Safari does not fire beforeinstallprompt; show clean Add-to-Home-Screen guide
     let iosTimer: number | undefined;
@@ -97,12 +199,14 @@ export function PwaInstallPrompt() {
     return () => {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
       window.removeEventListener("appinstalled", handleAppInstalled);
+      window.removeEventListener("khaofox:open-install", handleManualOpen);
       if (iosTimer) window.clearTimeout(iosTimer);
     };
   }, []);
 
   function handleDismiss() {
     setVisible(false);
+    setShowManualGuide(false);
     try {
       window.localStorage.setItem(
         DISMISS_KEY,
@@ -132,7 +236,7 @@ export function PwaInstallPrompt() {
     }
   }
 
-  if (!visible || (!deferredPrompt && !showIosGuide)) {
+  if (!visible || (!deferredPrompt && !showIosGuide && !showManualGuide)) {
     return null;
   }
 
@@ -195,7 +299,7 @@ export function PwaInstallPrompt() {
                   Not now
                 </button>
               </div>
-            ) : (
+            ) : showIosGuide ? (
               <div className="mt-3 space-y-1.5 rounded-xl bg-rose-50/70 px-3 py-2 text-[11px] font-medium text-zinc-700">
                 <p className="flex items-center gap-1.5">
                   <Share className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
@@ -207,6 +311,22 @@ export function PwaInstallPrompt() {
                   <PlusSquare className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
                   <span>
                     2. Tap <strong>Add to Home Screen</strong>
+                  </span>
+                </p>
+              </div>
+            ) : (
+              <div className="mt-3 space-y-1.5 rounded-xl bg-rose-50/70 px-3 py-2 text-[11px] font-medium text-zinc-700">
+                <p className="flex items-center gap-1.5">
+                  <MoreVertical className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
+                  <span>
+                    1. Open browser menu (<strong>⋮</strong>) in Chrome / Edge
+                  </span>
+                </p>
+                <p className="flex items-center gap-1.5">
+                  <Smartphone className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
+                  <span>
+                    2. Tap <strong>Install app</strong> or{" "}
+                    <strong>Add to Home screen</strong>
                   </span>
                 </p>
               </div>

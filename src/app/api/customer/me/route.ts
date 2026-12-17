@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCustomerSession } from "@/lib/customer-auth";
+import { CUSTOMER_COOKIE_NAME, getCustomerSession } from "@/lib/customer-auth";
 import { query } from "@/lib/db";
 
 export interface CustomerPastOrder {
@@ -21,6 +21,30 @@ export async function GET() {
   }
 
   try {
+    const userCheck = await query<{ is_blocked: boolean }>(
+      `UPDATE customers
+       SET last_seen_at = NOW()
+       WHERE id = $1
+       RETURNING is_blocked`,
+      [session.customerId]
+    );
+
+    if (userCheck.rows.length === 0 || userCheck.rows[0].is_blocked) {
+      const blockedRes = NextResponse.json({
+        customer: null,
+        orders: [],
+        blocked: Boolean(userCheck.rows[0]?.is_blocked),
+      });
+      blockedRes.cookies.set(CUSTOMER_COOKIE_NAME, "", {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 0,
+      });
+      return blockedRes;
+    }
+
     const result = await query<{
       id: string;
       order_code: string;

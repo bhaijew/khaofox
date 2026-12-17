@@ -196,6 +196,26 @@ export async function POST(request: Request) {
   const orderCode = generateOrderCode();
   const customerSession = await getCustomerSession();
 
+  // Reject orders from blocked customers (by logged-in session OR blocked phone number)
+  const phoneLast10 = customerPhone.replace(/\D/g, "").slice(-10);
+  const blockedCheck = await client.query<{ id: string }>(
+    `SELECT id FROM customers
+     WHERE is_blocked = TRUE
+       AND (
+         ($1::uuid IS NOT NULL AND id = $1::uuid)
+         OR ($2 <> '' AND RIGHT(REGEXP_REPLACE(phone, '\\D', '', 'g'), 10) = $2)
+       )
+     LIMIT 1`,
+    [customerSession?.customerId ?? null, phoneLast10]
+  );
+  if (blockedCheck.rows.length > 0) {
+    client.release();
+    return NextResponse.json(
+      { error: "Your account has been blocked from placing orders on Khaofox." },
+      { status: 403 }
+    );
+  }
+
   try {
     await client.query("BEGIN");
 

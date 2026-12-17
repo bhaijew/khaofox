@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
+import { SitePresenceTracker } from "@/components/SitePresenceTracker";
 import { getSiteUrl, SEO_KEYWORDS, SITE_NAME, SITE_TAGLINE } from "@/lib/seo";
 import "./globals.css";
 
@@ -134,6 +135,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdGraph) }}
         />
         {children}
+        <SitePresenceTracker />
         <PwaInstallPrompt />
       </body>
     </html>

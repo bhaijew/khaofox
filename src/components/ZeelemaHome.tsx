@@ -27,6 +27,7 @@ import {
   X,
 } from "lucide-react";
 import type { CustomerPastOrder } from "@/app/api/customer/me/route";
+import { FooterInstallAppButton } from "@/components/PwaInstallPrompt";
 import type { AreaOption, PublicRestaurant } from "@/lib/restaurants";
 import {
   computeEffectiveIsOpen,
@@ -468,8 +469,18 @@ export function ZeelemaHome({
       .catch(() => {
         // Ignore
       });
+    const handleBlocked = () => {
+      if (!active) return;
+      setCustomerUser(null);
+      setPastOrders([]);
+      setOrdersModalOpen(false);
+      setProfileModalOpen(false);
+    };
+    window.addEventListener("khaofox:user-blocked", handleBlocked);
+
     return () => {
       active = false;
+      window.removeEventListener("khaofox:user-blocked", handleBlocked);
     };
   }, []);
 
@@ -1310,6 +1321,7 @@ export function ZeelemaHome({
               <p className="mt-2 text-xs leading-relaxed text-zinc-500">
                 {t.footerAbout}
               </p>
+              <FooterInstallAppButton />
             </div>
 
             <div>

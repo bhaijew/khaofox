@@ -103,8 +103,9 @@ export async function POST(request: Request) {
       phone: string;
       email: string;
       default_address: string | null;
+      is_blocked: boolean;
     }>(
-      `SELECT id, name, phone, email, default_address
+      `SELECT id, name, phone, email, default_address, is_blocked
        FROM customers
        WHERE RIGHT(REGEXP_REPLACE(phone, '\\D', '', 'g'), 10) = $1
        LIMIT 1`,
@@ -120,6 +121,17 @@ export async function POST(request: Request) {
         phone: target,
       });
     }
+
+    if (customer.is_blocked) {
+      return NextResponse.json(
+        { error: "Your account has been blocked by Khaofox Admin." },
+        { status: 403 }
+      );
+    }
+
+    await query(`UPDATE customers SET last_seen_at = NOW() WHERE id = $1`, [
+      customer.id,
+    ]);
 
     const token = signCustomerToken({
       customerId: customer.id,
