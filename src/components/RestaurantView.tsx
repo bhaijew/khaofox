@@ -98,7 +98,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   const [promoError, setPromoError] = useState<string | null>(null);
   const [applyingPromo, setApplyingPromo] = useState(false);
   const [addonsExtraByItem, setAddonsExtraByItem] = useState<
-    Record<string, { summary: string; extraPkr: number }>
+    Record<string, { summary: string; extraPkr: number; addonNames: string[] }>
   >({});
   const [selectedProduct, setSelectedProduct] = useState<MenuItem | null>(null);
   const [modalQuantity, setModalQuantity] = useState(1);
@@ -554,6 +554,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     const chosen = Object.values(selectedAddons);
     const extraPkr = chosen.reduce((sum, o) => sum + o.pricePkr, 0);
     const summary = chosen.map((o) => o.name).join(", ");
+    const addonNames = chosen.map((o) => o.name);
 
     setCart((prev) => ({
       ...prev,
@@ -565,7 +566,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     if (summary) {
       setAddonsExtraByItem((prev) => ({
         ...prev,
-        [selectedProduct.id]: { summary, extraPkr },
+        [selectedProduct.id]: { summary, extraPkr, addonNames },
       }));
     }
     setSelectedProduct(null);
@@ -578,6 +579,12 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       if (nextQty <= 0) {
         const copy = { ...prev };
         delete copy[itemId];
+        setAddonsExtraByItem((prevAddons) => {
+          if (!prevAddons[itemId]) return prevAddons;
+          const nextAddons = { ...prevAddons };
+          delete nextAddons[itemId];
+          return nextAddons;
+        });
         return copy;
       }
       return { ...prev, [itemId]: Math.min(50, nextQty) };
@@ -674,6 +681,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
           items: cartItems.map((item) => ({
             menuItemId: item.id,
             quantity: item.quantity,
+            selectedAddons: addonsExtraByItem[item.id]?.addonNames ?? [],
           })),
         }),
       });
@@ -694,6 +702,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
         totalPkr: data.totalPkr ?? totalPkr,
       });
       setCart({});
+      setAddonsExtraByItem({});
       setAppliedPromo(null);
       setPromoInput("");
     } catch {

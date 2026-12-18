@@ -293,3 +293,57 @@ ALTER TABLE orders
   ADD COLUMN IF NOT EXISTS packaging_fee_pkr INTEGER NOT NULL DEFAULT 0 CHECK (packaging_fee_pkr >= 0),
   ADD COLUMN IF NOT EXISTS distance_km NUMERIC(5,1),
   ADD COLUMN IF NOT EXISTS cancel_reason VARCHAR(200);
+
+-- 15. Production Performance Indexes (Orders, Checkout, Auth, Promo, Menu, Admin)
+CREATE INDEX IF NOT EXISTS idx_orders_customer_created
+  ON orders (customer_id, created_at DESC)
+  WHERE customer_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_orders_upper_code
+  ON orders (UPPER(order_code));
+
+CREATE INDEX IF NOT EXISTS idx_orders_created_at_desc
+  ON orders (created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_order_items_menu_item_id
+  ON order_items (menu_item_id)
+  WHERE menu_item_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_customers_lower_email
+  ON customers (LOWER(email));
+
+CREATE INDEX IF NOT EXISTS idx_customers_phone_last10
+  ON customers (RIGHT(REGEXP_REPLACE(phone, '\D', '', 'g'), 10));
+
+CREATE INDEX IF NOT EXISTS idx_customers_blocked_phone
+  ON customers (RIGHT(REGEXP_REPLACE(phone, '\D', '', 'g'), 10))
+  WHERE is_blocked = TRUE;
+
+CREATE INDEX IF NOT EXISTS idx_restaurant_users_lower_email
+  ON restaurant_users (LOWER(email));
+
+CREATE INDEX IF NOT EXISTS idx_promo_codes_active_lookup
+  ON promo_codes (code, restaurant_id)
+  WHERE is_active = TRUE;
+
+CREATE INDEX IF NOT EXISTS idx_menu_items_active_sort
+  ON menu_items (restaurant_id, is_deal DESC, category, name)
+  WHERE is_available = TRUE;
+
+CREATE INDEX IF NOT EXISTS idx_restaurants_active_slug
+  ON restaurants (slug)
+  WHERE is_active = TRUE;
+
+CREATE INDEX IF NOT EXISTS idx_deletion_requests_pending
+  ON deletion_requests (status, created_at DESC)
+  WHERE status = 'pending';
+
+CREATE INDEX IF NOT EXISTS idx_subscription_requests_status
+  ON subscription_requests (status, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_promotion_requests_status
+  ON promotion_requests (status, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_otp_verified_lookup
+  ON otp_verifications (channel, target, verified_at DESC)
+  WHERE verified_at IS NOT NULL;

@@ -45,10 +45,12 @@ function createPool(): Pool {
 
   const pool = new Pool({
     connectionString,
+    application_name: "khaofox-web",
     max: maxConnections,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 15_000,
     query_timeout: 25_000,
+    statement_timeout: 20_000,
     keepAlive: true,
     ssl: resolveSslConfig(rawConnectionString),
   });

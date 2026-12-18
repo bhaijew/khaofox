@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { getRestaurantBySlugLive } from "@/lib/restaurants";
+import { getRestaurantMenuSnapshotCached } from "@/lib/restaurants";
 
 export async function GET(
   _request: Request,
   context: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await context.params;
-  const restaurant = await getRestaurantBySlugLive(slug);
+  const restaurant = await getRestaurantMenuSnapshotCached(slug);
 
   if (!restaurant) {
     return NextResponse.json({ error: "Restaurant not found." }, { status: 404 });
@@ -34,7 +34,7 @@ export async function GET(
     },
     {
       headers: {
-        "Cache-Control": "no-store, no-cache, must-revalidate",
+        "Cache-Control": "public, s-maxage=5, stale-while-revalidate=15",
       },
     }
   );

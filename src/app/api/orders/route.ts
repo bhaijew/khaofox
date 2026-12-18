@@ -3,8 +3,17 @@ import { after, NextResponse } from "next/server";
 import { getCustomerSession } from "@/lib/customer-auth";
 import { getPool } from "@/lib/db";
 import { calculateDeliveryPricing } from "@/lib/delivery-pricing";
-import { getRestaurantBySlugLive } from "@/lib/restaurants";
-import { formatStoreHours } from "@/lib/store-hours";
+import {
+  normalizeAddonsConfig,
+  type ProductAddonsConfig,
+} from "@/lib/restaurants";
+import {
+  computeEffectiveIsOpen,
+  DEFAULT_CLOSING_TIME,
+  DEFAULT_OPENING_TIME,
+  formatStoreHours,
+  normalizeTimeHHMM,
+} from "@/lib/store-hours";
 import { sendWhatsAppMessage } from "@/lib/whatsapp";
 
 function resolveSiteUrl(request: Request): string {
@@ -23,6 +32,7 @@ function resolveSiteUrl(request: Request): string {
 interface OrderItemInput {
   menuItemId: string;
   quantity: number;
+  selectedAddons: string[];
 }
 
 interface CreateOrderBody {
@@ -119,165 +129,302 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+    const rawAddons = Array.isArray((raw as { selectedAddons?: unknown }).selectedAddons)
+      ? ((raw as { selectedAddons: unknown[] }).selectedAddons)
+          .filter((a): a is string => typeof a === "string" && a.trim().length > 0)
+          .map((a) => a.trim().slice(0, 80))
+          .slice(0, 20)
+      : [];
+
     parsedItems.push({
       menuItemId: (raw as OrderItemInput).menuItemId,
       quantity: (raw as OrderItemInput).quantity,
+      selectedAddons: rawAddons,
     });
   }
 
-  const restaurant = await getRestaurantBySlugLive(restaurantSlug);
-  if (!restaurant) {
-    return NextResponse.json({ error: "Restaurant not found." }, { status: 404 });
-  }
-  if (!restaurant.isOpen) {
-    const hours = formatStoreHours(
-      restaurant.openingTime,
-      restaurant.closingTime
-    );
-    return NextResponse.json(
-      {
-        error: `This restaurant is currently closed for new orders. Timings: ${hours}.`,
-      },
-      { status: 400 }
-    );
+  const safeSlug = restaurantSlug.toLowerCase();
+  if (!/^[a-z0-9-]+$/.test(safeSlug)) {
+    return NextResponse.json({ error: "Invalid restaurant." }, { status: 400 });
   }
 
-  const menuMap = new Map(restaurant.menuItems.map((m) => [m.id, m]));
-  let subtotalPkr = 0;
-  const resolvedItems: Array<{
-    menuItemId: string;
-    name: string;
-    unitPricePkr: number;
-    quantity: number;
-  }> = [];
-
-  for (const item of parsedItems) {
-    const menu = menuMap.get(item.menuItemId);
-    if (!menu || !menu.isAvailable) {
-      return NextResponse.json(
-        { error: "One or more selected items are unavailable." },
-        { status: 400 }
-      );
-    }
-    subtotalPkr += menu.pricePkr * item.quantity;
-    resolvedItems.push({
-      menuItemId: menu.id,
-      name: menu.name,
-      unitPricePkr: menu.pricePkr,
-      quantity: item.quantity,
-    });
-  }
-
-  if (orderType === "delivery" && !restaurant.deliveryEnabled) {
-    return NextResponse.json(
-      { error: "Delivery is currently turned off by this restaurant. Please choose Self-Pickup." },
-      { status: 400 }
-    );
-  }
-  if (orderType === "pickup" && !restaurant.pickupEnabled) {
-    return NextResponse.json(
-      { error: "Self-Pickup is currently unavailable for this restaurant. Please choose Delivery." },
-      { status: 400 }
-    );
-  }
-
-  if (orderType === "delivery" && restaurant.minOrderPkr > 0 && subtotalPkr < restaurant.minOrderPkr) {
-    return NextResponse.json(
-      { error: `Minimum order for delivery is Rs. ${restaurant.minOrderPkr.toLocaleString()}.` },
-      { status: 400 }
-    );
-  }
-
-  const pricing = calculateDeliveryPricing({
-    orderType,
-    subtotalPkr,
-    deliveryFeePkr: restaurant.deliveryFeePkr,
-    freeDeliveryMinPkr: restaurant.freeDeliveryMinPkr,
-    distancePricingEnabled: restaurant.distancePricingEnabled,
-    baseDeliveryKm: restaurant.baseDeliveryKm,
-    perKmFeePkr: restaurant.perKmFeePkr,
-    maxDeliveryKm: restaurant.maxDeliveryKm,
-    packagingFeePkr: restaurant.packagingFeePkr,
-    restaurantLat: restaurant.latitude,
-    restaurantLng: restaurant.longitude,
-    customerLat,
-    customerLng,
-  });
-
-  if (pricing.outOfRange) {
-    return NextResponse.json(
-      {
-        error: `Your location is ~${pricing.distanceKm} km away, which exceeds this restaurant's ${restaurant.maxDeliveryKm} km delivery radius.`,
-      },
-      { status: 400 }
-    );
-  }
-
-  const deliveryFeePkr = pricing.finalDeliveryFeePkr;
-  const packagingFeePkr = pricing.packagingFeePkr;
-  const distanceKm = pricing.distanceKm;
+  const customerSession = await getCustomerSession();
   const pool = getPool();
   const client = await pool.connect();
 
-  let appliedPromoCode: string | null = null;
-  let discountPkr = 0;
-
-  if (promoCode) {
-    const promoRes = await client.query<{
-      code: string;
-      discount_type: "flat" | "percent";
-      discount_value: number;
-      min_order_pkr: number;
-    }>(
-      `SELECT code, discount_type, discount_value, min_order_pkr
-       FROM promo_codes
-       WHERE (restaurant_id = $1 OR restaurant_id IS NULL)
-         AND code = $2
-         AND is_active = TRUE
-         AND (expires_at IS NULL OR expires_at > NOW())
-       ORDER BY restaurant_id NULLS LAST
-       LIMIT 1`,
-      [restaurant.id, promoCode]
-    );
-    const promo = promoRes.rows[0];
-    if (promo && subtotalPkr >= promo.min_order_pkr) {
-      appliedPromoCode = promo.code;
-      discountPkr =
-        promo.discount_type === "percent"
-          ? Math.min(subtotalPkr, Math.round((subtotalPkr * promo.discount_value) / 100))
-          : Math.min(subtotalPkr, promo.discount_value);
-    }
-  }
-
-  const totalPkr = Math.max(
-    0,
-    subtotalPkr + deliveryFeePkr + packagingFeePkr - discountPkr
-  );
-  const orderCode = generateOrderCode();
-  const customerSession = await getCustomerSession();
-
-  // Reject orders from blocked customers (by logged-in session OR blocked phone number)
-  const phoneLast10 = customerPhone.replace(/\D/g, "").slice(-10);
-  const blockedCheck = await client.query<{ id: string }>(
-    `SELECT id FROM customers
-     WHERE is_blocked = TRUE
-       AND (
-         ($1::uuid IS NOT NULL AND id = $1::uuid)
-         OR ($2 <> '' AND RIGHT(REGEXP_REPLACE(phone, '\\D', '', 'g'), 10) = $2)
-       )
-     LIMIT 1`,
-    [customerSession?.customerId ?? null, phoneLast10]
-  );
-  if (blockedCheck.rows.length > 0) {
-    client.release();
-    return NextResponse.json(
-      { error: "Your account has been blocked from placing orders on Khaofox." },
-      { status: 403 }
-    );
-  }
-
   try {
     await client.query("BEGIN");
+
+    // 100% LIVE DATABASE READ (zero cache): fetch authoritative restaurant settings & prices
+    const restRes = await client.query<{
+      id: string;
+      name: string;
+      slug: string;
+      phone: string | null;
+      delivery_fee_pkr: number;
+      min_order_pkr: number;
+      free_delivery_min_pkr: number | null;
+      distance_pricing_enabled: boolean | null;
+      base_delivery_km: string | number | null;
+      per_km_fee_pkr: number | null;
+      max_delivery_km: string | number | null;
+      delivery_enabled: boolean | null;
+      pickup_enabled: boolean | null;
+      packaging_fee_pkr: number | null;
+      latitude: number | null;
+      longitude: number | null;
+      is_open: boolean;
+      opening_time: string | null;
+      closing_time: string | null;
+      enforce_schedule: boolean | null;
+    }>(
+      `SELECT
+         r.id,
+         r.name,
+         r.slug,
+         r.phone,
+         r.delivery_fee_pkr,
+         r.min_order_pkr,
+         r.free_delivery_min_pkr,
+         r.distance_pricing_enabled,
+         r.base_delivery_km,
+         r.per_km_fee_pkr,
+         r.max_delivery_km,
+         r.delivery_enabled,
+         r.pickup_enabled,
+         r.packaging_fee_pkr,
+         r.latitude,
+         r.longitude,
+         r.is_open,
+         r.opening_time,
+         r.closing_time,
+         r.enforce_schedule
+       FROM restaurants r
+       INNER JOIN areas a ON a.id = r.area_id
+       WHERE r.slug = $1 AND r.is_active = TRUE AND a.is_active = TRUE
+       LIMIT 1`,
+      [safeSlug]
+    );
+
+    const restRow = restRes.rows[0];
+    if (!restRow) {
+      await client.query("ROLLBACK");
+      return NextResponse.json({ error: "Restaurant not found." }, { status: 404 });
+    }
+
+    const openingTime = normalizeTimeHHMM(restRow.opening_time, DEFAULT_OPENING_TIME);
+    const closingTime = normalizeTimeHHMM(restRow.closing_time, DEFAULT_CLOSING_TIME);
+    const effectiveIsOpen = computeEffectiveIsOpen({
+      manualIsOpen: restRow.is_open ?? true,
+      openingTime,
+      closingTime,
+      enforceSchedule: Boolean(restRow.enforce_schedule),
+    });
+
+    if (!effectiveIsOpen) {
+      await client.query("ROLLBACK");
+      const hours = formatStoreHours(openingTime, closingTime);
+      return NextResponse.json(
+        {
+          error: `This restaurant is currently closed for new orders. Timings: ${hours}.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    const deliveryEnabled = restRow.delivery_enabled ?? true;
+    const pickupEnabled = restRow.pickup_enabled ?? true;
+    if (orderType === "delivery" && !deliveryEnabled) {
+      await client.query("ROLLBACK");
+      return NextResponse.json(
+        { error: "Delivery is currently turned off by this restaurant. Please choose Self-Pickup." },
+        { status: 400 }
+      );
+    }
+    if (orderType === "pickup" && !pickupEnabled) {
+      await client.query("ROLLBACK");
+      return NextResponse.json(
+        { error: "Self-Pickup is currently unavailable for this restaurant. Please choose Delivery." },
+        { status: 400 }
+      );
+    }
+
+    // Reject orders from blocked customers (indexed partial lookup)
+    const phoneLast10 = customerPhone.replace(/\D/g, "").slice(-10);
+    const blockedCheck = await client.query<{ id: string }>(
+      `SELECT id FROM customers
+       WHERE is_blocked = TRUE
+         AND (
+           ($1::uuid IS NOT NULL AND id = $1::uuid)
+           OR ($2 <> '' AND RIGHT(REGEXP_REPLACE(phone, '\\D', '', 'g'), 10) = $2)
+         )
+       LIMIT 1`,
+      [customerSession?.customerId ?? null, phoneLast10]
+    );
+    if (blockedCheck.rows.length > 0) {
+      await client.query("ROLLBACK");
+      return NextResponse.json(
+        { error: "Your account has been blocked from placing orders on Khaofox." },
+        { status: 403 }
+      );
+    }
+
+    // 100% LIVE DATABASE MENU & ADDON PRICES (never trust any client-supplied price)
+    const requestedIds = Array.from(new Set(parsedItems.map((i) => i.menuItemId)));
+    const menuRes = await client.query<{
+      id: string;
+      name: string;
+      price_pkr: number;
+      addons_config: Partial<ProductAddonsConfig> | null;
+      is_available: boolean;
+    }>(
+      `SELECT id, name, price_pkr, addons_config, is_available
+       FROM menu_items
+       WHERE restaurant_id = $1 AND id = ANY($2::uuid[])`,
+      [restRow.id, requestedIds]
+    );
+
+    const menuMap = new Map(menuRes.rows.map((m) => [m.id, m]));
+    let subtotalPkr = 0;
+    const resolvedItems: Array<{
+      menuItemId: string;
+      name: string;
+      unitPricePkr: number;
+      quantity: number;
+    }> = [];
+
+    for (const item of parsedItems) {
+      const dbMenu = menuMap.get(item.menuItemId);
+      if (!dbMenu || !dbMenu.is_available) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          { error: "One or more selected items are unavailable." },
+          { status: 400 }
+        );
+      }
+
+      // Verify selected addons strictly against DB addons_config prices
+      let addonsUnitPricePkr = 0;
+      const matchedAddonNames: string[] = [];
+      if (item.selectedAddons.length > 0) {
+        const cfg = normalizeAddonsConfig(dbMenu.addons_config);
+        const allDbAddons = [
+          ...cfg.toppings,
+          ...cfg.veggies,
+          ...cfg.baseSauces,
+          ...cfg.frequentlyBought,
+        ];
+        const addonLookup = new Map<string, { name: string; pricePkr: number }>();
+        for (const opt of allDbAddons) {
+          addonLookup.set(opt.name.toLowerCase(), opt);
+        }
+        const usedKeys = new Set<string>();
+        for (const rawAddonName of item.selectedAddons) {
+          const normalizedName = rawAddonName.includes(":")
+            ? rawAddonName.split(":").slice(1).join(":").trim().toLowerCase()
+            : rawAddonName.toLowerCase();
+          if (usedKeys.has(normalizedName)) continue;
+          const dbOpt = addonLookup.get(normalizedName);
+          if (dbOpt) {
+            usedKeys.add(normalizedName);
+            addonsUnitPricePkr += dbOpt.pricePkr;
+            matchedAddonNames.push(dbOpt.name);
+          }
+        }
+      }
+
+      const verifiedUnitPricePkr = dbMenu.price_pkr + addonsUnitPricePkr;
+      const itemLabel =
+        matchedAddonNames.length > 0
+          ? `${dbMenu.name} (+${matchedAddonNames.join(", ")})`.slice(0, 150)
+          : dbMenu.name;
+
+      subtotalPkr += verifiedUnitPricePkr * item.quantity;
+      resolvedItems.push({
+        menuItemId: dbMenu.id,
+        name: itemLabel,
+        unitPricePkr: verifiedUnitPricePkr,
+        quantity: item.quantity,
+      });
+    }
+
+    const minOrderPkr = restRow.min_order_pkr ?? 0;
+    if (orderType === "delivery" && minOrderPkr > 0 && subtotalPkr < minOrderPkr) {
+      await client.query("ROLLBACK");
+      return NextResponse.json(
+        { error: `Minimum order for delivery is Rs. ${minOrderPkr.toLocaleString()}.` },
+        { status: 400 }
+      );
+    }
+
+    const maxDeliveryKm = Number(restRow.max_delivery_km ?? 0);
+    const pricing = calculateDeliveryPricing({
+      orderType,
+      subtotalPkr,
+      deliveryFeePkr: restRow.delivery_fee_pkr ?? 0,
+      freeDeliveryMinPkr: restRow.free_delivery_min_pkr ?? 0,
+      distancePricingEnabled: Boolean(restRow.distance_pricing_enabled),
+      baseDeliveryKm: Number(restRow.base_delivery_km ?? 3),
+      perKmFeePkr: restRow.per_km_fee_pkr ?? 0,
+      maxDeliveryKm,
+      packagingFeePkr: restRow.packaging_fee_pkr ?? 0,
+      restaurantLat: restRow.latitude ?? null,
+      restaurantLng: restRow.longitude ?? null,
+      customerLat,
+      customerLng,
+    });
+
+    if (pricing.outOfRange) {
+      await client.query("ROLLBACK");
+      return NextResponse.json(
+        {
+          error: `Your location is ~${pricing.distanceKm} km away, which exceeds this restaurant's ${maxDeliveryKm} km delivery radius.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    const deliveryFeePkr = pricing.finalDeliveryFeePkr;
+    const packagingFeePkr = pricing.packagingFeePkr;
+    const distanceKm = pricing.distanceKm;
+
+    let appliedPromoCode: string | null = null;
+    let discountPkr = 0;
+
+    if (promoCode) {
+      const promoRes = await client.query<{
+        code: string;
+        discount_type: "flat" | "percent";
+        discount_value: number;
+        min_order_pkr: number;
+      }>(
+        `SELECT code, discount_type, discount_value, min_order_pkr
+         FROM promo_codes
+         WHERE (restaurant_id = $1 OR restaurant_id IS NULL)
+           AND code = $2
+           AND is_active = TRUE
+           AND (expires_at IS NULL OR expires_at > NOW())
+         ORDER BY restaurant_id NULLS LAST
+         LIMIT 1`,
+        [restRow.id, promoCode]
+      );
+      const promo = promoRes.rows[0];
+      if (promo && subtotalPkr >= promo.min_order_pkr) {
+        appliedPromoCode = promo.code;
+        discountPkr =
+          promo.discount_type === "percent"
+            ? Math.min(subtotalPkr, Math.round((subtotalPkr * promo.discount_value) / 100))
+            : Math.min(subtotalPkr, promo.discount_value);
+      }
+    }
+
+    const totalPkr = Math.max(
+      0,
+      subtotalPkr + deliveryFeePkr + packagingFeePkr - discountPkr
+    );
+    const orderCode = generateOrderCode();
+    const restaurant = { id: restRow.id, name: restRow.name };
+    const restaurantPhone = restRow.phone?.trim() || "";
 
     const orderResult = await client.query<{ id: string }>(
       `INSERT INTO orders (
@@ -328,12 +475,6 @@ export async function POST(request: Request) {
         [orderId, item.menuItemId, item.name, item.unitPricePkr, item.quantity]
       );
     }
-
-    const restPhoneRes = await client.query<{ phone: string | null }>(
-      `SELECT phone FROM restaurants WHERE id = $1 LIMIT 1`,
-      [restaurant.id]
-    );
-    const restaurantPhone = restPhoneRes.rows[0]?.phone?.trim() || "";
 
     await client.query("COMMIT");
 
@@ -431,6 +572,10 @@ export async function POST(request: Request) {
         ok: true,
         mode: "postgres",
         orderCode,
+        subtotalPkr,
+        deliveryFeePkr,
+        packagingFeePkr,
+        discountPkr,
         totalPkr,
         status: "pending",
       },

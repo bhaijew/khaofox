@@ -11,7 +11,7 @@ export async function GET(request: Request) {
       { restaurants, serverTime: new Date().toISOString() },
       {
         headers: {
-          "Cache-Control": "no-store, no-cache, must-revalidate",
+          "Cache-Control": "public, s-maxage=3, stale-while-revalidate=10",
         },
       }
     );

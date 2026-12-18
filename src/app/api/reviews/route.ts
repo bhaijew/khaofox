@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getPool, query } from "@/lib/db";
+import { invalidateRestaurantCache } from "@/lib/restaurants";
 
 export interface RestaurantReview {
   id: string;
@@ -7,6 +8,43 @@ export interface RestaurantReview {
   rating: number;
   comment: string | null;
   createdAt: string;
+}
+
+const REVIEWS_FRESH_TTL_MS = 30_000;
+const REVIEWS_STALE_TTL_MS = 180_000;
+
+const reviewsGlobal = globalThis as unknown as {
+  zeelemaReviewsCache?: Map<
+    string,
+    { data: RestaurantReview[]; freshUntil: number; staleUntil: number }
+  >;
+  zeelemaReviewsInFlight?: Map<string, Promise<RestaurantReview[]>>;
+};
+
+async function fetchReviewsFromDb(slug: string): Promise<RestaurantReview[]> {
+  const result = await query<{
+    id: string;
+    customer_name: string;
+    rating: number;
+    comment: string | null;
+    created_at: string;
+  }>(
+    `SELECT rv.id, rv.customer_name, rv.rating, rv.comment, rv.created_at::text AS created_at
+     FROM reviews rv
+     INNER JOIN restaurants r ON r.id = rv.restaurant_id
+     WHERE r.slug = $1 AND r.is_active = TRUE
+     ORDER BY rv.created_at DESC
+     LIMIT 30`,
+    [slug]
+  );
+
+  return result.rows.map((r) => ({
+    id: r.id,
+    customerName: r.customer_name,
+    rating: r.rating,
+    comment: r.comment,
+    createdAt: r.created_at,
+  }));
 }
 
 export async function GET(request: Request) {
@@ -17,32 +55,58 @@ export async function GET(request: Request) {
     return NextResponse.json({ reviews: [] });
   }
 
-  try {
-    const result = await query<{
-      id: string;
-      customer_name: string;
-      rating: number;
-      comment: string | null;
-      created_at: string;
-    }>(
-      `SELECT rv.id, rv.customer_name, rv.rating, rv.comment, rv.created_at::text AS created_at
-       FROM reviews rv
-       INNER JOIN restaurants r ON r.id = rv.restaurant_id
-       WHERE r.slug = $1 AND r.is_active = TRUE
-       ORDER BY rv.created_at DESC
-       LIMIT 30`,
-      [slug]
-    );
+  if (!reviewsGlobal.zeelemaReviewsCache) {
+    reviewsGlobal.zeelemaReviewsCache = new Map();
+  }
+  if (!reviewsGlobal.zeelemaReviewsInFlight) {
+    reviewsGlobal.zeelemaReviewsInFlight = new Map();
+  }
 
-    return NextResponse.json({
-      reviews: result.rows.map((r) => ({
-        id: r.id,
-        customerName: r.customer_name,
-        rating: r.rating,
-        comment: r.comment,
-        createdAt: r.created_at,
-      })),
-    });
+  const cache = reviewsGlobal.zeelemaReviewsCache;
+  const inFlight = reviewsGlobal.zeelemaReviewsInFlight;
+  const now = Date.now();
+  const cached = cache.get(slug);
+
+  const refresh = () => {
+    const existing = inFlight.get(slug);
+    if (existing) return existing;
+    const p = fetchReviewsFromDb(slug)
+      .then((rows) => {
+        if (cache.size >= 300) cache.clear();
+        const t = Date.now();
+        cache.set(slug, {
+          data: rows,
+          freshUntil: t + REVIEWS_FRESH_TTL_MS,
+          staleUntil: t + REVIEWS_STALE_TTL_MS,
+        });
+        return rows;
+      })
+      .finally(() => {
+        inFlight.delete(slug);
+      });
+    inFlight.set(slug, p);
+    return p;
+  };
+
+  try {
+    if (cached && now < cached.freshUntil) {
+      return NextResponse.json(
+        { reviews: cached.data },
+        { headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=60" } }
+      );
+    }
+    if (cached && now < cached.staleUntil) {
+      void refresh().catch(() => {});
+      return NextResponse.json(
+        { reviews: cached.data },
+        { headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=60" } }
+      );
+    }
+    const reviews = await refresh();
+    return NextResponse.json(
+      { reviews },
+      { headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=60" } }
+    );
   } catch {
     return NextResponse.json({ reviews: [] });
   }
@@ -132,6 +196,9 @@ export async function POST(request: Request) {
     );
 
     await client.query("COMMIT");
+
+    reviewsGlobal.zeelemaReviewsCache?.delete(restaurantSlug);
+    invalidateRestaurantCache(restaurantSlug);
 
     const row = insertRes.rows[0];
     return NextResponse.json(

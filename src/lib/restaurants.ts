@@ -15,6 +15,10 @@ interface CacheEntry<T> {
 
 const FRESH_TTL_MS = 30_000;
 const STALE_TTL_MS = 300_000;
+const MENU_POLL_FRESH_TTL_MS = 10_000;
+const STATUS_FRESH_TTL_MS = 5_000;
+const STATUS_STALE_TTL_MS = 20_000;
+const MAX_SLUG_CACHE_ENTRIES = 300;
 
 const globalCache = globalThis as unknown as {
   zeelemaPublicRestaurantsCache?: CacheEntry<{
@@ -26,10 +30,14 @@ const globalCache = globalThis as unknown as {
     areas: AreaOption[];
   }>;
   zeelemaRestaurantDetailCache?: Map<string, CacheEntry<RestaurantDetail | null>>;
+  zeelemaRestaurantDetailInFlight?: Map<string, Promise<RestaurantDetail | null>>;
+  zeelemaStatusSnapshotCache?: Map<string, CacheEntry<RestaurantStatusSnapshot[]>>;
+  zeelemaStatusSnapshotInFlight?: Map<string, Promise<RestaurantStatusSnapshot[]>>;
 };
 
 export function invalidateRestaurantCache(slug?: string) {
   globalCache.zeelemaPublicRestaurantsCache = undefined;
+  globalCache.zeelemaStatusSnapshotCache?.clear();
   if (slug && globalCache.zeelemaRestaurantDetailCache) {
     globalCache.zeelemaRestaurantDetailCache.delete(slug.trim().toLowerCase());
   } else {
@@ -514,92 +522,159 @@ export interface RestaurantStatusSnapshot {
 }
 
 export async function getRestaurantsStatusSnapshot(
-  slug?: string
+  slug?: string,
+  options?: { bypassCache?: boolean }
 ): Promise<RestaurantStatusSnapshot[]> {
   const safeSlug = slug?.trim().toLowerCase();
   const hasSlug = Boolean(safeSlug && /^[a-z0-9-]+$/.test(safeSlug));
-  const result = await query<{
-    id: string;
-    slug: string;
-    is_open: boolean;
-    opening_time: string | null;
-    closing_time: string | null;
-    enforce_schedule: boolean | null;
-    busy_mode: boolean | null;
-    busy_extra_mins: number | null;
-    delivery_enabled: boolean | null;
-    pickup_enabled: boolean | null;
-    updated_at: string;
-  }>(
-    hasSlug
-      ? `SELECT id, slug, is_open, opening_time, closing_time, enforce_schedule, busy_mode, busy_extra_mins, delivery_enabled, pickup_enabled, updated_at::text AS updated_at
-         FROM restaurants
-         WHERE slug = $1 AND is_active = TRUE
-         LIMIT 1`
-      : `SELECT id, slug, is_open, opening_time, closing_time, enforce_schedule, busy_mode, busy_extra_mins, delivery_enabled, pickup_enabled, updated_at::text AS updated_at
-         FROM restaurants
-         WHERE is_active = TRUE`,
-    hasSlug ? [safeSlug] : []
-  );
+  const cacheKey = hasSlug ? `slug:${safeSlug}` : "all";
 
-  return result.rows.map((row) => {
-    const openingTime = normalizeTimeHHMM(row.opening_time, DEFAULT_OPENING_TIME);
-    const closingTime = normalizeTimeHHMM(row.closing_time, DEFAULT_CLOSING_TIME);
-    const manualIsOpen = row.is_open ?? true;
-    const enforceSchedule = Boolean(row.enforce_schedule);
-    return {
-      id: row.id,
-      slug: row.slug,
-      manualIsOpen,
-      openingTime,
-      closingTime,
-      enforceSchedule,
-      busyMode: Boolean(row.busy_mode),
-      busyExtraMins: row.busy_extra_mins ?? 15,
-      deliveryEnabled: row.delivery_enabled ?? true,
-      pickupEnabled: row.pickup_enabled ?? true,
-      isOpen: computeEffectiveIsOpen({
-        manualIsOpen,
-        openingTime,
-        closingTime,
-        enforceSchedule,
-      }),
-      updatedAt: row.updated_at,
-    };
-  });
+  if (!globalCache.zeelemaStatusSnapshotCache) {
+    globalCache.zeelemaStatusSnapshotCache = new Map();
+  }
+  if (!globalCache.zeelemaStatusSnapshotInFlight) {
+    globalCache.zeelemaStatusSnapshotInFlight = new Map();
+  }
+
+  const cacheMap = globalCache.zeelemaStatusSnapshotCache;
+  const inFlightMap = globalCache.zeelemaStatusSnapshotInFlight;
+  const now = Date.now();
+  const cached = !options?.bypassCache ? cacheMap.get(cacheKey) : undefined;
+
+  if (cached && now < cached.freshUntil) {
+    return cached.data.map(withFreshScheduleStatus);
+  }
+
+  const refresh = () => {
+    const existing = inFlightMap.get(cacheKey);
+    if (existing) return existing;
+
+    const promise = query<{
+      id: string;
+      slug: string;
+      is_open: boolean;
+      opening_time: string | null;
+      closing_time: string | null;
+      enforce_schedule: boolean | null;
+      busy_mode: boolean | null;
+      busy_extra_mins: number | null;
+      delivery_enabled: boolean | null;
+      pickup_enabled: boolean | null;
+      updated_at: string;
+    }>(
+      hasSlug
+        ? `SELECT id, slug, is_open, opening_time, closing_time, enforce_schedule, busy_mode, busy_extra_mins, delivery_enabled, pickup_enabled, updated_at::text AS updated_at
+           FROM restaurants
+           WHERE slug = $1 AND is_active = TRUE
+           LIMIT 1`
+        : `SELECT id, slug, is_open, opening_time, closing_time, enforce_schedule, busy_mode, busy_extra_mins, delivery_enabled, pickup_enabled, updated_at::text AS updated_at
+           FROM restaurants
+           WHERE is_active = TRUE`,
+      hasSlug ? [safeSlug] : []
+    )
+      .then((result) => {
+        const rows: RestaurantStatusSnapshot[] = result.rows.map((row) => {
+          const openingTime = normalizeTimeHHMM(row.opening_time, DEFAULT_OPENING_TIME);
+          const closingTime = normalizeTimeHHMM(row.closing_time, DEFAULT_CLOSING_TIME);
+          const manualIsOpen = row.is_open ?? true;
+          const enforceSchedule = Boolean(row.enforce_schedule);
+          return {
+            id: row.id,
+            slug: row.slug,
+            manualIsOpen,
+            openingTime,
+            closingTime,
+            enforceSchedule,
+            busyMode: Boolean(row.busy_mode),
+            busyExtraMins: row.busy_extra_mins ?? 15,
+            deliveryEnabled: row.delivery_enabled ?? true,
+            pickupEnabled: row.pickup_enabled ?? true,
+            isOpen: computeEffectiveIsOpen({
+              manualIsOpen,
+              openingTime,
+              closingTime,
+              enforceSchedule,
+            }),
+            updatedAt: row.updated_at,
+          };
+        });
+
+        const t = Date.now();
+        if (cacheMap.size >= MAX_SLUG_CACHE_ENTRIES) {
+          cacheMap.clear();
+        }
+        cacheMap.set(cacheKey, {
+          data: rows,
+          freshUntil: t + STATUS_FRESH_TTL_MS,
+          staleUntil: t + STATUS_STALE_TTL_MS,
+        });
+        return rows;
+      })
+      .finally(() => {
+        inFlightMap.delete(cacheKey);
+      });
+
+    inFlightMap.set(cacheKey, promise);
+    return promise;
+  };
+
+  if (cached && now < cached.staleUntil) {
+    void refresh().catch(() => {});
+    return cached.data.map(withFreshScheduleStatus);
+  }
+
+  return refresh();
 }
 
-export async function getRestaurantBySlug(
-  slug: string
+async function getRestaurantBySlugWithTtl(
+  slug: string,
+  freshTtlMs: number
 ): Promise<RestaurantDetail | null> {
-  await connection();
   const key = slug.trim().toLowerCase();
   if (!key) return null;
   if (!globalCache.zeelemaRestaurantDetailCache) {
     globalCache.zeelemaRestaurantDetailCache = new Map();
   }
+  if (!globalCache.zeelemaRestaurantDetailInFlight) {
+    globalCache.zeelemaRestaurantDetailInFlight = new Map();
+  }
   const map = globalCache.zeelemaRestaurantDetailCache;
+  const inFlightMap = globalCache.zeelemaRestaurantDetailInFlight;
   const now = Date.now();
   const cached = map.get(key);
 
-  if (cached && now < cached.freshUntil) {
+  if (cached && now < cached.freshUntil && now < cached.freshUntil - (FRESH_TTL_MS - freshTtlMs)) {
     return cached.data ? withFreshScheduleStatus(cached.data) : null;
   }
 
-  const refresh = () =>
-    getRestaurantBySlugLive(key).then((data) => {
-      if (data) {
-        const t = Date.now();
-        map.set(key, {
-          data,
-          freshUntil: t + FRESH_TTL_MS,
-          staleUntil: t + STALE_TTL_MS,
-        });
-      } else {
-        map.delete(key);
-      }
-      return data;
-    });
+  const refresh = () => {
+    const existing = inFlightMap.get(key);
+    if (existing) return existing;
+
+    const promise = getRestaurantBySlugLive(key)
+      .then((data) => {
+        if (data) {
+          if (map.size >= MAX_SLUG_CACHE_ENTRIES) {
+            map.clear();
+          }
+          const t = Date.now();
+          map.set(key, {
+            data,
+            freshUntil: t + FRESH_TTL_MS,
+            staleUntil: t + STALE_TTL_MS,
+          });
+        } else {
+          map.delete(key);
+        }
+        return data;
+      })
+      .finally(() => {
+        inFlightMap.delete(key);
+      });
+
+    inFlightMap.set(key, promise);
+    return promise;
+  };
 
   if (cached && now < cached.staleUntil) {
     void refresh().catch(() => {});
@@ -607,4 +682,17 @@ export async function getRestaurantBySlug(
   }
 
   return refresh();
+}
+
+export async function getRestaurantMenuSnapshotCached(
+  slug: string
+): Promise<RestaurantDetail | null> {
+  return getRestaurantBySlugWithTtl(slug, MENU_POLL_FRESH_TTL_MS);
+}
+
+export async function getRestaurantBySlug(
+  slug: string
+): Promise<RestaurantDetail | null> {
+  await connection();
+  return getRestaurantBySlugWithTtl(slug, FRESH_TTL_MS);
 }
