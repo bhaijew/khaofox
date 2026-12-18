@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { CircleLoader } from "@/components/CircleLoader";
 import { PartnerDashboard } from "@/components/PartnerDashboard";
 import { getPartnerSession } from "@/lib/auth";
+import { loadPartnerBootstrapData } from "@/lib/partner-bootstrap";
 
 export const metadata: Metadata = {
   title: "Partner Dashboard",
@@ -15,7 +16,8 @@ async function PartnerContent() {
   if (!session) {
     redirect("/partner/login");
   }
-  return <PartnerDashboard session={session} />;
+  const initialData = await loadPartnerBootstrapData(session.restaurantId);
+  return <PartnerDashboard session={session} initialData={initialData} />;
 }
 
 export default function PartnerPage() {

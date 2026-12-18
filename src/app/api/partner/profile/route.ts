@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getPartnerSession } from "@/lib/auth";
 import { query } from "@/lib/db";
+import { invalidateMediaCache } from "@/lib/media-fetch";
 import { publishRestaurantStatusChange } from "@/lib/realtime";
 import { invalidateRestaurantCache } from "@/lib/restaurants";
 import {
@@ -155,8 +156,16 @@ export async function GET() {
         r.closing_time,
         r.enforce_schedule,
         r.offer_text,
-        r.logo_url,
-        r.banner_url,
+        CASE
+          WHEN r.logo_url IS NULL OR r.logo_url = '' THEN NULL
+          WHEN r.logo_url LIKE 'data:%' THEN '/api/media/restaurant/' || r.slug || '?type=logo'
+          ELSE r.logo_url
+        END AS logo_url,
+        CASE
+          WHEN r.banner_url IS NULL OR r.banner_url = '' THEN NULL
+          WHEN r.banner_url LIKE 'data:%' THEN '/api/media/restaurant/' || r.slug || '?type=banner'
+          ELSE r.banner_url
+        END AS banner_url,
         r.full_address,
         r.latitude,
         r.longitude,
@@ -513,8 +522,8 @@ export async function PATCH(request: Request) {
            closing_time = $7,
            enforce_schedule = $8,
            offer_text = $9,
-           logo_url = $10,
-           banner_url = $11,
+           logo_url = CASE WHEN $10::text LIKE '/api/media/%' THEN logo_url ELSE $10 END,
+           banner_url = CASE WHEN $11::text LIKE '/api/media/%' THEN banner_url ELSE $11 END,
            full_address = COALESCE($12, full_address),
            latitude = COALESCE($13, latitude),
            longitude = COALESCE($14, longitude),
@@ -558,6 +567,13 @@ export async function PATCH(request: Request) {
         session.restaurantId,
       ]
     );
+
+    if (logoUrl === null || !logoUrl.startsWith("/api/media/")) {
+      invalidateMediaCache(`restaurant:${session.restaurantSlug.toLowerCase()}:logo`);
+    }
+    if (bannerUrl === null || !bannerUrl.startsWith("/api/media/")) {
+      invalidateMediaCache(`restaurant:${session.restaurantSlug.toLowerCase()}:banner`);
+    }
 
     const status = await broadcastCurrentStatus(
       session.restaurantId,

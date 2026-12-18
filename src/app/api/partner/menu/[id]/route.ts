@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getPartnerSession } from "@/lib/auth";
 import { query } from "@/lib/db";
+import { invalidateMediaCache } from "@/lib/media-fetch";
 import {
   invalidateRestaurantCache,
   normalizeAddonsConfig,
@@ -113,11 +114,24 @@ export async function PATCH(
            category = $2,
            price_pkr = $3,
            description = $4,
-           image_url = $5,
+           image_url = CASE WHEN $5::text LIKE '/api/media/%' THEN image_url ELSE $5 END,
            is_deal = $6,
            addons_config = $7::jsonb
        WHERE id = $8 AND restaurant_id = $9
-       RETURNING id, name, category, price_pkr, description, image_url, is_deal, addons_config, is_available`,
+       RETURNING
+         id,
+         name,
+         category,
+         price_pkr,
+         description,
+         CASE
+           WHEN image_url IS NULL OR image_url = '' THEN NULL
+           WHEN image_url LIKE 'data:%' THEN '/api/media/menu/' || id::text
+           ELSE image_url
+         END AS image_url,
+         is_deal,
+         addons_config,
+         is_available`,
       [
         name,
         category,
@@ -136,6 +150,9 @@ export async function PATCH(
     }
 
     const row = result.rows[0];
+    if (imageUrl === null || !imageUrl.startsWith("/api/media/")) {
+      invalidateMediaCache(`menu:${id}`);
+    }
     invalidateRestaurantCache(session.restaurantSlug);
     return NextResponse.json({
       ok: true,

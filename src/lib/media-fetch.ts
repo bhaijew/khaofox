@@ -16,6 +16,10 @@ function getCache(): Map<string, CachedMedia> {
   return globalMediaStore.zeelemaMediaCache;
 }
 
+export function invalidateMediaCache(cacheKey: string) {
+  globalMediaStore.zeelemaMediaCache?.delete(cacheKey);
+}
+
 function decodeDataUrl(dataUrl: string): CachedMedia | null {
   const match =
     /^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(

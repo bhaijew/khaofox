@@ -53,7 +53,20 @@ export async function GET() {
 
   try {
     const result = await query<MenuRow>(
-      `SELECT id, name, category, price_pkr, description, image_url, is_deal, addons_config, is_available
+      `SELECT
+        id,
+        name,
+        category,
+        price_pkr,
+        description,
+        CASE
+          WHEN image_url IS NULL OR image_url = '' THEN NULL
+          WHEN image_url LIKE 'data:%' THEN '/api/media/menu/' || id::text
+          ELSE image_url
+        END AS image_url,
+        is_deal,
+        addons_config,
+        is_available
        FROM menu_items
        WHERE restaurant_id = $1
        ORDER BY is_deal DESC, category ASC, name ASC`,

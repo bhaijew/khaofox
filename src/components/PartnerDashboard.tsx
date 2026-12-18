@@ -52,6 +52,7 @@ import type { SubscriptionRequestItem } from "@/app/api/partner/subscription/rou
 import { LocationPickerMap } from "@/components/LocationPickerMap";
 import type { PartnerSession } from "@/lib/auth";
 import { PRESET_CANCEL_REASONS } from "@/lib/delivery-pricing";
+import type { PartnerBootstrapData } from "@/lib/partner-bootstrap";
 import type { ProductAddonOption, ProductAddonsConfig } from "@/lib/restaurants";
 import {
   computeEffectiveIsOpen,
@@ -223,6 +224,7 @@ function AddonsBuilder({
 interface PartnerDashboardProps {
   session: PartnerSession;
   initialTab?: PartnerTab;
+  initialData?: PartnerBootstrapData | null;
 }
 
 interface RestaurantProfile {
@@ -344,27 +346,67 @@ function playNewOrderChime() {
 export function PartnerDashboard({
   session,
   initialTab = "orders",
+  initialData = null,
 }: PartnerDashboardProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<PartnerTab>(initialTab);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  const navigateTab = useCallback((tab: PartnerTab, path: string) => {
+    setActiveTab(tab);
+    setSidebarOpen(false);
+    if (typeof window !== "undefined" && window.location.pathname !== path) {
+      window.history.pushState({ tab }, "", path);
+    }
+  }, []);
+
+  useEffect(() => {
+    const pathToTab = (pathname: string): PartnerTab => {
+      if (pathname.startsWith("/partner/history")) return "history";
+      if (pathname.startsWith("/partner/categories")) return "categories";
+      if (pathname.startsWith("/partner/products")) return "products";
+      if (pathname.startsWith("/partner/deals")) return "deals";
+      if (pathname.startsWith("/partner/catalog")) return "catalog";
+      if (pathname.startsWith("/partner/coupons")) return "coupons";
+      if (pathname.startsWith("/partner/subscription")) return "subscription";
+      if (pathname.startsWith("/partner/promotions")) return "promotions";
+      return "orders";
+    };
+    const handlePop = () => {
+      setActiveTab(pathToTab(window.location.pathname));
+    };
+    window.addEventListener("popstate", handlePop);
+    return () => window.removeEventListener("popstate", handlePop);
+  }, []);
+
+  const initProfile = initialData?.profile ?? null;
+
   // Subscription & Promotions state
   const [subTxId, setSubTxId] = useState("");
-  const [subRequests, setSubRequests] = useState<SubscriptionRequestItem[]>([]);
+  const [subRequests, setSubRequests] = useState<SubscriptionRequestItem[]>(
+    () => initialData?.subscriptions ?? []
+  );
   const [subSubmitting, setSubSubmitting] = useState(false);
   const [subError, setSubError] = useState<string | null>(null);
   const [promoPackage, setPromoPackage] = useState<"6days" | "3days">("6days");
   const [promoTxId, setPromoTxId] = useState("");
-  const [promoRequests, setPromoRequests] = useState<PromotionRequestItem[]>([]);
+  const [promoRequests, setPromoRequests] = useState<PromotionRequestItem[]>(
+    () => initialData?.promotions ?? []
+  );
   const [promoSubmitting, setPromoSubmitting] = useState(false);
   const [promoError, setPromoError] = useState<string | null>(null);
 
   // Orders state + 15s Auto-Refresh & Sound (Current Shift Only)
-  const [orders, setOrders] = useState<PartnerOrder[]>([]);
-  const [shiftInfo, setShiftInfo] = useState<ShiftWindow | null>(null);
-  const [totalHistoryCount, setTotalHistoryCount] = useState(0);
-  const [loadingOrders, setLoadingOrders] = useState(true);
+  const [orders, setOrders] = useState<PartnerOrder[]>(
+    () => initialData?.orders ?? []
+  );
+  const [shiftInfo, setShiftInfo] = useState<ShiftWindow | null>(
+    () => initialData?.shiftInfo ?? null
+  );
+  const [totalHistoryCount, setTotalHistoryCount] = useState(
+    () => initialData?.totalHistoryCount ?? 0
+  );
+  const [loadingOrders, setLoadingOrders] = useState(!initialData);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [togglingSaveOrderId, setTogglingSaveOrderId] = useState<string | null>(
@@ -374,8 +416,10 @@ export function PartnerDashboard({
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [newOrderToast, setNewOrderToast] = useState(false);
-  const knownOrderIdsRef = useRef<Set<string>>(new Set());
-  const initialOrdersLoadedRef = useRef(false);
+  const knownOrderIdsRef = useRef<Set<string>>(
+    new Set((initialData?.orders ?? []).map((o) => o.id))
+  );
+  const initialOrdersLoadedRef = useRef(Boolean(initialData));
 
   // Order History & Search state (All Saved Orders in PostgreSQL)
   const [historyOrders, setHistoryOrders] = useState<PartnerOrder[]>([]);
@@ -395,47 +439,93 @@ export function PartnerDashboard({
   const [historySavedOnly, setHistorySavedOnly] = useState(false);
 
   // Branding & Store Settings state
-  const [phone, setPhone] = useState("");
-  const [deliveryTimeMins, setDeliveryTimeMins] = useState(30);
-  const [deliveryFeePkr, setDeliveryFeePkr] = useState(0);
-  const [minOrderPkr, setMinOrderPkr] = useState(0);
-  const [freeDeliveryMinPkr, setFreeDeliveryMinPkr] = useState(0);
-  const [distancePricingEnabled, setDistancePricingEnabled] = useState(false);
-  const [baseDeliveryKm, setBaseDeliveryKm] = useState(3);
-  const [perKmFeePkr, setPerKmFeePkr] = useState(0);
-  const [maxDeliveryKm, setMaxDeliveryKm] = useState(0);
-  const [deliveryEnabled, setDeliveryEnabled] = useState(true);
-  const [pickupEnabled, setPickupEnabled] = useState(true);
-  const [packagingFeePkr, setPackagingFeePkr] = useState(0);
-  const [busyMode, setBusyMode] = useState(false);
-  const [busyExtraMins, setBusyExtraMins] = useState(15);
+  const [phone, setPhone] = useState(() => initProfile?.phone ?? "");
+  const [deliveryTimeMins, setDeliveryTimeMins] = useState(
+    () => initProfile?.deliveryTimeMins ?? 30
+  );
+  const [deliveryFeePkr, setDeliveryFeePkr] = useState(
+    () => initProfile?.deliveryFeePkr ?? 0
+  );
+  const [minOrderPkr, setMinOrderPkr] = useState(
+    () => initProfile?.minOrderPkr ?? 0
+  );
+  const [freeDeliveryMinPkr, setFreeDeliveryMinPkr] = useState(
+    () => initProfile?.freeDeliveryMinPkr ?? 0
+  );
+  const [distancePricingEnabled, setDistancePricingEnabled] = useState(
+    () => Boolean(initProfile?.distancePricingEnabled)
+  );
+  const [baseDeliveryKm, setBaseDeliveryKm] = useState(
+    () => initProfile?.baseDeliveryKm ?? 3
+  );
+  const [perKmFeePkr, setPerKmFeePkr] = useState(
+    () => initProfile?.perKmFeePkr ?? 0
+  );
+  const [maxDeliveryKm, setMaxDeliveryKm] = useState(
+    () => initProfile?.maxDeliveryKm ?? 0
+  );
+  const [deliveryEnabled, setDeliveryEnabled] = useState(
+    () => initProfile?.deliveryEnabled ?? true
+  );
+  const [pickupEnabled, setPickupEnabled] = useState(
+    () => initProfile?.pickupEnabled ?? true
+  );
+  const [packagingFeePkr, setPackagingFeePkr] = useState(
+    () => initProfile?.packagingFeePkr ?? 0
+  );
+  const [busyMode, setBusyMode] = useState(() => Boolean(initProfile?.busyMode));
+  const [busyExtraMins, setBusyExtraMins] = useState(
+    () => initProfile?.busyExtraMins ?? 15
+  );
   const [togglingBusy, setTogglingBusy] = useState(false);
   const [cancelModalOrder, setCancelModalOrder] = useState<PartnerOrder | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [submittingCancel, setSubmittingCancel] = useState(false);
-  const [isOpen, setIsOpen] = useState(true);
-  const [openingTime, setOpeningTime] = useState(DEFAULT_OPENING_TIME);
-  const [closingTime, setClosingTime] = useState(DEFAULT_CLOSING_TIME);
-  const [enforceSchedule, setEnforceSchedule] = useState(false);
-  const [liveEffectiveIsOpen, setLiveEffectiveIsOpen] = useState(true);
+  const [isOpen, setIsOpen] = useState(() => initProfile?.isOpen ?? true);
+  const [openingTime, setOpeningTime] = useState(
+    () => initProfile?.openingTime || DEFAULT_OPENING_TIME
+  );
+  const [closingTime, setClosingTime] = useState(
+    () => initProfile?.closingTime || DEFAULT_CLOSING_TIME
+  );
+  const [enforceSchedule, setEnforceSchedule] = useState(
+    () => Boolean(initProfile?.enforceSchedule)
+  );
+  const [liveEffectiveIsOpen, setLiveEffectiveIsOpen] = useState(
+    () => initProfile?.effectiveIsOpen ?? true
+  );
   const [currentPktLabel, setCurrentPktLabel] = useState("");
   const [savingTimings, setSavingTimings] = useState(false);
   const [timingsNotice, setTimingsNotice] = useState<string | null>(null);
   const [togglingOpen, setTogglingOpen] = useState(false);
-  const [offerText, setOfferText] = useState("");
-  const [logoUrl, setLogoUrl] = useState<string | null>(null);
-  const [bannerUrl, setBannerUrl] = useState<string | null>(null);
-  const [fullAddress, setFullAddress] = useState("");
-  const [latitude, setLatitude] = useState<number | null>(null);
-  const [longitude, setLongitude] = useState<number | null>(null);
-  const [areaSlug, setAreaSlug] = useState("sohawa");
+  const [offerText, setOfferText] = useState(() => initProfile?.offerText ?? "");
+  const [logoUrl, setLogoUrl] = useState<string | null>(
+    () => initProfile?.logoUrl ?? null
+  );
+  const [bannerUrl, setBannerUrl] = useState<string | null>(
+    () => initProfile?.bannerUrl ?? null
+  );
+  const [fullAddress, setFullAddress] = useState(
+    () => initProfile?.fullAddress ?? ""
+  );
+  const [latitude, setLatitude] = useState<number | null>(
+    () => initProfile?.latitude ?? null
+  );
+  const [longitude, setLongitude] = useState<number | null>(
+    () => initProfile?.longitude ?? null
+  );
+  const [areaSlug, setAreaSlug] = useState(
+    () => initProfile?.areaSlug || "sohawa"
+  );
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
 
   // Restaurant Delete Request (Admin approval required)
   const [deletionRequest, setDeletionRequest] =
-    useState<PartnerDeletionRequest | null>(null);
+    useState<PartnerDeletionRequest | null>(
+      () => initialData?.deletionRequest ?? null
+    );
   const [showDeleteForm, setShowDeleteForm] = useState(false);
   const [deleteReason, setDeleteReason] = useState("");
   const [deleteConfirmed, setDeleteConfirmed] = useState(false);
@@ -444,7 +534,9 @@ export function PartnerDashboard({
   const [deleteNotice, setDeleteNotice] = useState<string | null>(null);
 
   // Coupons state
-  const [coupons, setCoupons] = useState<PartnerCoupon[]>([]);
+  const [coupons, setCoupons] = useState<PartnerCoupon[]>(
+    () => initialData?.coupons ?? []
+  );
   const [couponCode, setCouponCode] = useState("");
   const [couponType, setCouponType] = useState<"flat" | "percent">("flat");
   const [couponValue, setCouponValue] = useState("");
@@ -453,8 +545,12 @@ export function PartnerDashboard({
   const [couponError, setCouponError] = useState<string | null>(null);
 
   // Menu & Categories state (Add + Edit + Dish Photo + Add-ons)
-  const [menuItems, setMenuItems] = useState<PartnerMenuItem[]>([]);
-  const [customCategories, setCustomCategories] = useState<PartnerCategory[]>([]);
+  const [menuItems, setMenuItems] = useState<PartnerMenuItem[]>(
+    () => initialData?.menu ?? []
+  );
+  const [customCategories, setCustomCategories] = useState<PartnerCategory[]>(
+    () => initialData?.categories ?? []
+  );
   const [newCategoryName, setNewCategoryName] = useState("");
   const [addingCategory, setAddingCategory] = useState(false);
   const [categoryError, setCategoryError] = useState<string | null>(null);
@@ -501,74 +597,24 @@ export function PartnerDashboard({
   const [editAddons, setEditAddons] = useState<ProductAddonsConfig>(EMPTY_ADDONS);
   const [savingEdit, setSavingEdit] = useState(false);
 
+  // Single fast bootstrap call (only used as fallback if SSR initialData wasn't passed)
   const fetchInitialData = useCallback(async () => {
-    const [
-      ordersRes,
-      profileRes,
-      menuRes,
-      categoriesRes,
-      couponsRes,
-      subRes,
-      promoRes,
-      deleteReqRes,
-    ] = await Promise.all([
-      fetch("/api/partner/orders", { cache: "no-store" }),
-      fetch("/api/partner/profile", { cache: "no-store" }),
-      fetch("/api/partner/menu", { cache: "no-store" }),
-      fetch("/api/partner/categories", { cache: "no-store" }),
-      fetch("/api/partner/coupons", { cache: "no-store" }),
-      fetch("/api/partner/subscription", { cache: "no-store" }),
-      fetch("/api/partner/promotions", { cache: "no-store" }),
-      fetch("/api/partner/delete-request", { cache: "no-store" }),
-    ]);
-
-    if (ordersRes.status === 401) {
+    const res = await fetch("/api/partner/bootstrap", { cache: "no-store" });
+    if (res.status === 401) {
       router.push("/partner/login");
       return null;
     }
-
-    const ordersJson = (await ordersRes.json()) as {
-      orders?: PartnerOrder[];
-      shiftInfo?: ShiftWindow;
-      totalHistoryCount?: number;
-    };
-    const profileJson = (await profileRes.json()) as {
-      profile?: RestaurantProfile;
-    };
-    const menuJson = (await menuRes.json()) as { items?: PartnerMenuItem[] };
-    const categoriesJson = (await categoriesRes.json()) as {
-      categories?: PartnerCategory[];
-    };
-    const couponsJson = (await couponsRes.json()) as {
-      coupons?: PartnerCoupon[];
-    };
-    const subJson = (await subRes.json()) as {
-      requests?: SubscriptionRequestItem[];
-    };
-    const promoJson = (await promoRes.json()) as {
-      requests?: PromotionRequestItem[];
-    };
-    const deleteReqJson = deleteReqRes.ok
-      ? ((await deleteReqRes.json()) as {
-          request?: PartnerDeletionRequest | null;
-        })
-      : { request: null };
-
-    return {
-      orders: ordersJson.orders ?? [],
-      shiftInfo: ordersJson.shiftInfo ?? null,
-      totalHistoryCount: ordersJson.totalHistoryCount ?? 0,
-      profile: profileJson.profile ?? null,
-      menu: menuJson.items ?? [],
-      categories: categoriesJson.categories ?? [],
-      coupons: couponsJson.coupons ?? [],
-      subscriptions: subJson.requests ?? [],
-      promotions: promoJson.requests ?? [],
-      deletionRequest: deleteReqJson.request ?? null,
-    };
+    if (!res.ok) {
+      throw new Error("Bootstrap failed");
+    }
+    return (await res.json()) as PartnerBootstrapData;
   }, [router]);
 
   useEffect(() => {
+    if (initialData) {
+      setLoadingOrders(false);
+      return;
+    }
     let active = true;
     fetchInitialData()
       .then((data) => {
@@ -622,7 +668,7 @@ export function PartnerDashboard({
     return () => {
       active = false;
     };
-  }, [fetchInitialData]);
+  }, [fetchInitialData, initialData]);
 
   // Keep live effective open/closed status synced with Pakistan wall clock every 2s
   useEffect(() => {
@@ -1519,12 +1565,9 @@ export function PartnerDashboard({
           </div>
 
           <nav className="space-y-1 p-3" aria-label="Partner Dashboard">
-            <Link
-              href="/partner"
-              onClick={() => {
-                setActiveTab("orders");
-                setSidebarOpen(false);
-              }}
+            <button
+              type="button"
+              onClick={() => navigateTab("orders", "/partner")}
               className={`flex w-full items-center justify-between rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
                 activeTab === "orders"
                   ? "bg-rose-50 text-[#E11D48]"
@@ -1538,14 +1581,11 @@ export function PartnerDashboard({
               <span className="rounded-[5px] bg-white px-2 py-0.5 text-xs font-bold shadow-2xs">
                 {orders.length}
               </span>
-            </Link>
+            </button>
 
-            <Link
-              href="/partner/history"
-              onClick={() => {
-                setActiveTab("history");
-                setSidebarOpen(false);
-              }}
+            <button
+              type="button"
+              onClick={() => navigateTab("history", "/partner/history")}
               className={`flex w-full items-center justify-between rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
                 activeTab === "history"
                   ? "bg-rose-50 text-[#E11D48]"
@@ -1559,11 +1599,11 @@ export function PartnerDashboard({
               <span className="rounded-[5px] bg-white px-2 py-0.5 text-xs font-bold shadow-2xs">
                 {totalHistoryCount}
               </span>
-            </Link>
+            </button>
 
-            <Link
-              href="/partner/categories"
-              onClick={() => setSidebarOpen(false)}
+            <button
+              type="button"
+              onClick={() => navigateTab("categories", "/partner/categories")}
               className={`flex w-full items-center justify-between rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
                 activeTab === "categories"
                   ? "bg-rose-50 text-[#E11D48]"
@@ -1577,11 +1617,11 @@ export function PartnerDashboard({
               <span className="rounded-[5px] bg-white px-2 py-0.5 text-xs font-bold shadow-2xs">
                 {customCategories.length}
               </span>
-            </Link>
+            </button>
 
-            <Link
-              href="/partner/products"
-              onClick={() => setSidebarOpen(false)}
+            <button
+              type="button"
+              onClick={() => navigateTab("products", "/partner/products")}
               className={`flex w-full items-center justify-between rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
                 activeTab === "products" || activeTab === "menu"
                   ? "bg-rose-50 text-[#E11D48]"
@@ -1595,11 +1635,11 @@ export function PartnerDashboard({
               <span className="rounded-[5px] bg-white px-2 py-0.5 text-xs font-bold shadow-2xs">
                 {productItems.length}
               </span>
-            </Link>
+            </button>
 
-            <Link
-              href="/partner/deals"
-              onClick={() => setSidebarOpen(false)}
+            <button
+              type="button"
+              onClick={() => navigateTab("deals", "/partner/deals")}
               className={`flex w-full items-center justify-between rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
                 activeTab === "deals"
                   ? "bg-rose-50 text-[#E11D48]"
@@ -1613,11 +1653,11 @@ export function PartnerDashboard({
               <span className="rounded-[5px] bg-white px-2 py-0.5 text-xs font-bold shadow-2xs">
                 {dealItems.length}
               </span>
-            </Link>
+            </button>
 
-            <Link
-              href="/partner/catalog"
-              onClick={() => setSidebarOpen(false)}
+            <button
+              type="button"
+              onClick={() => navigateTab("catalog", "/partner/catalog")}
               className={`flex w-full items-center justify-between rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
                 activeTab === "catalog"
                   ? "bg-rose-50 text-[#E11D48]"
@@ -1631,11 +1671,11 @@ export function PartnerDashboard({
               <span className="rounded-[5px] bg-white px-2 py-0.5 text-xs font-bold shadow-2xs">
                 {menuItems.length}
               </span>
-            </Link>
+            </button>
 
-            <Link
-              href="/partner/coupons"
-              onClick={() => setSidebarOpen(false)}
+            <button
+              type="button"
+              onClick={() => navigateTab("coupons", "/partner/coupons")}
               className={`flex w-full items-center justify-between rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
                 activeTab === "coupons"
                   ? "bg-rose-50 text-[#E11D48]"
@@ -1649,7 +1689,7 @@ export function PartnerDashboard({
               <span className="rounded-[5px] bg-white px-2 py-0.5 text-xs font-bold shadow-2xs">
                 {coupons.length}
               </span>
-            </Link>
+            </button>
 
             <button
               type="button"
@@ -1667,9 +1707,9 @@ export function PartnerDashboard({
               <span>Store Timings &amp; Branding</span>
             </button>
 
-            <Link
-              href="/partner/subscription"
-              onClick={() => setSidebarOpen(false)}
+            <button
+              type="button"
+              onClick={() => navigateTab("subscription", "/partner/subscription")}
               className={`flex w-full items-center gap-2.5 rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
                 activeTab === "subscription"
                   ? "bg-rose-50 text-[#E11D48]"
@@ -1678,11 +1718,11 @@ export function PartnerDashboard({
             >
               <CreditCard className="h-4 w-4" />
               <span>Monthly Subscription</span>
-            </Link>
+            </button>
 
-            <Link
-              href="/partner/promotions"
-              onClick={() => setSidebarOpen(false)}
+            <button
+              type="button"
+              onClick={() => navigateTab("promotions", "/partner/promotions")}
               className={`flex w-full items-center gap-2.5 rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
                 activeTab === "promotions"
                   ? "bg-rose-50 text-[#E11D48]"
@@ -1691,7 +1731,7 @@ export function PartnerDashboard({
             >
               <Megaphone className="h-4 w-4" />
               <span>Promotions &amp; Ads</span>
-            </Link>
+            </button>
 
             <div className="my-3 border-t border-zinc-100" />
 
