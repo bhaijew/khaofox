@@ -5,7 +5,7 @@ import { InfoPageShell } from "@/components/InfoPageShell";
 export const metadata: Metadata = {
   title: "Contact Khaofox — Order Support & Restaurant Onboarding",
   description:
-    "Contact Khaofox for order support or register your restaurant in Sohawa & Gujar Khan on our local food delivery marketplace.",
+    "Contact Khaofox for order support or register your restaurant in Sohawa, Gujar Khan & Dhok Amb on our local food delivery marketplace.",
   alternates: { canonical: "/contact" },
 };
 
@@ -13,7 +13,7 @@ export default function ContactPage() {
   return (
     <InfoPageShell
       title="Contact Us"
-      subtitle="Need help with an order or want to onboard your restaurant in Sohawa or Gujar Khan?"
+      subtitle="Need help with an order or want to onboard your restaurant in Sohawa, Gujar Khan, or Dhok Amb?"
     >
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-zinc-200 bg-white p-5">
@@ -47,7 +47,7 @@ export default function ContactPage() {
             Currently serving local neighborhoods in:
           </p>
           <p className="mt-2 text-sm font-extrabold text-zinc-900">
-            Sohawa &amp; Gujar Khan
+            Sohawa, Gujar Khan &amp; Dhok Amb
           </p>
         </div>
       </div>

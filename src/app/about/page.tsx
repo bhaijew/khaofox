@@ -3,9 +3,9 @@ import Link from "next/link";
 import { InfoPageShell } from "@/components/InfoPageShell";
 
 export const metadata: Metadata = {
-  title: "About Khaofox — Local Food Delivery in Sohawa & Gujar Khan",
+  title: "About Khaofox — Local Food Delivery in Sohawa, Gujar Khan & Dhok Amb",
   description:
-    "Learn about Khaofox (Dil Se, Ghar Tak) — connecting food lovers in Sohawa & Gujar Khan directly with top local restaurants with Cash on Delivery.",
+    "Learn about Khaofox (Dil Se, Ghar Tak) — connecting food lovers in Sohawa, Gujar Khan & Dhok Amb directly with top local restaurants with Cash on Delivery.",
   alternates: { canonical: "/about" },
 };
 
@@ -13,14 +13,14 @@ export default function AboutPage() {
   return (
     <InfoPageShell
       title="About Khaofox"
-      subtitle="Dil Se, Ghar Tak — Built for local restaurants and food lovers in Sohawa & Gujar Khan."
+      subtitle="Dil Se, Ghar Tak — Built for local restaurants and food lovers in Sohawa, Gujar Khan & Dhok Amb."
     >
       <section className="rounded-2xl border border-zinc-200 bg-white p-6">
         <h2 className="text-lg font-bold text-zinc-900">Our Story</h2>
         <p className="mt-2 text-sm leading-relaxed text-zinc-600">
           Khaofox is a local food marketplace built to
           connect hungry customers in smaller Pakistani cities — starting with
-          Sohawa and Gujar Khan — directly with their favorite neighborhood
+          Sohawa, Gujar Khan, and Dhok Amb — directly with their favorite neighborhood
           restaurants, BBQ spots, Karahi kitchens, and fast-food cafes.
         </p>
       </section>

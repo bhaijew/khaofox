@@ -20,6 +20,7 @@ interface LocationPickerMapProps {
 const DEFAULT_CENTERS: Record<string, [number, number]> = {
   sohawa: [33.1333, 73.4167],
   "gujar-khan": [33.2556, 73.3047],
+  "dhok-amb": [33.0998, 73.2934],
 };
 
 export function LocationPickerMap({

@@ -4,7 +4,7 @@ import { InfoPageShell } from "@/components/InfoPageShell";
 export const metadata: Metadata = {
   title: "Frequently Asked Questions (FAQ)",
   description:
-    "Find answers about Cash on Delivery, Sohawa & Gujar Khan delivery areas, live order tracking, and restaurant partner registration on Khaofox.",
+    "Find answers about Cash on Delivery, Sohawa, Gujar Khan & Dhok Amb delivery areas, live order tracking, and restaurant partner registration on Khaofox.",
   alternates: { canonical: "/faq" },
 };
 
@@ -15,7 +15,7 @@ const FAQS = [
   },
   {
     q: "Which cities are currently available?",
-    a: "Khaofox is currently live in Sohawa and Gujar Khan, with automatic city detection or manual area selection in the top bar.",
+    a: "Khaofox is currently live in Sohawa, Gujar Khan, and Dhok Amb, with automatic location detection or manual area selection in the top bar.",
   },
   {
     q: "How can I track my order?",

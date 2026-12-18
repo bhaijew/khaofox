@@ -319,16 +319,22 @@ export function ZeelemaHome({
   }
 
   function detectNearestAreaSlug(lat: number, lng: number): string {
-    // Coordinates: Sohawa (33.1333, 73.4167), Gujar Khan (33.2556, 73.3047)
-    const SOHAWA = { slug: "sohawa", lat: 33.1333, lng: 73.4167 };
-    const GUJAR_KHAN = { slug: "gujar-khan", lat: 33.2556, lng: 73.3047 };
+    // Coordinates: Sohawa (33.1333, 73.4167), Gujar Khan (33.2556, 73.3047), Dhok Amb (33.0998, 73.2934)
+    const KNOWN_AREAS = [
+      { slug: "sohawa", lat: 33.1333, lng: 73.4167 },
+      { slug: "gujar-khan", lat: 33.2556, lng: 73.3047 },
+      { slug: "dhok-amb", lat: 33.0998, lng: 73.2934 },
+    ];
 
-    const distSohawa = (lat - SOHAWA.lat) ** 2 + (lng - SOHAWA.lng) ** 2;
-    const distGujarKhan =
-      (lat - GUJAR_KHAN.lat) ** 2 + (lng - GUJAR_KHAN.lng) ** 2;
-
-    const preferred =
-      distSohawa <= distGujarKhan ? SOHAWA.slug : GUJAR_KHAN.slug;
+    let preferred = KNOWN_AREAS[0].slug;
+    let bestDist = Infinity;
+    for (const candidate of KNOWN_AREAS) {
+      const dist = (lat - candidate.lat) ** 2 + (lng - candidate.lng) ** 2;
+      if (dist < bestDist) {
+        bestDist = dist;
+        preferred = candidate.slug;
+      }
+    }
     if (areas.some((a) => a.slug === preferred)) {
       return preferred;
     }
@@ -377,7 +383,7 @@ export function ZeelemaHome({
       () => {
         setDetectingLocation(false);
         setLocationDetectNote(
-          "Could not access GPS. Please select Sohawa or Gujar Khan manually."
+          "Could not access GPS. Please select Sohawa, Gujar Khan, or Dhok Amb manually."
         );
       },
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 300_000 }
@@ -1268,7 +1274,7 @@ export function ZeelemaHome({
                 How Khaofox Works
               </h2>
               <p className="mt-1 text-xs text-zinc-600 sm:text-sm">
-                Fresh food from Sohawa &amp; Gujar Khan&apos;s best local kitchens —
+                Fresh food from Sohawa, Gujar Khan &amp; Dhok Amb&apos;s best local kitchens —
                 direct to your doorstep.
               </p>
             </div>
@@ -1289,7 +1295,7 @@ export function ZeelemaHome({
                 Choose Your City &amp; Craving
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-zinc-500">
-                Auto-detect Sohawa or Gujar Khan and browse Biryani, Zinger,
+                Auto-detect Sohawa, Gujar Khan, or Dhok Amb and browse Biryani, Zinger,
                 Pizza, Karahi, BBQ, and local combo deals.
               </p>
             </div>

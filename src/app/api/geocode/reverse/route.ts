@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 const AREA_COORDS = [
   { slug: "sohawa", name: "Sohawa", lat: 33.1333, lng: 73.4167 },
   { slug: "gujar-khan", name: "Gujar Khan", lat: 33.2556, lng: 73.3047 },
+  { slug: "dhok-amb", name: "Dhok Amb", lat: 33.0998, lng: 73.2934 },
 ] as const;
 
 function detectNearestArea(
@@ -11,6 +12,9 @@ function detectNearestArea(
   textHint: string
 ): { slug: string; name: string } {
   const lower = textHint.toLowerCase();
+  if (lower.includes("dhok amb") || lower.includes("dokh amb")) {
+    return { slug: "dhok-amb", name: "Dhok Amb" };
+  }
   if (lower.includes("gujar khan") || lower.includes("gujjar khan")) {
     return { slug: "gujar-khan", name: "Gujar Khan" };
   }

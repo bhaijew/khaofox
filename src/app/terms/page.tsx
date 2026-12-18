@@ -20,7 +20,7 @@ export default function TermsPage() {
           </h2>
           <p className="mt-1">
             Khaofox connects customers with independent local restaurants in
-            Sohawa and Gujar Khan. Each restaurant prepares and self-delivers
+            Sohawa, Gujar Khan, and Dhok Amb. Each restaurant prepares and self-delivers
             its own orders, with Cash on Delivery or Self-Pickup.
           </p>
         </div>

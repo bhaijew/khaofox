@@ -31,8 +31,8 @@ export default function PrivacyPolicyPage() {
           </h2>
           <p className="mt-1">
             If you allow GPS access, your browser coordinates are used only on
-            your device to auto-select your nearest service city (Sohawa or
-            Gujar Khan). We do not track or store your continuous background
+            your device to auto-select your nearest service area (Sohawa,
+            Gujar Khan, or Dhok Amb). We do not track or store your continuous background
             location.
           </p>
         </div>

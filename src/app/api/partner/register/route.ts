@@ -8,6 +8,12 @@ import {
 import { getPool } from "@/lib/db";
 import { normalizeWhatsAppPhone } from "@/lib/whatsapp";
 
+const ALLOWED_AREAS: Record<string, string> = {
+  sohawa: "Sohawa",
+  "gujar-khan": "Gujar Khan",
+  "dhok-amb": "Dhok Amb",
+};
+
 interface RegisterBody {
   restaurantName?: unknown;
   areaSlug?: unknown;
@@ -74,7 +80,7 @@ export async function POST(request: Request) {
   if (
     restaurantName.length < 2 ||
     restaurantName.length > 150 ||
-    !["sohawa", "gujar-khan"].includes(areaSlug) ||
+    !(areaSlug in ALLOWED_AREAS) ||
     fullAddress.length < 5 ||
     fullAddress.length > 400 ||
     normalizedPhone.length < 10 ||
@@ -122,7 +128,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const areaName = areaSlug === "gujar-khan" ? "Gujar Khan" : "Sohawa";
+    const areaName = ALLOWED_AREAS[areaSlug] ?? "Sohawa";
     const areaResult = await client.query<{ id: string }>(
       `INSERT INTO areas (name, slug)
        VALUES ($1, $2)

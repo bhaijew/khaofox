@@ -249,6 +249,7 @@ export default function PartnerRegisterPage() {
                     >
                       <option value="sohawa">Sohawa</option>
                       <option value="gujar-khan">Gujar Khan</option>
+                      <option value="dhok-amb">Dhok Amb</option>
                     </select>
                   </div>
                 </div>
@@ -299,7 +300,7 @@ export default function PartnerRegisterPage() {
                     }
                     if (
                       loc.areaSlug &&
-                      ["sohawa", "gujar-khan"].includes(loc.areaSlug)
+                      ["sohawa", "gujar-khan", "dhok-amb"].includes(loc.areaSlug)
                     ) {
                       setAreaSlug(loc.areaSlug);
                     }
