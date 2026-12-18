@@ -37,16 +37,18 @@
   - Falls back from high-accuracy GPS to network GPS if indoor GPS times out.
 
 ### B. Customer Account Dropdown & Auth Modal (`ZeelemaHome.tsx`)
-- On mount, fetches `GET /api/customer/me` to restore logged-in session + past orders.
+- On mount, fetches `GET /api/settings` (for global `referralEnabled`) and `GET /api/customer/me` to restore logged-in session + past orders. Also reads `?ref=KF-XXXXXX` from the URL to prefill the signup referral input automatically.
 - Listens for the custom `khaofox:user-blocked` window event (dispatched by `SitePresenceTracker` if Super Admin blocks the user) and clears local session immediately.
 - **Logged-in User Dropdown** links directly to:
   - `/profile` (`My Profile`)
-  - `/referral` (`Refer & Earn — Rs. 150`)
+  - `/referral` (`Refer & Earn — Rs. 150` — **hidden automatically when Super Admin turns Referral System OFF**)
   - `/profile#orders` (`Order History`)
   - Logout (`POST /api/customer/logout`)
-- **Auth Modal** supports:
-  - WhatsApp 4-digit OTP Login / Registration (`/api/customer/otp/send`, `/api/customer/otp/verify`, `/api/customer/whatsapp-register`)
-  - Email + Password Login / Registration (`/api/customer/check-email`, `/api/customer/login`, `/api/customer/register`)
+- **Password-First Auth Modal (Zero Repeat OTPs)**:
+  - **Smart Identifier Check (`POST /api/customer/check-email`)**: Accepts either a **WhatsApp Number** or **Email**. Returning users who already have `has_custom_password = TRUE` go straight to the **Password** screen without sending any OTP!
+  - **WhatsApp 1-Time Verification + Password Setup**: New WhatsApp users verify a 4-digit OTP once (`/api/customer/otp/send` → `/api/customer/otp/verify`), then enter **Full Name**, **Password (min 6 chars, required)**, and optional **Referral Code** (when `referralEnabled` is ON) via `POST /api/customer/whatsapp-register`.
+  - **1-Time Password Setup for Existing WhatsApp / Google Users**: If a previously registered user without a password logs in via OTP (`needsPasswordSetup: true`), the modal immediately shows the `set_password` step (Password + optional Referral Code → `POST /api/customer/set-password`) so future logins need zero OTPs.
+  - **Email Sign Up & Login**: Supports Email/Phone + Password login (`POST /api/customer/login`) and Email signup (`POST /api/customer/register`) with optional Referral Code alongside Password.
 
 ### C. Hero Search & Category Strip (`ZeelemaHome.tsx`)
 - Search bar filters restaurants live by name, area, offer text, or category.
@@ -57,7 +59,7 @@
 - Filters banners by `selectedArea` (`!b.areaSlug` shows globally; area-specific banners show only in that area).
 - Auto-advances every `5.5s` with prev/next arrows and progress dots.
 - **Fixed Uniform Height**: `h-[176px] sm:h-[196px]` with real background photography (`imageUrl` or fallback food photo) and directional gradient overlay so slides never resize or jump.
-- Clicking a referral CTA banner navigates straight to `/referral`.
+- Clicking a referral CTA banner navigates straight to `/referral`. When Super Admin turns `referralEnabled` OFF in Platform Settings, referral slides are automatically filtered out of `HomeBannerSlider`.
 
 ### E. Filter Icon + Slide-Over Filter Drawer (`ZeelemaHome.tsx`)
 - Next to the `All Restaurants` heading, a **Filter Icon Button** (`SlidersHorizontal`) shows an active badge when a filter is applied and opens a right-side **Slide-Over Filter Drawer** (`filterDrawerOpen`).

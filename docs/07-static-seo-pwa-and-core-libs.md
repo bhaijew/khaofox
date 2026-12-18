@@ -38,13 +38,15 @@ All informational pages share the consistent header/footer wrapper `src/componen
 
 | File | Responsibility |
 | --- | --- |
-| `src/lib/db.ts` | Singleton `pg.Pool` (`application_name: "khaofox-web"`, `statement_timeout: 20s`, auto-TLS handling, 1x retry on transient connection timeout). |
-| `src/lib/restaurants.ts` | All public restaurant/menu/status/banner reads with multi-layer SWR caching, per-slug in-flight deduplication, `withFreshScheduleStatus()` PKT recomputation, variant/addon normalizers, and cache invalidation helpers. |
+| `src/lib/db.ts` | Singleton `pg.Pool` (`application_name: "khaofox-web"`, `max: 10`, `idleTimeoutMillis: 60s`, `statement_timeout: 20s`, auto-TLS handling, 1x retry on transient connection timeout). |
+| `src/lib/restaurants.ts` | All public restaurant/menu/status/banner reads with multi-layer SWR caching, per-slug in-flight deduplication, `withFreshScheduleStatus()` PKT recomputation, Admin+Partner gated payment fields, variant/addon normalizers, and cache invalidation helpers. |
+| `src/lib/site-settings.ts` | Global platform settings (`site_settings` table) with 10s cache, `getSiteSettings()`, `isReferralEnabled()`, `setReferralEnabled()`, and `invalidateSiteSettingsCache()`. |
+| `src/lib/referral-helper.ts` | Shared referral code validator & applier (`validateReferralCodeForSignup`, `applyReferralCodeToCustomer`) used across Email Signup, WhatsApp Signup, and 1-Time Password Setup. |
 | `src/lib/delivery-pricing.ts` | Shared Haversine km distance, KM-based extra delivery fee, max delivery radius check, free-delivery threshold progress math, packaging fee, effective Busy Mode ETA, and preset cancel reasons. |
 | `src/lib/store-hours.ts` | Bulletproof `UTC+05:00` Pakistan Time (PKT) helpers (`isWithinStoreHours`, `computeEffectiveIsOpen`, `getCurrentShiftWindow`, `formatStoreHours`, `formatCurrentKarachiTime`) supporting overnight hours like `11:00 – 01:00`. |
-| `src/lib/realtime.ts` | EventEmitter + PostgreSQL `LISTEN/NOTIFY` (`zeelema_restaurant_status` channel) with deduplication map powering `/api/restaurants/status/stream`. |
-| `src/lib/media-fetch.ts` | Decodes & caches binary images from `restaurants`, `menu_items`, and `home_banners` for `/api/media/*` endpoints + `invalidateMediaCache()`. |
-| `src/lib/partner-bootstrap.ts` | Single parallel server-side data loader for all 9 `/partner/*` pages (strips raw base64 to `/api/media/...` URLs). |
+| `src/lib/realtime.ts` | EventEmitter + single PostgreSQL `LISTEN/NOTIFY` client serving BOTH `zeelema_restaurant_status` (for `/api/restaurants/status/stream`) AND `khaofox_partner_orders` (for `/api/partner/orders/stream`) with deduplication. |
+| `src/lib/media-fetch.ts` | Decodes & caches binary images from `restaurants`, `menu_items`, `home_banners`, and private `orders.payment_proof_url` for `/api/media/*` endpoints + `invalidateMediaCache()`. |
+| `src/lib/partner-bootstrap.ts` | Single parallel server-side data loader for all 10 `/partner/*` pages (strips raw base64 to `/api/media/...` URLs). |
 | `src/lib/push.ts` | Server-side `web-push` dispatcher (`sendOrderStatusPush`) that sends live order status notifications and prunes expired 404/410 endpoints. |
 | `src/lib/whatsapp.ts` | WhatsApp phone normalizer (`92...`) and non-blocking WhatsApp gateway message sender. |
 | `src/lib/auth.ts` / `customer-auth.ts` / `admin-auth.ts` | Separate HMAC-SHA256 signed HTTP-only session cookies + `scrypt` password hashing for Partners, Customers, and Super Admin (all using Next.js 16 `await io()` before time checks). |

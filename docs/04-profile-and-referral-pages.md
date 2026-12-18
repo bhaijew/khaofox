@@ -5,46 +5,49 @@
 - **Referral Program Page**: `src/app/referral/page.tsx`
 - **Reusable Customer Panels**: `src/components/CustomerExtrasModal.tsx`
   - `CustomerAddressesPanel` — Saved delivery addresses CRUD (`Home / Office / Village` + Live GPS)
-  - `CustomerReferralPanel` — Referral code display, copy, WhatsApp share, apply friend's code, earned coupons
+  - `CustomerReferralPanel` — Personal referral code display, copy, WhatsApp share (`/?ref=KF-XXXXXX`), welcome & earned coupons (friend code entry form intentionally removed — codes are entered only at Sign Up / 1-Time Password Setup)
   - `OrderStatusPushButton` — PWA Push notification opt-in button
 - **APIs Used**:
-  - `GET /api/customer/me` — Session profile + past order history
+  - `GET /api/customer/me` — Session profile (`hasCustomPassword`), past order history, and customer's reviews + restaurant replies (`reviews`) fetched in parallel
+  - `POST /api/customer/set-password` — 1-time password setup (with optional referral code) & Change Password
+  - `PATCH /api/reviews` — Customer follow-up reply to a restaurant's review reply
   - `POST /api/customer/logout` — Clears customer session cookie
   - `GET / POST / DELETE /api/customer/addresses` — Saved addresses management
-  - `GET / POST /api/customer/referral` — Referral code generation, stats & friend code redemption
+  - `GET /api/customer/referral` — Admin-gated referral code generation & earned coupons (`POST` disabled)
+  - `GET /api/settings` — Public global feature flag `{ referralEnabled }`
 
 ---
 
 ## 1. Customer Profile Page (`/profile`)
-1. Fetches `GET /api/customer/me` on mount to get `{ customer, orders }`.
-2. If not signed in, shows a friendly sign-in prompt linking back to `/` (where the WhatsApp/Email Auth Modal lives).
+1. Fetches `GET /api/settings` and `GET /api/customer/me` on mount to get `{ referralEnabled }` and `{ customer, orders, reviews }`.
+2. If not signed in, shows a friendly sign-in prompt linking back to `/` (where the Auth Modal lives).
 3. When signed in, displays a responsive 2-column layout:
    - **Profile Header**: Avatar initial, member name, total orders count, and **Logout** button.
-   - **Refer & Earn Promo Card**: Direct link to `/referral`.
-   - **Account Details Card**: Full Name, Mobile/WhatsApp, Email (auto-normalized to `@whatsapp.khaofox.pk` for WhatsApp-registered accounts), and Default Address.
+   - **Refer & Earn Promo Card & Header Button**: Direct links to `/referral` — automatically hidden when Super Admin turns Referral System OFF.
+   - **One-Time Password Setup Card (when `user.hasCustomPassword === false`)**:
+     - Highlighted amber card prompting WhatsApp/Google users who haven't created a password yet to set a login password once (plus an optional **Friend's Referral Code** input when `referralEnabled` is ON) so future logins work with WhatsApp Number + Password and zero OTPs.
+   - **Account Details Card**: Full Name, Mobile/WhatsApp, Email (auto-normalized to `@whatsapp.khaofox.pk`), Default Address, and an inline **Change Password** toggle (`POST /api/customer/set-password`).
    - **Saved Delivery Addresses (`CustomerAddressesPanel`)**:
-     - Lists saved addresses (`Home`, `Office`, `Village`) with default badge and delete button.
-     - Add form with label presets, **Use Live GPS** button (calls `navigator.geolocation` + `GET /api/geocode/reverse` to save exact text address + `latitude`/`longitude`), and limit of 8 saved addresses per customer.
-     - First saved address automatically becomes default and syncs to `customers.default_address`.
+     - Lists saved addresses (`Home`, `Office`, `Village`) with default badge and delete button (max 8 addresses per customer), plus **Use Live GPS** reverse geocoding.
    - **My Order History (`#orders`)**:
      - Shows all past orders with order code, status badge, itemized summary, total PKR, **Track** link (`/track?code=...&phone=...`), and **Order Again** link (`/restaurants/<area>/<slug>?reorder=...`).
+   - **My Reviews & Replies (`#reviews`)**:
+     - Displays every review the customer submitted along with a green **"Restaurant Replied"** badge and the restaurant's official reply box (`partnerReply`).
+     - Lets the customer click **"Reply Back / Edit Your Reply"** right inline (`PATCH /api/reviews` with instant optimistic UI) to reply back to the restaurant!
 
 ---
 
 ## 2. Dedicated Referral Program Page (`/referral`)
-1. Wrapped in `<Suspense fallback={<CircleLoader />}>` so `?code=KF-XXXXXX` URL query parameter works cleanly with Next.js 16 prerendering.
-2. When a friend opens a shared WhatsApp link (`https://<your-domain>/referral?code=KF-XXXXXX`), `prefilledCode` is automatically passed into `<CustomerReferralPanel initialFriendCode={prefilledCode} />`.
+1. Checks `GET /api/settings` and `GET /api/customer/me` inside `<Suspense fallback={<CircleLoader />}>`.
+2. **Admin ON/OFF Gate**: If Super Admin has turned `referralEnabled` OFF in **Platform Settings**, `/referral` displays a clean *"Referral Program is Currently Paused"* screen.
 3. **End-to-End Referral Flow**:
-   - **Step 1 (Share)**: Every customer gets a unique `KF-XXXXXX` code stored in `customers.referral_code` (auto-generated on first visit to `GET /api/customer/referral`). Copy button copies the code; **WhatsApp** button shares a clickable `/referral?code=KF-XXXXXX` invite message.
-   - **Step 2 (Redeem)**: Friend logs in and submits the code via `POST /api/customer/referral`:
-     - Validates customer hasn't already applied a referral and isn't using their own code.
-     - Creates a `pending` row in `referrals` (`referrer_id`, `referee_id`, `reward_pkr = 150`).
-     - Immediately creates a `REF150-XXXX` global promo code in `promo_codes` (`flat`, `Rs. 150`, `min_order_pkr = 500`, valid 30 days) for the friend to use on checkout.
-   - **Step 3 (Auto-Reward Referrer)**: Inside `POST /api/orders` (`src/app/api/orders/route.ts`), when the referred friend places their first order, the backend automatically marks the `referrals` row as `rewarded`, creates a `WIN150-XXXX` Rs. 150 promo code for the referrer, and sends the referrer a WhatsApp notification!
-4. Also shows a 3-step visual explainer (`Share Your Code` → `Friend Gets Rs. 150 OFF` → `You Earn Rs. 150 Too!`).
+   - **Step 1 (Share)**: Every customer gets a unique `KF-XXXXXX` code stored in `customers.referral_code` (auto-generated on first visit to `GET /api/customer/referral`). Copy button copies the code; **WhatsApp** button shares a clickable `https://khaofox.vercel.app/?ref=KF-XXXXXX` link.
+   - **Step 2 (Enter at Sign Up / Password Setup Only)**: The old "Have a friend's code?" form on `/referral` has been removed. Friends enter the referral code during new account registration (Email signup, WhatsApp OTP signup, or 1-Time Password Setup) — and `/?ref=...` links auto-prefill the field. Shared helper `src/lib/referral-helper.ts` creates the `pending` row in `referrals` and immediately issues a `REF150-XXXX` welcome promo code (`Rs. 150 OFF`, min `Rs. 500`, valid 30 days).
+   - **Step 3 (Auto-Reward Referrer)**: Inside `POST /api/orders` (`src/app/api/orders/route.ts`), when the referred friend places their first order (and `referralEnabled` is TRUE), the backend automatically marks the `referrals` row `rewarded`, creates a `WIN150-XXXX` Rs. 150 promo code for the referrer, and sends a WhatsApp notification.
+4. Also shows a 3-step visual explainer (`Share Your Code` → `Friend Enters at Sign Up` → `You Earn Rs. 150 Too!`).
 
 ---
 
 ## 3. Common Developer Changes
-- **Change referral reward amount or minimum order**: Update `REFERRAL_REWARD_PKR` and `REFERRAL_MIN_ORDER_PKR` constants in `src/app/api/customer/referral/route.ts` (and the default `min_order_pkr` in `src/app/api/orders/route.ts` referrer reward block).
-- **Allow editing customer name/phone**: Add a `PATCH` handler in `src/app/api/customer/me/route.ts` and wire an edit form inside the Account Details card in `src/app/profile/page.tsx`.
+- **Change referral reward amount or minimum order**: Update `REFERRAL_REWARD_PKR` and `REFERRAL_MIN_ORDER_PKR` in `src/lib/referral-helper.ts`.
+- **Toggle Referral Program live**: Open `/admin` → **Platform Settings** tab and flip the **Referral Program System** switch (no code deploy needed).

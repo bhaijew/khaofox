@@ -7,8 +7,9 @@
 - **Flash Banners Manager Component**: `src/components/AdminBannersManager.tsx`
 - **Admin APIs**:
   - `src/app/api/admin/login/route.ts` & `src/app/api/admin/logout/route.ts`
-  - `src/app/api/admin/overview/route.ts` — Single aggregated overview endpoint (restaurants, subscriptions, promotions, deletion requests, users, live visitors)
-  - `src/app/api/admin/restaurants/[id]/route.ts` — Approve/deactivate restaurant, toggle sponsored ad status, permanent delete
+  - `src/app/api/admin/overview/route.ts` — Single aggregated overview endpoint (restaurants including `onlinePaymentAllowed`/`onlinePaymentEnabled`, subscriptions, promotions, deletion requests, users, live visitors)
+  - `src/app/api/admin/restaurants/[id]/route.ts` — Approve/deactivate restaurant, toggle sponsored ad status, toggle `onlinePaymentAllowed` (EasyPaisa/JazzCash permission), permanent delete
+  - `src/app/api/admin/settings/route.ts` — `GET / PATCH` global platform settings (`site_settings` table, e.g. `referralEnabled`)
   - `src/app/api/admin/users/[id]/route.ts` — Block / unblock customer accounts
   - `src/app/api/admin/requests/route.ts` — Approve/reject subscription, promotion, and restaurant deletion requests
   - `src/app/api/admin/banners/route.ts` — Create, toggle active/paused, and delete homepage Flash Deal banners
@@ -29,7 +30,9 @@
    - 1-click **Approve** (`PATCH /api/admin/restaurants/[id]`) makes the restaurant live on the marketplace immediately and invalidates public caches.
 2. **All Restaurants (`restaurants`)**:
    - Filterable by `All`, `Pending`, `Active`, `Sponsored`.
-   - Shows 2-month free trial countdown, menu count, order count, delivery time, and quick toggles for Active/Inactive and Sponsored status.
+   - Shows 2-month free trial countdown, menu count, order count, delivery time, quick toggles for Active/Inactive and Sponsored status, and a real **EasyPaisa / JazzCash ON/OFF Toggle Switch** (`onlinePaymentAllowed`):
+     - When OFF (default): restaurant is locked to Cash on Delivery only and EasyPaisa/JazzCash settings stay hidden from Partner Dashboard.
+     - When ON: EasyPaisa/JazzCash settings become visible in that Partner's dashboard so the partner can enter account numbers and enable online transfers. Turning it OFF automatically forces `online_payment_enabled = FALSE` in PostgreSQL.
 3. **Users & Live Visitors (`users`)**:
    - Displays **Live Site Visitors** KPI card (`totalOnline`, `loggedInOnline`, `guestOnline`, and top active page paths from `site_visitors` heartbeats within the last 2 minutes).
    - Lists registered customers with green pulsing online indicator (`last_seen_at` within 2 minutes), login method (`WhatsApp` vs `Email`), order count, total spent, search, and `All / Online / Blocked` filter.
@@ -42,6 +45,9 @@
 6. **Delete Requests (`deletions`)**:
    - Lists restaurant deletion requests submitted by partners with their stated reason.
    - Requires a 2-step confirmation (`Approve & Delete` → `Yes, Delete Permanently`) before permanently deleting the restaurant, or `Reject` to keep it active.
+7. **Platform Settings (`settings`)**:
+   - Global **Referral Program System ON/OFF** toggle (`GET / PATCH /api/admin/settings` backed by `site_settings`).
+   - Turning it OFF immediately hides referral inputs on all signup/password-setup forms, hides Refer & Earn banners/links on Homepage & Profile, shows a paused state on `/referral`, and pauses automatic referral rewards in `POST /api/orders`.
 
 ---
 
