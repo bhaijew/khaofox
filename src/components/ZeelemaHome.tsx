@@ -894,6 +894,9 @@ export function ZeelemaHome({
       });
     }
 
+    // Immediately fetch fresh status from DB on mount (bypasses any serverless SSR cache)
+    void fetchStatusSnapshot();
+
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
         void fetchStatusSnapshot();
@@ -902,23 +905,30 @@ export function ZeelemaHome({
     window.addEventListener("focus", handleVisibility);
     document.addEventListener("visibilitychange", handleVisibility);
 
-    // Light fallback & schedule-clock tick every 15s (works on serverless too)
-    const fallbackTimer = window.setInterval(() => {
+    // Exact wall-clock schedule tick every 2s (0 network cost — flips Open/Closed right on the minute!)
+    const clockTimer = window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
-      setRestaurants((prev) =>
-        prev.map((r) => ({
-          ...r,
-          isOpen: computeEffectiveIsOpen({
+      setRestaurants((prev) => {
+        let changed = false;
+        const next = prev.map((r) => {
+          const computed = computeEffectiveIsOpen({
             manualIsOpen: r.manualIsOpen,
             openingTime: r.openingTime,
             closingTime: r.closingTime,
             enforceSchedule: r.enforceSchedule,
-          }),
-        }))
-      );
-      if (!es || es.readyState === EventSource.CLOSED) {
-        void fetchStatusSnapshot();
-      }
+          });
+          if (computed === r.isOpen) return r;
+          changed = true;
+          return { ...r, isOpen: computed };
+        });
+        return changed ? next : prev;
+      });
+    }, 2_000);
+
+    // Periodic live DB snapshot sync every 15s (reliable on Vercel Serverless even if SSE reconnects)
+    const fallbackTimer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      void fetchStatusSnapshot();
     }, 15_000);
 
     return () => {
@@ -926,6 +936,7 @@ export function ZeelemaHome({
       es?.close();
       window.removeEventListener("focus", handleVisibility);
       document.removeEventListener("visibilitychange", handleVisibility);
+      window.clearInterval(clockTimer);
       window.clearInterval(fallbackTimer);
     };
   }, []);

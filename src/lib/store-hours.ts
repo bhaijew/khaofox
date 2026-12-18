@@ -57,31 +57,24 @@ interface KarachiParts {
 }
 
 function getKarachiParts(date: Date): KarachiParts {
-  const formatter = new Intl.DateTimeFormat("en-GB", {
-    timeZone: STORE_TIMEZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
-
-  const parts = formatter.formatToParts(date);
-  const get = (type: string) =>
-    Number(parts.find((p) => p.type === type)?.value ?? "0");
-
-  // Some runtimes emit "24" for midnight when hour12: false
-  const rawHour = get("hour");
+  // Asia/Karachi (PKT) is permanently UTC+05:00 (no DST).
+  // Pure UTC offset math avoids browser/locale Intl quirks (e.g. Urdu digits or hour "24").
+  const pkt = new Date(date.getTime() + 5 * 60 * 60 * 1000);
   return {
-    year: get("year"),
-    month: get("month"),
-    day: get("day"),
-    hour: rawHour === 24 ? 0 : rawHour,
-    minute: get("minute"),
-    second: get("second"),
+    year: pkt.getUTCFullYear(),
+    month: pkt.getUTCMonth() + 1,
+    day: pkt.getUTCDate(),
+    hour: pkt.getUTCHours(),
+    minute: pkt.getUTCMinutes(),
+    second: pkt.getUTCSeconds(),
   };
+}
+
+export function formatCurrentKarachiTime(date: Date = new Date()): string {
+  const pkt = getKarachiParts(date);
+  const hh = String(pkt.hour).padStart(2, "0");
+  const mm = String(pkt.minute).padStart(2, "0");
+  return formatTime12h(`${hh}:${mm}`);
 }
 
 /**

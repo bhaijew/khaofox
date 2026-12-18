@@ -250,6 +250,24 @@ async function fetchPublicRestaurantsFromDb(): Promise<{
   };
 }
 
+function withFreshScheduleStatus<
+  T extends {
+    manualIsOpen: boolean;
+    openingTime: string;
+    closingTime: string;
+    enforceSchedule: boolean;
+    isOpen: boolean;
+  },
+>(r: T): T {
+  const freshIsOpen = computeEffectiveIsOpen({
+    manualIsOpen: r.manualIsOpen,
+    openingTime: r.openingTime,
+    closingTime: r.closingTime,
+    enforceSchedule: r.enforceSchedule,
+  });
+  return freshIsOpen === r.isOpen ? r : { ...r, isOpen: freshIsOpen };
+}
+
 export async function getPublicRestaurants(): Promise<{
   restaurants: PublicRestaurant[];
   areas: AreaOption[];
@@ -258,7 +276,10 @@ export async function getPublicRestaurants(): Promise<{
   const now = Date.now();
   const cached = globalCache.zeelemaPublicRestaurantsCache;
   if (cached && now < cached.freshUntil) {
-    return cached.data;
+    return {
+      areas: cached.data.areas,
+      restaurants: cached.data.restaurants.map(withFreshScheduleStatus),
+    };
   }
 
   const refresh = () => {
@@ -282,7 +303,10 @@ export async function getPublicRestaurants(): Promise<{
 
   if (cached && now < cached.staleUntil) {
     void refresh().catch(() => {});
-    return cached.data;
+    return {
+      areas: cached.data.areas,
+      restaurants: cached.data.restaurants.map(withFreshScheduleStatus),
+    };
   }
 
   return refresh();
@@ -559,7 +583,7 @@ export async function getRestaurantBySlug(
   const cached = map.get(key);
 
   if (cached && now < cached.freshUntil) {
-    return cached.data;
+    return cached.data ? withFreshScheduleStatus(cached.data) : null;
   }
 
   const refresh = () =>
@@ -579,7 +603,7 @@ export async function getRestaurantBySlug(
 
   if (cached && now < cached.staleUntil) {
     void refresh().catch(() => {});
-    return cached.data;
+    return cached.data ? withFreshScheduleStatus(cached.data) : null;
   }
 
   return refresh();

@@ -54,8 +54,10 @@ import type { PartnerSession } from "@/lib/auth";
 import { PRESET_CANCEL_REASONS } from "@/lib/delivery-pricing";
 import type { ProductAddonOption, ProductAddonsConfig } from "@/lib/restaurants";
 import {
+  computeEffectiveIsOpen,
   DEFAULT_CLOSING_TIME,
   DEFAULT_OPENING_TIME,
+  formatCurrentKarachiTime,
   formatStoreHours,
   formatTime12h,
   type ShiftWindow,
@@ -415,6 +417,8 @@ export function PartnerDashboard({
   const [openingTime, setOpeningTime] = useState(DEFAULT_OPENING_TIME);
   const [closingTime, setClosingTime] = useState(DEFAULT_CLOSING_TIME);
   const [enforceSchedule, setEnforceSchedule] = useState(false);
+  const [liveEffectiveIsOpen, setLiveEffectiveIsOpen] = useState(true);
+  const [currentPktLabel, setCurrentPktLabel] = useState("");
   const [savingTimings, setSavingTimings] = useState(false);
   const [timingsNotice, setTimingsNotice] = useState<string | null>(null);
   const [togglingOpen, setTogglingOpen] = useState(false);
@@ -619,6 +623,28 @@ export function PartnerDashboard({
       active = false;
     };
   }, [fetchInitialData]);
+
+  // Keep live effective open/closed status synced with Pakistan wall clock every 2s
+  useEffect(() => {
+    const syncClock = () => {
+      const now = new Date();
+      setCurrentPktLabel(formatCurrentKarachiTime(now));
+      setLiveEffectiveIsOpen(
+        computeEffectiveIsOpen(
+          {
+            manualIsOpen: isOpen,
+            openingTime,
+            closingTime,
+            enforceSchedule,
+          },
+          now
+        )
+      );
+    };
+    syncClock();
+    const timer = window.setInterval(syncClock, 2_000);
+    return () => window.clearInterval(timer);
+  }, [isOpen, openingTime, closingTime, enforceSchedule]);
 
   // 15-second Live Auto-Refresh + New Order Sound (Current Shift)
   useEffect(() => {
@@ -842,6 +868,7 @@ export function PartnerDashboard({
     setSavingTimings(true);
     setTimingsNotice(null);
     setProfileError(null);
+    const nextIsOpen = enforceSchedule ? true : isOpen;
     try {
       const res = await fetch("/api/partner/profile", {
         method: "PATCH",
@@ -850,15 +877,33 @@ export function PartnerDashboard({
           openingTime,
           closingTime,
           enforceSchedule,
+          isOpen: nextIsOpen,
         }),
       });
-      const data = (await res.json()) as { ok?: boolean; error?: string };
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        status?: { isOpen?: boolean };
+      };
       if (!res.ok || !data.ok) {
         setProfileError(data.error ?? "Could not save store timings.");
         return;
       }
+      setIsOpen(nextIsOpen);
+      const effectiveNow =
+        typeof data.status?.isOpen === "boolean"
+          ? data.status.isOpen
+          : computeEffectiveIsOpen({
+              manualIsOpen: nextIsOpen,
+              openingTime,
+              closingTime,
+              enforceSchedule,
+            });
+      setLiveEffectiveIsOpen(effectiveNow);
       setTimingsNotice(
-        `Store timings updated (${formatStoreHours(openingTime, closingTime)}) — live for customers!`
+        `Saved (${formatStoreHours(openingTime, closingTime)}) — Store is now ${
+          effectiveNow ? "OPEN" : "Auto-CLOSED"
+        } live for customers!`
       );
       void handleRefreshOrders();
     } catch {
@@ -1077,6 +1122,18 @@ export function PartnerDashboard({
   }
 
   async function handleToggleStoreOpen() {
+    // If Auto-Schedule has closed the store outside hours, direct partner to timings card
+    if (enforceSchedule && isOpen && !liveEffectiveIsOpen) {
+      setActiveTab("branding");
+      setTimingsNotice(
+        `Store is Auto-CLOSED outside ${formatStoreHours(
+          openingTime,
+          closingTime
+        )}. Update timings or uncheck Auto-Schedule to open manually.`
+      );
+      return;
+    }
+
     setTogglingOpen(true);
     const nextOpen = !isOpen;
     try {
@@ -1762,18 +1819,40 @@ export function PartnerDashboard({
               type="button"
               disabled={togglingOpen}
               onClick={() => void handleToggleStoreOpen()}
+              title={
+                enforceSchedule && isOpen && !liveEffectiveIsOpen
+                  ? `Auto-closed by schedule (${formatStoreHours(
+                      openingTime,
+                      closingTime
+                    )})`
+                  : "Click to open or close store manually"
+              }
               className={`inline-flex items-center gap-1.5 rounded-[5px] border px-3 py-1.5 text-xs font-bold transition disabled:opacity-50 ${
-                isOpen
+                liveEffectiveIsOpen
                   ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                  : enforceSchedule && isOpen
+                  ? "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
                   : "border-rose-200 bg-rose-50 text-[#E11D48] hover:bg-rose-100"
               }`}
             >
               <span
                 className={`h-2 w-2 rounded-full ${
-                  isOpen ? "bg-emerald-500" : "bg-[#E11D48]"
+                  liveEffectiveIsOpen
+                    ? "bg-emerald-500"
+                    : enforceSchedule && isOpen
+                    ? "bg-amber-500"
+                    : "bg-[#E11D48]"
                 }`}
               />
-              <span>{isOpen ? "Store OPEN" : "Store CLOSED"}</span>
+              <span>
+                {liveEffectiveIsOpen
+                  ? enforceSchedule
+                    ? "Store OPEN (Auto)"
+                    : "Store OPEN"
+                  : enforceSchedule && isOpen
+                  ? "Auto-CLOSED"
+                  : "Store CLOSED"}
+              </span>
             </button>
 
             <Link
@@ -2609,18 +2688,39 @@ export function PartnerDashboard({
                 <input
                   type="checkbox"
                   checked={enforceSchedule}
-                  onChange={(e) => setEnforceSchedule(e.target.checked)}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setEnforceSchedule(checked);
+                    if (checked) setIsOpen(true);
+                  }}
                   className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-[#E11D48] focus:ring-[#E11D48]"
                 />
                 <span className="text-xs text-zinc-700">
                   <strong className="block text-zinc-900">
-                    Auto-close store outside opening &amp; closing hours
+                    Auto-open &amp; auto-close store on schedule (PKT)
                   </strong>
-                  When checked, ordering is automatically disabled outside{" "}
-                  <strong>{formatStoreHours(openingTime, closingTime)}</strong>.
-                  When unchecked, your top{" "}
-                  <strong>Store OPEN / Store CLOSED</strong> button controls
-                  status directly in real time.
+                  When checked, your store automatically opens at{" "}
+                  <strong>{formatTime12h(openingTime)}</strong> and closes at{" "}
+                  <strong>{formatTime12h(closingTime)}</strong> every day (Pakistan Time).
+                  {currentPktLabel && (
+                    <span
+                      className={`mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        liveEffectiveIsOpen
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-rose-50 text-[#E11D48]"
+                      }`}
+                    >
+                      <span>Now (PKT): {currentPktLabel}</span>
+                      <span>•</span>
+                      <span>
+                        {liveEffectiveIsOpen
+                          ? "Currently OPEN"
+                          : enforceSchedule && isOpen
+                          ? `Auto-CLOSED (Opens ${formatTime12h(openingTime)})`
+                          : "Manually CLOSED"}
+                      </span>
+                    </span>
+                  )}
                 </span>
               </label>
 

@@ -253,17 +253,6 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       pickupEnabled?: boolean;
     }) => {
       if (!active) return;
-      const nextManual =
-        typeof payload.manualIsOpen === "boolean"
-          ? payload.manualIsOpen
-          : liveManualIsOpen;
-      const nextOpen = payload.openingTime ?? liveOpeningTime;
-      const nextClose = payload.closingTime ?? liveClosingTime;
-      const nextEnforce =
-        typeof payload.enforceSchedule === "boolean"
-          ? payload.enforceSchedule
-          : liveEnforceSchedule;
-
       if (typeof payload.manualIsOpen === "boolean") {
         setLiveManualIsOpen(payload.manualIsOpen);
       }
@@ -280,24 +269,18 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       }
       if (typeof payload.deliveryEnabled === "boolean") {
         setLiveDeliveryEnabled(payload.deliveryEnabled);
-        if (!payload.deliveryEnabled && (payload.pickupEnabled ?? livePickupEnabled)) {
+        if (!payload.deliveryEnabled && (payload.pickupEnabled ?? true)) {
           setOrderType("pickup");
         }
       }
       if (typeof payload.pickupEnabled === "boolean") {
         setLivePickupEnabled(payload.pickupEnabled);
-        if (!payload.pickupEnabled && (payload.deliveryEnabled ?? liveDeliveryEnabled)) {
+        if (!payload.pickupEnabled && (payload.deliveryEnabled ?? true)) {
           setOrderType("delivery");
         }
       }
-      setLiveIsOpen(
-        computeEffectiveIsOpen({
-          manualIsOpen: nextManual,
-          openingTime: nextOpen,
-          closingTime: nextClose,
-          enforceSchedule: nextEnforce,
-        })
-      );
+      // Note: liveIsOpen is recomputed reactively in the dedicated wall-clock useEffect below
+      // whenever liveManualIsOpen / liveOpeningTime / liveClosingTime / liveEnforceSchedule change.
     };
 
     const syncMenuAndStatus = async () => {
@@ -367,6 +350,9 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       });
     }
 
+    // Immediately sync fresh status & timings on mount (bypasses any serverless SSR cache)
+    void syncMenuAndStatus();
+
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
         void syncMenuAndStatus();
@@ -391,18 +377,9 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurant.slug]);
 
-  // Keep effective open/closed synced with wall clock when Auto-Schedule is ON
+  // Keep effective open/closed synced with wall clock every 2s when Auto-Schedule is ON
   useEffect(() => {
-    setLiveIsOpen(
-      computeEffectiveIsOpen({
-        manualIsOpen: liveManualIsOpen,
-        openingTime: liveOpeningTime,
-        closingTime: liveClosingTime,
-        enforceSchedule: liveEnforceSchedule,
-      })
-    );
-    if (!liveEnforceSchedule) return;
-    const clockTimer = window.setInterval(() => {
+    const syncClock = () => {
       setLiveIsOpen(
         computeEffectiveIsOpen({
           manualIsOpen: liveManualIsOpen,
@@ -411,7 +388,10 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
           enforceSchedule: liveEnforceSchedule,
         })
       );
-    }, 30_000);
+    };
+    syncClock();
+    if (!liveEnforceSchedule) return;
+    const clockTimer = window.setInterval(syncClock, 2_000);
     return () => window.clearInterval(clockTimer);
   }, [liveManualIsOpen, liveOpeningTime, liveClosingTime, liveEnforceSchedule]);
 
