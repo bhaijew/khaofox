@@ -4,6 +4,7 @@ import { getCustomerSession } from "@/lib/customer-auth";
 import { getPool } from "@/lib/db";
 import { calculateDeliveryPricing } from "@/lib/delivery-pricing";
 import { publishPartnerOrderEvent } from "@/lib/realtime";
+import { isReferralEnabled } from "@/lib/site-settings";
 import {
   normalizeAddonsConfig,
   normalizeVariantsConfig,
@@ -650,9 +651,10 @@ export async function POST(request: Request) {
       );
     }
 
-    // Auto-reward referrer with Rs. 150 promo code on referred friend's first order!
+    // Auto-reward referrer with Rs. 150 promo code on referred friend's first order (only when Referral System is ON)
     let referrerReward: { phone: string; name: string; couponCode: string; rewardPkr: number } | null = null;
-    if (customerSession?.customerId) {
+    const referralSystemOn = await isReferralEnabled();
+    if (customerSession?.customerId && referralSystemOn) {
       const pendingRef = await client.query<{
         id: string;
         referrer_id: string;

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CheckCircle2,
+  Gift,
   KeyRound,
   Loader2,
   Lock,
@@ -46,6 +47,8 @@ export function CustomerQuickLoginModal({
   const [waOtp, setWaOtp] = useState("");
   const [waName, setWaName] = useState("");
   const [waPassword, setWaPassword] = useState("");
+  const [waReferralCode, setWaReferralCode] = useState("");
+  const [referralEnabled, setReferralEnabled] = useState(true);
   const [waVerifiedPhone, setWaVerifiedPhone] = useState("");
   const [pendingCustomer, setPendingCustomer] =
     useState<AuthenticatedCustomer | null>(null);
@@ -53,6 +56,28 @@ export function CustomerQuickLoginModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    fetch("/api/settings", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d: { referralEnabled?: boolean } | null) => {
+        if (active && typeof d?.referralEnabled === "boolean") {
+          setReferralEnabled(d.referralEnabled);
+        }
+      })
+      .catch(() => {});
+    if (typeof window !== "undefined") {
+      const urlRef = new URLSearchParams(window.location.search).get("ref");
+      if (urlRef && !waReferralCode) {
+        setWaReferralCode(urlRef.trim().toUpperCase());
+      }
+    }
+    return () => {
+      active = false;
+    };
+  }, [open, waReferralCode]);
 
   if (!open) return null;
 
@@ -203,6 +228,7 @@ export function CustomerQuickLoginModal({
           phone: waVerifiedPhone || waPhone.trim(),
           name: waName.trim(),
           password: waPassword,
+          referralCode: referralEnabled ? waReferralCode.trim() : "",
         }),
       });
       const data = (await res.json()) as {
@@ -234,7 +260,10 @@ export function CustomerQuickLoginModal({
       const res = await fetch("/api/customer/set-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: waPassword }),
+        body: JSON.stringify({
+          password: waPassword,
+          referralCode: referralEnabled ? waReferralCode.trim() : "",
+        }),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) {
@@ -502,6 +531,26 @@ export function CustomerQuickLoginModal({
                   />
                 </div>
               </div>
+              {referralEnabled && (
+                <div>
+                  <label className="block text-xs font-bold text-zinc-700">
+                    Referral Code (Optional — Get Rs. 150 OFF)
+                  </label>
+                  <div className="relative mt-1">
+                    <Gift className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#E11D48]" />
+                    <input
+                      type="text"
+                      maxLength={20}
+                      value={waReferralCode}
+                      onChange={(e) =>
+                        setWaReferralCode(e.target.value.toUpperCase())
+                      }
+                      placeholder="e.g. KF-A1B2C3"
+                      className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 font-mono text-sm uppercase outline-none focus:border-[#E11D48]"
+                    />
+                  </div>
+                </div>
+              )}
               <button
                 type="submit"
                 disabled={busy || waPassword.length < 6}
@@ -539,6 +588,26 @@ export function CustomerQuickLoginModal({
                   />
                 </div>
               </div>
+              {referralEnabled && (
+                <div>
+                  <label className="block text-xs font-bold text-zinc-700">
+                    Referral Code (Optional — Get Rs. 150 OFF)
+                  </label>
+                  <div className="relative mt-1">
+                    <Gift className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#E11D48]" />
+                    <input
+                      type="text"
+                      maxLength={20}
+                      value={waReferralCode}
+                      onChange={(e) =>
+                        setWaReferralCode(e.target.value.toUpperCase())
+                      }
+                      placeholder="e.g. KF-A1B2C3"
+                      className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 font-mono text-sm uppercase outline-none focus:border-[#E11D48]"
+                    />
+                  </div>
+                </div>
+              )}
               <button
                 type="submit"
                 disabled={busy || waPassword.length < 6}

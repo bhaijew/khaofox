@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { hashPassword } from "@/lib/auth";
 import { CUSTOMER_COOKIE_NAME, signCustomerToken } from "@/lib/customer-auth";
 import { query } from "@/lib/db";
+import {
+  applyReferralCodeToCustomer,
+  validateReferralCodeForSignup,
+} from "@/lib/referral-helper";
 import { normalizeWhatsAppPhone } from "@/lib/whatsapp";
 
 export async function POST(request: Request) {
@@ -10,6 +14,7 @@ export async function POST(request: Request) {
     name?: unknown;
     password?: unknown;
     defaultAddress?: unknown;
+    referralCode?: unknown;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -81,6 +86,11 @@ export async function POST(request: Request) {
       );
     }
 
+    const refErr = await validateReferralCodeForSignup(body.referralCode);
+    if (refErr) {
+      return NextResponse.json({ error: refErr }, { status: 400 });
+    }
+
     const insertRes = await query<{ id: string }>(
       `INSERT INTO customers (name, phone, email, password_hash, has_custom_password, default_address, last_seen_at)
        VALUES ($1, $2, $3, $4, TRUE, $5, NOW())
@@ -96,6 +106,13 @@ export async function POST(request: Request) {
     );
 
     const customerId = insertRes.rows[0].id;
+    const refApplied = await applyReferralCodeToCustomer(
+      customerId,
+      body.referralCode
+    );
+    const welcomeCoupon =
+      refApplied.ok && refApplied.applied ? refApplied.welcomeCoupon : null;
+
     const token = signCustomerToken({
       customerId,
       name,
@@ -107,6 +124,7 @@ export async function POST(request: Request) {
     const response = NextResponse.json(
       {
         ok: true,
+        welcomeCoupon,
         customer: {
           customerId,
           name,

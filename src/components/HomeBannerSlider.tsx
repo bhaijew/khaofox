@@ -8,6 +8,7 @@ import type { HomeBanner } from "@/lib/restaurants";
 interface HomeBannerSliderProps {
   banners: HomeBanner[];
   selectedArea: string;
+  referralEnabled?: boolean;
   onReferralClick?: () => void;
 }
 
@@ -29,17 +30,27 @@ const FALLBACK_IMAGES = [
 export function HomeBannerSlider({
   banners,
   selectedArea,
+  referralEnabled = true,
   onReferralClick,
 }: HomeBannerSliderProps) {
   const visible = useMemo(
     () =>
-      banners.filter(
-        (b) =>
+      banners.filter((b) => {
+        const areaOk =
           !b.areaSlug ||
           selectedArea === "all" ||
-          b.areaSlug.toLowerCase() === selectedArea.toLowerCase()
-      ),
-    [banners, selectedArea]
+          b.areaSlug.toLowerCase() === selectedArea.toLowerCase();
+        if (!areaOk) return false;
+        if (!referralEnabled) {
+          const looksLikeReferral =
+            b.badgeText?.toLowerCase().includes("refer") ||
+            b.title.toLowerCase().includes("invite") ||
+            b.ctaHref?.toLowerCase().includes("referral");
+          if (looksLikeReferral) return false;
+        }
+        return true;
+      }),
+    [banners, selectedArea, referralEnabled]
   );
 
   const [index, setIndex] = useState(0);

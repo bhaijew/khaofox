@@ -1,17 +1,15 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { getCustomerSession } from "@/lib/customer-auth";
-import { getPool, query } from "@/lib/db";
-
-const REFERRAL_REWARD_PKR = 150;
-const REFERRAL_MIN_ORDER_PKR = 500;
+import { query } from "@/lib/db";
+import {
+  REFERRAL_MIN_ORDER_PKR,
+  REFERRAL_REWARD_PKR,
+} from "@/lib/referral-helper";
+import { isReferralEnabled } from "@/lib/site-settings";
 
 function makeReferralCode(): string {
   return `KF-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
-}
-
-function makeCouponCode(prefix: string): string {
-  return `${prefix}${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
 }
 
 export interface CustomerReferralInfo {
@@ -30,6 +28,14 @@ export interface CustomerReferralInfo {
 }
 
 export async function GET() {
+  const enabled = await isReferralEnabled();
+  if (!enabled) {
+    return NextResponse.json(
+      { referralEnabled: false, referral: null },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
   const session = await getCustomerSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -98,7 +104,10 @@ export async function GET() {
         })),
     };
 
-    return NextResponse.json({ referral: info });
+    return NextResponse.json(
+      { referralEnabled: true, referral: info },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch {
     return NextResponse.json(
       { error: "Could not load referral info." },
@@ -107,116 +116,12 @@ export async function GET() {
   }
 }
 
-export async function POST(request: Request) {
-  const session = await getCustomerSession();
-  if (!session) {
-    return NextResponse.json(
-      { error: "Please log in to apply a referral code." },
-      { status: 401 }
-    );
-  }
-
-  let body: { code?: unknown };
-  try {
-    body = (await request.json()) as { code?: unknown };
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
-  }
-
-  const code =
-    typeof body.code === "string"
-      ? body.code.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "")
-      : "";
-
-  if (!code || code.length < 4) {
-    return NextResponse.json(
-      { error: "Please enter a valid Khaofox referral code (e.g. KF-A1B2C3)." },
-      { status: 400 }
-    );
-  }
-
-  const pool = getPool();
-  const client = await pool.connect();
-
-  try {
-    await client.query("BEGIN");
-
-    const meRes = await client.query<{
-      id: string;
-      referred_by: string | null;
-      referral_code: string | null;
-    }>(
-      `SELECT id, referred_by, referral_code FROM customers WHERE id = $1 LIMIT 1`,
-      [session.customerId]
-    );
-    const me = meRes.rows[0];
-    if (!me) {
-      await client.query("ROLLBACK");
-      return NextResponse.json({ error: "Account not found." }, { status: 404 });
-    }
-    if (me.referred_by) {
-      await client.query("ROLLBACK");
-      return NextResponse.json(
-        { error: "You have already applied a referral code." },
-        { status: 409 }
-      );
-    }
-    if (me.referral_code && me.referral_code.toUpperCase() === code) {
-      await client.query("ROLLBACK");
-      return NextResponse.json(
-        { error: "You cannot use your own referral code." },
-        { status: 400 }
-      );
-    }
-
-    const referrerRes = await client.query<{ id: string; name: string }>(
-      `SELECT id, name FROM customers WHERE UPPER(referral_code) = $1 LIMIT 1`,
-      [code]
-    );
-    const referrer = referrerRes.rows[0];
-    if (!referrer) {
-      await client.query("ROLLBACK");
-      return NextResponse.json(
-        { error: "Referral code not found. Please check and try again." },
-        { status: 404 }
-      );
-    }
-
-    // Generate instant Rs. 150 welcome promo code for the referred friend
-    const welcomeCoupon = makeCouponCode("REF150-");
-    await client.query(
-      `INSERT INTO promo_codes (restaurant_id, code, discount_type, discount_value, min_order_pkr, is_active, expires_at)
-       VALUES (NULL, $1, 'flat', $2, $3, TRUE, NOW() + INTERVAL '30 days')`,
-      [welcomeCoupon, REFERRAL_REWARD_PKR, REFERRAL_MIN_ORDER_PKR]
-    );
-
-    await client.query(
-      `UPDATE customers SET referred_by = $1 WHERE id = $2`,
-      [referrer.id, session.customerId]
-    );
-
-    await client.query(
-      `INSERT INTO referrals (referrer_id, referee_id, reward_pkr, referee_coupon_code, status)
-       VALUES ($1, $2, $3, $4, 'pending')
-       ON CONFLICT (referee_id) DO NOTHING`,
-      [referrer.id, session.customerId, REFERRAL_REWARD_PKR, welcomeCoupon]
-    );
-
-    await client.query("COMMIT");
-
-    return NextResponse.json({
-      ok: true,
-      welcomeCoupon,
-      rewardPkr: REFERRAL_REWARD_PKR,
-      message: `Referral applied! Use promo code ${welcomeCoupon} on orders Rs. ${REFERRAL_MIN_ORDER_PKR}+ to get Rs. ${REFERRAL_REWARD_PKR} OFF!`,
-    });
-  } catch {
-    await client.query("ROLLBACK");
-    return NextResponse.json(
-      { error: "Could not apply referral code." },
-      { status: 500 }
-    );
-  } finally {
-    client.release();
-  }
+export async function POST() {
+  return NextResponse.json(
+    {
+      error:
+        "Referral codes can only be applied during new account Sign Up or 1-time Password Setup.",
+    },
+    { status: 400 }
+  );
 }

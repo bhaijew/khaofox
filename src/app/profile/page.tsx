@@ -46,6 +46,8 @@ export default function CustomerProfilePage() {
   const [savingReplyId, setSavingReplyId] = useState<string | null>(null);
   const [replyError, setReplyError] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState("");
+  const [setupReferralCode, setSetupReferralCode] = useState("");
+  const [referralEnabled, setReferralEnabled] = useState(true);
   const [showChangePw, setShowChangePw] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [pwNotice, setPwNotice] = useState<string | null>(null);
@@ -54,6 +56,15 @@ export default function CustomerProfilePage() {
 
   useEffect(() => {
     let active = true;
+    fetch("/api/settings", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d: { referralEnabled?: boolean } | null) => {
+        if (active && typeof d?.referralEnabled === "boolean") {
+          setReferralEnabled(d.referralEnabled);
+        }
+      })
+      .catch(() => {});
+
     fetch("/api/customer/me", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then(
@@ -131,18 +142,31 @@ export default function CustomerProfilePage() {
       const res = await fetch("/api/customer/set-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: newPassword }),
+        body: JSON.stringify({
+          password: newPassword,
+          referralCode:
+            referralEnabled && user?.hasCustomPassword === false
+              ? setupReferralCode.trim()
+              : "",
+        }),
       });
-      const data = (await res.json()) as { ok?: boolean; error?: string };
+      const data = (await res.json()) as {
+        ok?: boolean;
+        welcomeCoupon?: string | null;
+        error?: string;
+      };
       if (!res.ok || !data.ok) {
         setPwError(data.error ?? "Could not save password.");
         return;
       }
       setUser((prev) => (prev ? { ...prev, hasCustomPassword: true } : prev));
       setNewPassword("");
+      setSetupReferralCode("");
       setShowChangePw(false);
       setPwNotice(
-        "Password saved! Next time log in directly with your WhatsApp number or email + password (no OTP needed)."
+        data.welcomeCoupon
+          ? `Password saved & Referral applied! Use promo code ${data.welcomeCoupon} at checkout for Rs. 150 OFF!`
+          : "Password saved! Next time log in directly with your WhatsApp number or email + password (no OTP needed)."
       );
     } catch {
       setPwError("Network error while saving password.");
@@ -178,13 +202,15 @@ export default function CustomerProfilePage() {
           </Link>
 
           <div className="flex items-center gap-2">
-            <Link
-              href="/referral"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 ring-1 ring-amber-200 transition hover:bg-amber-100"
-            >
-              <Gift className="h-3.5 w-3.5 text-[#E11D48]" />
-              <span>Refer &amp; Earn</span>
-            </Link>
+            {referralEnabled && (
+              <Link
+                href="/referral"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 ring-1 ring-amber-200 transition hover:bg-amber-100"
+              >
+                <Gift className="h-3.5 w-3.5 text-[#E11D48]" />
+                <span>Refer &amp; Earn</span>
+              </Link>
+            )}
             <Link
               href="/"
               className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
@@ -251,27 +277,29 @@ export default function CustomerProfilePage() {
             </section>
 
             {/* Quick Refer & Earn Banner */}
-            <Link
-              href="/referral"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-[#E11D48] via-[#BE123C] to-amber-600 p-4 text-white shadow-sm transition hover:opacity-95 sm:px-6"
-            >
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20">
-                  <Gift className="h-5 w-5" />
-                </span>
-                <div>
-                  <p className="text-sm font-extrabold">
-                    Invite Friends &amp; Get Rs. 150 OFF Each!
-                  </p>
-                  <p className="text-xs text-white/90">
-                    Open your Referral page to share your code on WhatsApp &amp; claim rewards.
-                  </p>
+            {referralEnabled && (
+              <Link
+                href="/referral"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-[#E11D48] via-[#BE123C] to-amber-600 p-4 text-white shadow-sm transition hover:opacity-95 sm:px-6"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20">
+                    <Gift className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-extrabold">
+                      Invite Friends &amp; Get Rs. 150 OFF Each!
+                    </p>
+                    <p className="text-xs text-white/90">
+                      Open your Referral page to share your code on WhatsApp &amp; claim rewards.
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <span className="rounded-xl bg-white px-3.5 py-1.5 text-xs font-extrabold text-zinc-900">
-                Open Referral Page →
-              </span>
-            </Link>
+                <span className="rounded-xl bg-white px-3.5 py-1.5 text-xs font-extrabold text-zinc-900">
+                  Open Referral Page →
+                </span>
+              </Link>
+            )}
 
             <div className="grid gap-6 lg:grid-cols-12">
               {/* Left Column: Account Details & Saved Addresses */}
@@ -302,6 +330,18 @@ export default function CustomerProfilePage() {
                         placeholder="Create password (min 6 characters)"
                         className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs outline-none focus:border-[#E11D48]"
                       />
+                      {referralEnabled && (
+                        <input
+                          type="text"
+                          maxLength={20}
+                          value={setupReferralCode}
+                          onChange={(e) =>
+                            setSetupReferralCode(e.target.value.toUpperCase())
+                          }
+                          placeholder="Friend's Referral Code (Optional — e.g. KF-A1B2C3)"
+                          className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 font-mono text-xs uppercase outline-none focus:border-[#E11D48]"
+                        />
+                      )}
                       {pwError && (
                         <p className="text-xs font-semibold text-rose-700">
                           {pwError}

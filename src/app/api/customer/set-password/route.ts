@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { hashPassword } from "@/lib/auth";
 import { getCustomerSession } from "@/lib/customer-auth";
 import { query } from "@/lib/db";
+import {
+  applyReferralCodeToCustomer,
+  normalizeReferralCode,
+} from "@/lib/referral-helper";
 
 export async function POST(request: Request) {
   const session = await getCustomerSession();
@@ -9,9 +13,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  let body: { password?: unknown };
+  let body: { password?: unknown; referralCode?: unknown };
   try {
-    body = (await request.json()) as { password?: unknown };
+    body = (await request.json()) as {
+      password?: unknown;
+      referralCode?: unknown;
+    };
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
@@ -25,6 +32,20 @@ export async function POST(request: Request) {
   }
 
   try {
+    let welcomeCoupon: string | null = null;
+    if (normalizeReferralCode(body.referralCode)) {
+      const refResult = await applyReferralCodeToCustomer(
+        session.customerId,
+        body.referralCode
+      );
+      if (!refResult.ok) {
+        return NextResponse.json({ error: refResult.error }, { status: 400 });
+      }
+      if (refResult.applied) {
+        welcomeCoupon = refResult.welcomeCoupon;
+      }
+    }
+
     const passwordHash = hashPassword(password);
     await query(
       `UPDATE customers
@@ -32,7 +53,11 @@ export async function POST(request: Request) {
        WHERE id = $2`,
       [passwordHash, session.customerId]
     );
-    return NextResponse.json({ ok: true, hasCustomPassword: true });
+    return NextResponse.json({
+      ok: true,
+      hasCustomPassword: true,
+      welcomeCoupon,
+    });
   } catch {
     return NextResponse.json(
       { error: "Could not save password right now." },

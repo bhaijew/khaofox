@@ -13,6 +13,7 @@ import {
   CreditCard,
   ExternalLink,
   Eye,
+  Gift,
   LogOut,
   Mail,
   MapPin,
@@ -21,6 +22,7 @@ import {
   Phone,
   RefreshCw,
   Search,
+  Settings,
   ShieldCheck,
   Sparkles,
   Store,
@@ -87,7 +89,11 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
     | "subscriptions"
     | "promotions"
     | "deletions"
+    | "settings"
   >("verification");
+  const [referralEnabled, setReferralEnabled] = useState<boolean>(true);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsNotice, setSettingsNotice] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<
     "all" | "pending" | "active" | "sponsored"
@@ -179,6 +185,15 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
       .finally(() => {
         if (active) setLoading(false);
       });
+
+    fetch("/api/admin/settings", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d: { settings?: { referralEnabled?: boolean } } | null) => {
+        if (active && typeof d?.settings?.referralEnabled === "boolean") {
+          setReferralEnabled(d.settings.referralEnabled);
+        }
+      })
+      .catch(() => {});
 
     return () => {
       active = false;
@@ -362,6 +377,34 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
       }
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function handleToggleReferralSystem() {
+    const prev = referralEnabled;
+    const next = !referralEnabled;
+    setReferralEnabled(next);
+    setSavingSettings(true);
+    setSettingsNotice(null);
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ referralEnabled: next }),
+      });
+      if (!res.ok) {
+        setReferralEnabled(prev);
+        return;
+      }
+      setSettingsNotice(
+        next
+          ? "Referral Program is now LIVE across Khaofox (Signup, Profile & Referral page)."
+          : "Referral Program is now TURNED OFF across Khaofox."
+      );
+    } catch {
+      setReferralEnabled(prev);
+    } finally {
+      setSavingSettings(false);
     }
   }
 
@@ -802,6 +845,33 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
               </span>
             </button>
 
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("settings");
+                setSidebarOpen(false);
+              }}
+              className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                activeTab === "settings"
+                  ? "bg-rose-50 text-[#E11D48]"
+                  : "text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <Settings className="h-4 w-4" />
+                <span>Platform Settings</span>
+              </span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                  referralEnabled
+                    ? "bg-emerald-100 text-emerald-700"
+                    : "bg-zinc-200 text-zinc-600"
+                }`}
+              >
+                {referralEnabled ? "Ref ON" : "Ref OFF"}
+              </span>
+            </button>
+
             <div className="my-3 border-t border-zinc-100" />
 
             <Link
@@ -849,6 +919,10 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                 ? "Monthly Subscriptions"
                 : activeTab === "deletions"
                 ? "Restaurant Delete Requests"
+                : activeTab === "banners"
+                ? "Homepage Flash Banners"
+                : activeTab === "settings"
+                ? "Platform Settings"
                 : "Promotions & Sponsor Ads"}
             </h1>
           </div>
@@ -1580,6 +1654,62 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
             </div>
           )}
           {activeTab === "banners" && <AdminBannersManager />}
+          {activeTab === "settings" && (
+            <section className="mx-auto max-w-2xl space-y-5">
+              <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xs">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="space-y-1">
+                    <h2 className="flex items-center gap-2 text-base font-extrabold text-zinc-900">
+                      <Gift className="h-5 w-5 text-[#E11D48]" />
+                      <span>Referral Program System</span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                          referralEnabled
+                            ? "bg-emerald-100 text-emerald-700"
+                            : "bg-zinc-100 text-zinc-600"
+                        }`}
+                      >
+                        {referralEnabled ? "ACTIVE" : "OFF"}
+                      </span>
+                    </h2>
+                    <p className="text-xs leading-relaxed text-zinc-600">
+                      When <strong>ON</strong>, new customers can enter a
+                      friend&apos;s referral code during Signup / Password Setup
+                      to unlock Rs. 150 OFF, and customers can share their code
+                      from the Referral &amp; Profile pages. When{" "}
+                      <strong>OFF</strong>, referral inputs, banners, and
+                      auto-rewards are hidden and paused everywhere.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={referralEnabled}
+                    aria-label="Toggle Referral Program System"
+                    disabled={savingSettings}
+                    onClick={() => void handleToggleReferralSystem()}
+                    className={`relative mt-1 inline-flex h-7 w-13 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:opacity-50 ${
+                      referralEnabled ? "bg-emerald-600" : "bg-zinc-300"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition-transform ${
+                        referralEnabled ? "translate-x-7" : "translate-x-1"
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {settingsNotice && (
+                  <p className="mt-4 flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <span>{settingsNotice}</span>
+                  </p>
+                )}
+              </div>
+            </section>
+          )}
         </main>
       </div>
     </div>

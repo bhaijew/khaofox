@@ -467,3 +467,14 @@ CREATE INDEX IF NOT EXISTS idx_reviews_customer_id
 -- 19. One-Time Password Setup for WhatsApp/Google Users (No Repeated OTP Needed)
 ALTER TABLE customers
   ADD COLUMN IF NOT EXISTS has_custom_password BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- 20. Global Admin Site Settings (Referral Program Toggle, etc.)
+CREATE TABLE IF NOT EXISTS site_settings (
+  key VARCHAR(64) PRIMARY KEY,
+  value JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO site_settings (key, value)
+VALUES ('referral_enabled', 'true'::jsonb)
+ON CONFLICT (key) DO NOTHING;

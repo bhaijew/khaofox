@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { hashPassword } from "@/lib/auth";
 import { CUSTOMER_COOKIE_NAME, signCustomerToken } from "@/lib/customer-auth";
 import { query } from "@/lib/db";
+import {
+  applyReferralCodeToCustomer,
+  validateReferralCodeForSignup,
+} from "@/lib/referral-helper";
 
 export async function POST(request: Request) {
   let body: {
@@ -10,6 +14,7 @@ export async function POST(request: Request) {
     email?: unknown;
     password?: unknown;
     defaultAddress?: unknown;
+    referralCode?: unknown;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -55,6 +60,11 @@ export async function POST(request: Request) {
       );
     }
 
+    const refErr = await validateReferralCodeForSignup(body.referralCode);
+    if (refErr) {
+      return NextResponse.json({ error: refErr }, { status: 400 });
+    }
+
     const passwordHash = hashPassword(password);
     const result = await query<{ id: string }>(
       `INSERT INTO customers (name, phone, email, password_hash, has_custom_password, default_address)
@@ -64,6 +74,13 @@ export async function POST(request: Request) {
     );
 
     const customerId = result.rows[0].id;
+    const refApplied = await applyReferralCodeToCustomer(
+      customerId,
+      body.referralCode
+    );
+    const welcomeCoupon =
+      refApplied.ok && refApplied.applied ? refApplied.welcomeCoupon : null;
+
     const token = signCustomerToken({
       customerId,
       name,
@@ -75,7 +92,15 @@ export async function POST(request: Request) {
     const response = NextResponse.json(
       {
         ok: true,
-        customer: { customerId, name, phone, email, defaultAddress },
+        welcomeCoupon,
+        customer: {
+          customerId,
+          name,
+          phone,
+          email,
+          defaultAddress,
+          hasCustomPassword: true,
+        },
       },
       { status: 201 }
     );

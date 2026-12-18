@@ -326,24 +326,16 @@ export function CustomerAddressesPanel() {
   );
 }
 
-export function CustomerReferralPanel({
-  initialFriendCode = "",
-}: {
-  initialFriendCode?: string;
-} = {}) {
+export function CustomerReferralPanel() {
   const [info, setInfo] = useState<CustomerReferralInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
-  const [friendCode, setFriendCode] = useState(initialFriendCode);
-  const [applying, setApplying] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     fetch("/api/customer/referral", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { referral?: CustomerReferralInfo } | null) => {
+      .then((d: { referral?: CustomerReferralInfo | null } | null) => {
         if (active && d?.referral) setInfo(d.referral);
       })
       .finally(() => {
@@ -363,52 +355,13 @@ export function CustomerReferralPanel({
   }
 
   function handleWhatsAppShare(code: string) {
-    const shareUrl = `https://khaofox.vercel.app/referral?code=${encodeURIComponent(
+    const shareUrl = `https://khaofox.vercel.app/?ref=${encodeURIComponent(
       code
     )}`;
     const text = encodeURIComponent(
-      `Order fresh food on Khaofox! Use my referral code *${code}* to unlock Rs. 150 OFF your order: ${shareUrl}`
+      `Order fresh food on Khaofox! Sign up using my referral code *${code}* to unlock Rs. 150 OFF your first order: ${shareUrl}`
     );
     window.open(`https://wa.me/?text=${text}`, "_blank", "noopener,noreferrer");
-  }
-
-  async function handleApplyFriendCode(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setNotice(null);
-    setApplying(true);
-    try {
-      const res = await fetch("/api/customer/referral", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: friendCode }),
-      });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        welcomeCoupon?: string;
-        message?: string;
-        error?: string;
-      };
-      if (!res.ok || !data.ok) {
-        setError(data.error ?? "Could not apply referral code.");
-        return;
-      }
-      setNotice(data.message ?? "Referral code applied!");
-      setFriendCode("");
-      setInfo((prev) =>
-        prev
-          ? {
-              ...prev,
-              hasAppliedReferral: true,
-              myWelcomeCoupon: data.welcomeCoupon ?? prev.myWelcomeCoupon,
-            }
-          : prev
-      );
-    } catch {
-      setError("Network error.");
-    } finally {
-      setApplying(false);
-    }
   }
 
   if (loading) {
@@ -417,7 +370,7 @@ export function CustomerReferralPanel({
   if (!info) return null;
 
   return (
-    <div className="space-y-3 rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50/80 via-white to-rose-50/70 p-3.5">
+    <div className="space-y-3 rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50/80 via-white to-rose-50/70 p-4">
       <div className="flex items-start justify-between gap-2">
         <div>
           <h4 className="flex items-center gap-1.5 text-xs font-extrabold text-zinc-900">
@@ -425,8 +378,8 @@ export function CustomerReferralPanel({
             <span>Invite Friends &amp; Earn Rs. {info.rewardPkr} OFF</span>
           </h4>
           <p className="mt-0.5 text-[11px] text-zinc-600">
-            Share your code — when your friend orders, you BOTH get a Rs.{" "}
-            {info.rewardPkr} discount coupon!
+            Share your code — when your friend signs up with your code &amp;
+            places their first order, you BOTH get Rs. {info.rewardPkr} OFF!
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">
@@ -482,29 +435,6 @@ export function CustomerReferralPanel({
           </div>
         </div>
       )}
-
-      {!info.hasAppliedReferral && (
-        <form onSubmit={handleApplyFriendCode} className="flex gap-1.5 pt-1">
-          <input
-            type="text"
-            value={friendCode}
-            onChange={(e) => setFriendCode(e.target.value.toUpperCase())}
-            placeholder="Have a friend's code? (e.g. KF-A1B2C3)"
-            className="min-w-0 flex-1 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 font-mono text-xs uppercase outline-none focus:border-[#E11D48]"
-          />
-          <button
-            type="submit"
-            disabled={applying || friendCode.trim().length < 4}
-            className="shrink-0 rounded-xl bg-[#E11D48] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#BE123C] disabled:opacity-50"
-          >
-            {applying ? "..." : "Apply"}
-          </button>
-        </form>
-      )}
-      {notice && (
-        <p className="text-[11px] font-bold text-emerald-700">{notice}</p>
-      )}
-      {error && <p className="text-[11px] font-semibold text-rose-600">{error}</p>}
     </div>
   );
 }

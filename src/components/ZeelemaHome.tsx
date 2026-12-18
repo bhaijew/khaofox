@@ -659,6 +659,8 @@ export function ZeelemaHome({
   const [authAddress, setAuthAddress] = useState("");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
+  const [authReferralCode, setAuthReferralCode] = useState("");
+  const [referralEnabled, setReferralEnabled] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [fulfillmentMode, setFulfillmentMode] = useState<"delivery" | "pickup">(
     "delivery"
@@ -669,6 +671,22 @@ export function ZeelemaHome({
 
   useEffect(() => {
     let active = true;
+    fetch("/api/settings", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d: { referralEnabled?: boolean } | null) => {
+        if (active && typeof d?.referralEnabled === "boolean") {
+          setReferralEnabled(d.referralEnabled);
+        }
+      })
+      .catch(() => {});
+
+    if (typeof window !== "undefined") {
+      const refParam = new URLSearchParams(window.location.search).get("ref");
+      if (refParam) {
+        setAuthReferralCode(refParam.trim().toUpperCase());
+      }
+    }
+
     fetch("/api/customer/me", { cache: "no-store" })
       .then((res) => res.json())
       .then((data: {
@@ -758,6 +776,7 @@ export function ZeelemaHome({
               email: authEmail,
               password: authPassword,
               defaultAddress: authAddress,
+              referralCode: referralEnabled ? authReferralCode.trim() : "",
             }
           : { identifier: authEmail, email: authEmail, password: authPassword };
 
@@ -1261,19 +1280,21 @@ export function ZeelemaHome({
                     <span>My Profile</span>
                   </Link>
 
-                  <Link
-                    href="/referral"
-                    onClick={() => setUserMenuOpen(false)}
-                    className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <Gift className="h-4 w-4 text-[#E11D48]" />
-                      <span>Refer &amp; Earn</span>
-                    </span>
-                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                      Rs. 150
-                    </span>
-                  </Link>
+                  {referralEnabled && (
+                    <Link
+                      href="/referral"
+                      onClick={() => setUserMenuOpen(false)}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Gift className="h-4 w-4 text-[#E11D48]" />
+                        <span>Refer &amp; Earn</span>
+                      </span>
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                        Rs. 150
+                      </span>
+                    </Link>
+                  )}
 
                   <Link
                     href="/profile#orders"
@@ -1578,6 +1599,7 @@ export function ZeelemaHome({
       <HomeBannerSlider
         banners={initialBanners}
         selectedArea={selectedArea}
+        referralEnabled={referralEnabled}
         onReferralClick={() => {
           window.location.assign("/referral");
         }}
@@ -2644,6 +2666,9 @@ export function ZeelemaHome({
                           name: authName,
                           password: authPassword,
                           defaultAddress: authAddress,
+                          referralCode: referralEnabled
+                            ? authReferralCode.trim()
+                            : "",
                         }),
                       });
                       const data = (await res.json()) as {
@@ -2702,6 +2727,23 @@ export function ZeelemaHome({
                       className="mt-1 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#E11D48]"
                     />
                   </div>
+                  {referralEnabled && (
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-700">
+                        Referral Code (Optional — Get Rs. 150 OFF)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={20}
+                        value={authReferralCode}
+                        onChange={(e) =>
+                          setAuthReferralCode(e.target.value.toUpperCase())
+                        }
+                        placeholder="e.g. KF-A1B2C3"
+                        className="mt-1 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 font-mono text-sm uppercase outline-none focus:border-[#E11D48]"
+                      />
+                    </div>
+                  )}
                   <div>
                     <label className="block text-xs font-semibold text-zinc-700">
                       Delivery Address (Optional)
@@ -2770,7 +2812,12 @@ export function ZeelemaHome({
                       const res = await fetch("/api/customer/set-password", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ password: authPassword }),
+                        body: JSON.stringify({
+                          password: authPassword,
+                          referralCode: referralEnabled
+                            ? authReferralCode.trim()
+                            : "",
+                        }),
                       });
                       const data = (await res.json()) as {
                         ok?: boolean;
@@ -2805,6 +2852,24 @@ export function ZeelemaHome({
                       className="mt-1 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#E11D48]"
                     />
                   </div>
+
+                  {referralEnabled && (
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-700">
+                        Referral Code (Optional — Get Rs. 150 OFF)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={20}
+                        value={authReferralCode}
+                        onChange={(e) =>
+                          setAuthReferralCode(e.target.value.toUpperCase())
+                        }
+                        placeholder="e.g. KF-A1B2C3"
+                        className="mt-1 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 font-mono text-sm uppercase outline-none focus:border-[#E11D48]"
+                      />
+                    </div>
+                  )}
 
                   {authError && (
                     <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
@@ -2933,6 +2998,27 @@ export function ZeelemaHome({
                       />
                     </div>
                   </div>
+
+                  {authStep === "signup" && referralEnabled && (
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-700">
+                        Referral Code (Optional — Get Rs. 150 OFF)
+                      </label>
+                      <div className="relative mt-1">
+                        <Gift className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#E11D48]" />
+                        <input
+                          type="text"
+                          maxLength={20}
+                          value={authReferralCode}
+                          onChange={(e) =>
+                            setAuthReferralCode(e.target.value.toUpperCase())
+                          }
+                          placeholder="e.g. KF-A1B2C3"
+                          className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 font-mono text-sm uppercase outline-none focus:border-[#E11D48]"
+                        />
+                      </div>
+                    </div>
+                  )}
 
                   {authError && (
                     <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
