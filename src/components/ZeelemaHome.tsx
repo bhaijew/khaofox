@@ -27,8 +27,17 @@ import {
   X,
 } from "lucide-react";
 import type { CustomerPastOrder } from "@/app/api/customer/me/route";
+import {
+  CustomerAddressesPanel,
+  CustomerReferralPanel,
+} from "@/components/CustomerExtrasModal";
+import { HomeBannerSlider } from "@/components/HomeBannerSlider";
 import { FooterInstallAppButton } from "@/components/PwaInstallPrompt";
-import type { AreaOption, PublicRestaurant } from "@/lib/restaurants";
+import type {
+  AreaOption,
+  HomeBanner,
+  PublicRestaurant,
+} from "@/lib/restaurants";
 import { getEffectiveDeliveryTimeMins } from "@/lib/delivery-pricing";
 import {
   computeEffectiveIsOpen,
@@ -38,6 +47,7 @@ import {
 interface ZeelemaHomeProps {
   initialRestaurants: PublicRestaurant[];
   areas: AreaOption[];
+  initialBanners?: HomeBanner[];
 }
 
 const CATEGORIES = [
@@ -322,11 +332,15 @@ function RestaurantCard({
 export function ZeelemaHome({
   initialRestaurants,
   areas,
+  initialBanners = [],
 }: ZeelemaHomeProps) {
   const [restaurants, setRestaurants] =
     useState<PublicRestaurant[]>(initialRestaurants);
   const [lang, setLang] = useState<"en" | "ur">("en");
   const [selectedArea, setSelectedArea] = useState<string>("all");
+  const [smartFilter, setSmartFilter] = useState<
+    "all" | "open" | "free_delivery" | "fastest" | "top_rated" | "under_500" | "deals"
+  >("all");
   const [areaMenuOpen, setAreaMenuOpen] = useState(false);
   const [mobileLocationSheetOpen, setMobileLocationSheetOpen] = useState(false);
   const [detectingLocation, setDetectingLocation] = useState(false);
@@ -944,7 +958,7 @@ export function ZeelemaHome({
   const filteredRestaurants = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
-    return restaurants.filter((restaurant) => {
+    const list = restaurants.filter((restaurant) => {
       if (selectedArea !== "all" && restaurant.areaSlug !== selectedArea) {
         return false;
       }
@@ -957,6 +971,24 @@ export function ZeelemaHome({
       ) {
         return false;
       }
+
+      if (smartFilter === "open" && !restaurant.isOpen) return false;
+      if (
+        smartFilter === "free_delivery" &&
+        !(restaurant.deliveryEnabled && (restaurant.deliveryFeePkr === 0 || restaurant.freeDeliveryMinPkr > 0))
+      ) {
+        return false;
+      }
+      if (smartFilter === "top_rated" && restaurant.rating < 4.5) return false;
+      if (
+        smartFilter === "under_500" &&
+        (restaurant.minMenuPricePkr === null ||
+          restaurant.minMenuPricePkr === undefined ||
+          restaurant.minMenuPricePkr > 500)
+      ) {
+        return false;
+      }
+      if (smartFilter === "deals" && !restaurant.hasDeals) return false;
 
       if (!q) return true;
 
@@ -971,7 +1003,19 @@ export function ZeelemaHome({
 
       return haystack.includes(q);
     });
-  }, [restaurants, selectedArea, selectedCategory, searchQuery]);
+
+    if (smartFilter === "fastest") {
+      return [...list].sort(
+        (a, b) =>
+          getEffectiveDeliveryTimeMins(a.deliveryTimeMins, a.busyMode, a.busyExtraMins) -
+          getEffectiveDeliveryTimeMins(b.deliveryTimeMins, b.busyMode, b.busyExtraMins)
+      );
+    }
+    if (smartFilter === "top_rated") {
+      return [...list].sort((a, b) => b.rating - a.rating);
+    }
+    return list;
+  }, [restaurants, selectedArea, selectedCategory, searchQuery, smartFilter]);
 
 
   const areaRestaurantCounts = useMemo(() => {
@@ -1524,8 +1568,55 @@ export function ZeelemaHome({
         </div>
       </section>
 
+      {/* Admin-Managed Flash Deals / Promotional Home Banner Slider */}
+      <HomeBannerSlider
+        banners={initialBanners}
+        selectedArea={selectedArea}
+        onReferralClick={() => {
+          if (customerUser) {
+            setProfileModalOpen(true);
+          } else {
+            setAuthMode("signup");
+            setAuthStep("welcome");
+            setAuthError(null);
+            setAuthModalOpen(true);
+          }
+        }}
+      />
+
       {/* Main Restaurants Section */}
       <main id="restaurants-list" className="mx-auto max-w-6xl px-4 py-6">
+        {/* Foodpanda-Style 1-Tap Smart Filter & Sort Chips */}
+        <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
+          {(
+            [
+              { id: "all", label: "All Kitchens" },
+              { id: "open", label: "Open Now" },
+              { id: "free_delivery", label: "Free Delivery" },
+              { id: "fastest", label: "Fastest Delivery" },
+              { id: "top_rated", label: "Top Rated 4.5+" },
+              { id: "under_500", label: "Under Rs. 500" },
+              { id: "deals", label: "Deals Only" },
+            ] as const
+          ).map((chip) => {
+            const active = smartFilter === chip.id;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setSmartFilter(chip.id)}
+                className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
+                  active
+                    ? "border-[#E11D48] bg-[#E11D48] text-white shadow-xs"
+                    : "border-zinc-200 bg-white text-zinc-700 hover:border-rose-200 hover:bg-rose-50/50"
+                }`}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </div>
+
         {filteredRestaurants.length === 0 ? (
           <div className="rounded-xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500">
             {t.noResults}
@@ -2752,6 +2843,11 @@ export function ZeelemaHome({
                   </p>
                 </div>
               )}
+
+              <div className="max-h-[42vh] space-y-4 overflow-y-auto pt-1">
+                <CustomerReferralPanel />
+                <CustomerAddressesPanel />
+              </div>
 
               <div className="flex gap-2 pt-2">
                 <button

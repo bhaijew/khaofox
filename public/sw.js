@@ -1,6 +1,6 @@
-const STATIC_CACHE = "khaofox-static-v4";
-const PAGE_CACHE = "khaofox-pages-v4";
-const ASSET_CACHE = "khaofox-assets-v4";
+const STATIC_CACHE = "khaofox-static-v5";
+const PAGE_CACHE = "khaofox-pages-v5";
+const ASSET_CACHE = "khaofox-assets-v5";
 const ACTIVE_CACHES = [STATIC_CACHE, PAGE_CACHE, ASSET_CACHE];
 
 const PRECACHE_ASSETS = [
@@ -181,4 +181,54 @@ self.addEventListener("fetch", (event) => {
         )
     );
   }
+});
+
+// PWA Web Push Notification Handler (Live Order Status Updates)
+self.addEventListener("push", (event) => {
+  if (!event.data) return;
+  let data = {
+    title: "Khaofox Order Update",
+    body: "Your order status has been updated.",
+    icon: "/icons/khaofox-app-192.png",
+    badge: "/icons/khaofox-favicon-32.png",
+    tag: "khaofox-order",
+    url: "/track",
+  };
+  try {
+    const parsed = event.data.json();
+    data = { ...data, ...parsed };
+  } catch {
+    data.body = event.data.text() || data.body;
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(data.title, {
+      body: data.body,
+      icon: data.icon,
+      badge: data.badge,
+      tag: data.tag,
+      vibrate: [150, 80, 150],
+      data: { url: data.url },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const targetUrl =
+    (event.notification.data && event.notification.data.url) || "/track";
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((clientsList) => {
+        for (const client of clientsList) {
+          if (client.url.includes(targetUrl) && "focus" in client) {
+            return client.focus();
+          }
+        }
+        if (self.clients.openWindow) {
+          return self.clients.openWindow(targetUrl);
+        }
+      })
+  );
 });

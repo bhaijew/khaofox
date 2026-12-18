@@ -347,3 +347,88 @@ CREATE INDEX IF NOT EXISTS idx_promotion_requests_status
 CREATE INDEX IF NOT EXISTS idx_otp_verified_lookup
   ON otp_verifications (channel, target, verified_at DESC)
   WHERE verified_at IS NOT NULL;
+
+-- 16. Foodpanda Suite: Variants, Pre-Order, Saved Addresses, Referrals, Home Banners & Push Subscriptions
+ALTER TABLE menu_items
+  ADD COLUMN IF NOT EXISTS variants_config JSONB NOT NULL DEFAULT '[]'::jsonb;
+
+ALTER TABLE orders
+  ADD COLUMN IF NOT EXISTS scheduled_for TIMESTAMPTZ;
+
+CREATE INDEX IF NOT EXISTS idx_orders_scheduled_for
+  ON orders (restaurant_id, scheduled_for)
+  WHERE scheduled_for IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS customer_addresses (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  customer_id UUID NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+  label VARCHAR(40) NOT NULL DEFAULT 'Home',
+  address VARCHAR(400) NOT NULL,
+  area_slug VARCHAR(60),
+  latitude DOUBLE PRECISION,
+  longitude DOUBLE PRECISION,
+  is_default BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_customer_addresses_customer
+  ON customer_addresses (customer_id, is_default DESC, created_at DESC);
+
+ALTER TABLE customers
+  ADD COLUMN IF NOT EXISTS referral_code VARCHAR(20),
+  ADD COLUMN IF NOT EXISTS referred_by UUID REFERENCES customers(id) ON DELETE SET NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_referral_code
+  ON customers (referral_code)
+  WHERE referral_code IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS referrals (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  referrer_id UUID NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+  referee_id UUID NOT NULL UNIQUE REFERENCES customers(id) ON DELETE CASCADE,
+  reward_pkr INTEGER NOT NULL DEFAULT 150 CHECK (reward_pkr > 0),
+  referrer_coupon_code VARCHAR(32),
+  referee_coupon_code VARCHAR(32),
+  status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'rewarded')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  rewarded_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_referrals_referrer
+  ON referrals (referrer_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS home_banners (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title VARCHAR(100) NOT NULL,
+  subtitle VARCHAR(200),
+  badge_text VARCHAR(40),
+  cta_text VARCHAR(40) DEFAULT 'Order Now',
+  cta_href VARCHAR(250) DEFAULT '#restaurants-list',
+  bg_gradient VARCHAR(60) NOT NULL DEFAULT 'crimson',
+  area_slug VARCHAR(60),
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  sort_order SMALLINT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_home_banners_active_sort
+  ON home_banners (is_active, sort_order ASC, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_code VARCHAR(20),
+  customer_id UUID REFERENCES customers(id) ON DELETE CASCADE,
+  customer_phone VARCHAR(30),
+  endpoint TEXT NOT NULL UNIQUE,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_push_subs_order_code
+  ON push_subscriptions (UPPER(order_code))
+  WHERE order_code IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_push_subs_phone
+  ON push_subscriptions (RIGHT(REGEXP_REPLACE(customer_phone, '\D', '', 'g'), 10))
+  WHERE customer_phone IS NOT NULL;

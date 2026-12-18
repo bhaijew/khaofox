@@ -14,11 +14,13 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { CircleLoader } from "@/components/CircleLoader";
+import { OrderStatusPushButton } from "@/components/CustomerExtrasModal";
 
 interface TrackedOrder {
   orderCode: string;
   status: string;
   cancelReason?: string | null;
+  scheduledFor?: string | null;
   deliveryFeePkr?: number;
   packagingFeePkr?: number;
   totalPkr: number;
@@ -70,7 +72,26 @@ function TrackOrderContent() {
         setError(data.error ?? "Order not found.");
         return;
       }
-      setOrder(data.order);
+      setOrder((prev) => {
+        if (
+          prev &&
+          prev.orderCode === data.order!.orderCode &&
+          prev.status !== data.order!.status &&
+          typeof window !== "undefined" &&
+          "Notification" in window &&
+          Notification.permission === "granted"
+        ) {
+          try {
+            new Notification(`Khaofox Order ${data.order!.orderCode}`, {
+              body: `${data.order!.restaurantName}: Status is now ${data.order!.status.replace(/_/g, " ").toUpperCase()}`,
+              icon: "/icons/khaofox-app-192.png",
+            });
+          } catch {
+            // Ignore
+          }
+        }
+        return data.order!;
+      });
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -91,7 +112,26 @@ function TrackOrderContent() {
       .then((data: { order?: TrackedOrder; error?: string }) => {
         if (!active) return;
         if (data.order) {
-          setOrder(data.order);
+          setOrder((prev) => {
+        if (
+          prev &&
+          prev.orderCode === data.order!.orderCode &&
+          prev.status !== data.order!.status &&
+          typeof window !== "undefined" &&
+          "Notification" in window &&
+          Notification.permission === "granted"
+        ) {
+          try {
+            new Notification(`Khaofox Order ${data.order!.orderCode}`, {
+              body: `${data.order!.restaurantName}: Status is now ${data.order!.status.replace(/_/g, " ").toUpperCase()}`,
+              icon: "/icons/khaofox-app-192.png",
+            });
+          } catch {
+            // Ignore
+          }
+        }
+        return data.order!;
+      });
           setError(null);
         } else {
           setError(data.error ?? "Order not found.");
@@ -227,6 +267,29 @@ function TrackOrderContent() {
                   </p>
                 </div>
               </div>
+
+              {order.scheduledFor && (
+                <div className="mt-4 rounded-xl border border-purple-200 bg-purple-50 px-3.5 py-2 text-xs font-bold text-purple-800">
+                  Scheduled Pre-Order for:{" "}
+                  {new Date(order.scheduledFor).toLocaleString("en-PK", {
+                    timeZone: "Asia/Karachi",
+                    day: "2-digit",
+                    month: "short",
+                    hour: "numeric",
+                    minute: "2-digit",
+                    hour12: true,
+                  })}
+                </div>
+              )}
+
+              {order.status !== "delivered" && order.status !== "cancelled" && (
+                <div className="mt-4">
+                  <OrderStatusPushButton
+                    orderCode={order.orderCode}
+                    customerPhone={phone}
+                  />
+                </div>
+              )}
 
               {order.status === "cancelled" ? (
                 <div className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">

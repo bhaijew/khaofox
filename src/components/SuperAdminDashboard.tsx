@@ -40,6 +40,7 @@ import type {
   AdminUser,
 } from "@/app/api/admin/overview/route";
 import type { AdminSession } from "@/lib/admin-auth";
+import { AdminBannersManager } from "@/components/AdminBannersManager";
 
 interface SuperAdminDashboardProps {
   session: AdminSession;
@@ -82,6 +83,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
     | "verification"
     | "restaurants"
     | "users"
+    | "banners"
     | "subscriptions"
     | "promotions"
     | "deletions"
@@ -643,6 +645,24 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                 <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold shadow-2xs">
                   {users.length}
                 </span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("banners");
+                setSidebarOpen(false);
+              }}
+              className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                activeTab === "banners"
+                  ? "bg-rose-50 text-[#E11D48]"
+                  : "text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <Sparkles className="h-4 w-4" />
+                <span>Flash Banners</span>
               </span>
             </button>
 
@@ -1492,6 +1512,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
               )}
             </div>
           )}
+          {activeTab === "banners" && <AdminBannersManager />}
         </main>
       </div>
     </div>

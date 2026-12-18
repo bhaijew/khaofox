@@ -50,10 +50,16 @@ import type {
 import type { PromotionRequestItem } from "@/app/api/partner/promotions/route";
 import type { SubscriptionRequestItem } from "@/app/api/partner/subscription/route";
 import { LocationPickerMap } from "@/components/LocationPickerMap";
+import { PartnerSalesAnalyticsCard } from "@/components/PartnerSalesAnalyticsCard";
+import { ProductVariantsEditor } from "@/components/ProductVariantsEditor";
 import type { PartnerSession } from "@/lib/auth";
 import { PRESET_CANCEL_REASONS } from "@/lib/delivery-pricing";
 import type { PartnerBootstrapData } from "@/lib/partner-bootstrap";
-import type { ProductAddonOption, ProductAddonsConfig } from "@/lib/restaurants";
+import type {
+  ProductAddonOption,
+  ProductAddonsConfig,
+  ProductVariantOption,
+} from "@/lib/restaurants";
 import {
   computeEffectiveIsOpen,
   DEFAULT_CLOSING_TIME,
@@ -561,7 +567,10 @@ export function PartnerDashboard({
   const [dishPrice, setDishPrice] = useState("");
   const [dishDescription, setDishDescription] = useState("");
   const [dishImageUrl, setDishImageUrl] = useState<string | null>(null);
+  const [dishVariants, setDishVariants] = useState<ProductVariantOption[]>([]);
   const [dishAddons, setDishAddons] = useState<ProductAddonsConfig>(EMPTY_ADDONS);
+  const [quickStockOpen, setQuickStockOpen] = useState(false);
+  const [quickStockSearch, setQuickStockSearch] = useState("");
   const [addingDish, setAddingDish] = useState(false);
   const [menuError, setMenuError] = useState<string | null>(null);
   const [productNotice, setProductNotice] = useState<string | null>(null);
@@ -581,6 +590,7 @@ export function PartnerDashboard({
   const [dealPrice, setDealPrice] = useState("");
   const [dealDescription, setDealDescription] = useState("");
   const [dealImageUrl, setDealImageUrl] = useState<string | null>(null);
+  const [dealVariants, setDealVariants] = useState<ProductVariantOption[]>([]);
   const [dealAddons, setDealAddons] = useState<ProductAddonsConfig>(EMPTY_ADDONS);
   const [addingDeal, setAddingDeal] = useState(false);
   const [dealError, setDealError] = useState<string | null>(null);
@@ -594,6 +604,7 @@ export function PartnerDashboard({
   const [editDescription, setEditDescription] = useState("");
   const [editImageUrl, setEditImageUrl] = useState<string | null>(null);
   const [editIsDeal, setEditIsDeal] = useState(false);
+  const [editVariants, setEditVariants] = useState<ProductVariantOption[]>([]);
   const [editAddons, setEditAddons] = useState<ProductAddonsConfig>(EMPTY_ADDONS);
   const [savingEdit, setSavingEdit] = useState(false);
 
@@ -1332,6 +1343,7 @@ export function PartnerDashboard({
           description: dealDescription,
           imageUrl: dealImageUrl,
           isDeal: true,
+          variants: dealVariants,
           addonsConfig: dealAddons,
         }),
       });
@@ -1348,6 +1360,7 @@ export function PartnerDashboard({
       setDealPrice("");
       setDealDescription("");
       setDealImageUrl(null);
+      setDealVariants([]);
       setDealAddons(EMPTY_ADDONS);
       setDealNotice("Deal published to your menu!");
     } catch {
@@ -1382,6 +1395,7 @@ export function PartnerDashboard({
           description: dishDescription,
           imageUrl: dishImageUrl,
           isDeal: false,
+          variants: dishVariants,
           addonsConfig: dishAddons,
         }),
       });
@@ -1398,6 +1412,7 @@ export function PartnerDashboard({
       setDishPrice("");
       setDishDescription("");
       setDishImageUrl(null);
+      setDishVariants([]);
       setDishAddons(EMPTY_ADDONS);
       setProductNotice("Product added to your menu!");
     } catch {
@@ -1415,6 +1430,7 @@ export function PartnerDashboard({
     setEditDescription(item.description ?? "");
     setEditImageUrl(item.imageUrl);
     setEditIsDeal(item.isDeal);
+    setEditVariants(item.variants ?? []);
     setEditAddons(item.addonsConfig ?? EMPTY_ADDONS);
     setMenuError(null);
   }
@@ -1441,6 +1457,7 @@ export function PartnerDashboard({
           description: editDescription,
           imageUrl: editImageUrl,
           isDeal: editIsDeal,
+          variants: editVariants,
           addonsConfig: editAddons,
         }),
       });
@@ -1910,6 +1927,74 @@ export function PartnerDashboard({
         {/* TAB 1: LIVE SHIFT ORDERS */}
         {activeTab === "orders" && (
           <div>
+            {/* Sales Analytics & Top 5 Dishes Card */}
+            <PartnerSalesAnalyticsCard />
+
+            {/* Quick Rush-Hour "Out of Stock" Toggle Strip */}
+            <div className="mb-4 rounded-[5px] border border-zinc-200 bg-white">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-[5px] bg-amber-50 text-amber-700">
+                    <UtensilsCrossed className="h-3.5 w-3.5" />
+                  </span>
+                  <div>
+                    <p className="text-xs font-extrabold text-zinc-900">
+                      Quick &quot;Out of Stock&quot; Control ({menuItems.filter((m) => !m.isAvailable).length} sold out)
+                    </p>
+                    <p className="text-[11px] text-zinc-500">
+                      1-tap toggle any dish In Stock / Sold Out right from Live Orders.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setQuickStockOpen((p) => !p)}
+                  className="rounded-[5px] border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-bold text-zinc-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E11D48]"
+                >
+                  {quickStockOpen ? "Close Stock Panel" : "Quick Stock Toggle"}
+                </button>
+              </div>
+              {quickStockOpen && (
+                <div className="border-t border-zinc-100 p-3.5">
+                  <input
+                    type="search"
+                    value={quickStockSearch}
+                    onChange={(e) => setQuickStockSearch(e.target.value)}
+                    placeholder="Filter dish name (e.g. Biryani, Pizza)..."
+                    className="mb-2.5 w-full rounded-[5px] border border-zinc-200 px-3 py-1.5 text-xs outline-none focus:border-[#E11D48]"
+                  />
+                  <div className="flex max-h-48 flex-wrap gap-1.5 overflow-y-auto">
+                    {menuItems
+                      .filter(
+                        (m) =>
+                          !quickStockSearch.trim() ||
+                          m.name
+                            .toLowerCase()
+                            .includes(quickStockSearch.trim().toLowerCase())
+                      )
+                      .map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => void handleToggleAvailability(item)}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition ${
+                            item.isAvailable
+                              ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                              : "border-rose-200 bg-rose-50 text-rose-700 line-through hover:bg-rose-100"
+                          }`}
+                        >
+                          <span
+                            className={`h-2 w-2 rounded-full ${
+                              item.isAvailable ? "bg-emerald-500" : "bg-rose-500"
+                            }`}
+                          />
+                          <span>{item.name}</span>
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              )}
+            </div>
             {/* Shift Window & Timings Info Banner */}
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-zinc-200 bg-white px-4 py-3">
               <div className="flex items-start gap-2.5">
@@ -2191,8 +2276,23 @@ export function PartnerDashboard({
                               {order.deliveryAddress}
                             </span>
                           </p>
-                          {(order.distanceKm !== null || order.packagingFeePkr > 0) && (
+                          {(order.distanceKm !== null ||
+                            order.packagingFeePkr > 0 ||
+                            order.scheduledFor) && (
                             <div className="flex flex-wrap gap-1.5 pt-0.5">
+                              {order.scheduledFor && (
+                                <span className="rounded bg-purple-100 px-1.5 py-0.5 text-[10px] font-bold text-purple-800">
+                                  Pre-Order:{" "}
+                                  {new Date(order.scheduledFor).toLocaleString("en-PK", {
+                                    timeZone: "Asia/Karachi",
+                                    day: "2-digit",
+                                    month: "short",
+                                    hour: "numeric",
+                                    minute: "2-digit",
+                                    hour12: true,
+                                  })}
+                                </span>
+                              )}
                               {order.distanceKm !== null && (
                                 <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-700">
                                   ~{order.distanceKm} km away
@@ -2610,8 +2710,23 @@ export function PartnerDashboard({
                               {order.deliveryAddress}
                             </span>
                           </p>
-                          {(order.distanceKm !== null || order.packagingFeePkr > 0) && (
+                          {(order.distanceKm !== null ||
+                            order.packagingFeePkr > 0 ||
+                            order.scheduledFor) && (
                             <div className="flex flex-wrap gap-1.5 pt-0.5">
+                              {order.scheduledFor && (
+                                <span className="rounded bg-purple-100 px-1.5 py-0.5 text-[10px] font-bold text-purple-800">
+                                  Pre-Order:{" "}
+                                  {new Date(order.scheduledFor).toLocaleString("en-PK", {
+                                    timeZone: "Asia/Karachi",
+                                    day: "2-digit",
+                                    month: "short",
+                                    hour: "numeric",
+                                    minute: "2-digit",
+                                    hour12: true,
+                                  })}
+                                </span>
+                              )}
                               {order.distanceKm !== null && (
                                 <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-700">
                                   ~{order.distanceKm} km away
@@ -3827,7 +3942,11 @@ export function PartnerDashboard({
 
                 {/* Right Column: Add-ons (Topping, Veggies, Base Sauce, Frequently Bought) + Submit */}
                 <div className="flex flex-col justify-between space-y-3.5 lg:col-span-6">
-                  <AddonsBuilder value={dishAddons} onChange={setDishAddons} />
+                  <ProductVariantsEditor
+                value={dishVariants}
+                onChange={setDishVariants}
+              />
+              <AddonsBuilder value={dishAddons} onChange={setDishAddons} />
 
                   <div className="space-y-2.5">
                     {menuError && (
@@ -3981,6 +4100,10 @@ export function PartnerDashboard({
                         className="w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
                       />
 
+                      <ProductVariantsEditor
+                        value={editVariants}
+                        onChange={setEditVariants}
+                      />
                       <AddonsBuilder value={editAddons} onChange={setEditAddons} />
 
                       <div className="flex gap-2">
@@ -4274,7 +4397,11 @@ export function PartnerDashboard({
 
                 {/* Right Column: Add-ons + Publish Deal */}
                 <div className="flex flex-col justify-between space-y-3.5 lg:col-span-6">
-                  <AddonsBuilder value={dealAddons} onChange={setDealAddons} />
+                  <ProductVariantsEditor
+                value={dealVariants}
+                onChange={setDealVariants}
+              />
+              <AddonsBuilder value={dealAddons} onChange={setDealAddons} />
 
                   <div className="space-y-2.5">
                     {dealError && (
@@ -4554,6 +4681,10 @@ export function PartnerDashboard({
                           className="rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
                         />
                       </div>
+                      <ProductVariantsEditor
+                        value={editVariants}
+                        onChange={setEditVariants}
+                      />
                       <AddonsBuilder value={editAddons} onChange={setEditAddons} />
                       <div className="flex gap-2">
                         <button

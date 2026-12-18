@@ -1,6 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { getPartnerSession } from "@/lib/auth";
 import { query } from "@/lib/db";
+import { sendOrderStatusPush } from "@/lib/push";
 import { sendWhatsAppMessage } from "@/lib/whatsapp";
 
 const ALLOWED_STATUSES = new Set([
@@ -11,6 +12,38 @@ const ALLOWED_STATUSES = new Set([
   "delivered",
   "cancelled",
 ]);
+
+function buildStatusWhatsAppMessage(params: {
+  customerName: string;
+  orderCode: string;
+  restaurantName: string;
+  status: string;
+  cancelReason: string | null;
+}): string | null {
+  const { customerName, orderCode, restaurantName, status, cancelReason } = params;
+  if (status === "accepted") {
+    return `✅ Assalam-o-Alaikum ${customerName}! *${restaurantName}* has accepted your Khaofox order *${orderCode}*.`;
+  }
+  if (status === "preparing") {
+    return `👨‍🍳 Good news ${customerName}! *${restaurantName}* is now freshly preparing your order *${orderCode}*.`;
+  }
+  if (status === "out_for_delivery") {
+    return `🛵 Your Khaofox order *${orderCode}* from *${restaurantName}* is *Out for Delivery*! Please keep cash ready.`;
+  }
+  if (status === "delivered") {
+    return `🍽️ Your Khaofox order *${orderCode}* from *${restaurantName}* has been delivered. Enjoy your meal!`;
+  }
+  if (status === "cancelled") {
+    return [
+      `Assalam-o-Alaikum ${customerName},`,
+      `Your Khaofox order *${orderCode}* from *${restaurantName}* was cancelled.`,
+      ...(cancelReason ? [`*Reason:* ${cancelReason}`] : []),
+      ``,
+      `We apologize for the inconvenience.`,
+    ].join("\n");
+  }
+  return null;
+}
 
 export async function PATCH(
   request: Request,
@@ -97,20 +130,34 @@ export async function PATCH(
 
     const row = result.rows[0];
 
-    // Notify customer via WhatsApp if the restaurant cancelled the order
-    if (nextStatus === "cancelled" && row.customer_phone) {
-      const msg = [
-        `Assalam-o-Alaikum ${row.customer_name},`,
-        `Your Khaofox order *${row.order_code}* from *${session.restaurantName}* was cancelled.`,
-        ...(row.cancel_reason ? [`*Reason:* ${row.cancel_reason}`] : []),
-        ``,
-        `We apologize for the inconvenience.`,
-      ].join("\n");
+    // Send live PWA Push Notification + WhatsApp status update to customer in background!
+    if (nextStatus && nextStatus !== "pending") {
+      const waMsg = buildStatusWhatsAppMessage({
+        customerName: row.customer_name,
+        orderCode: row.order_code,
+        restaurantName: session.restaurantName,
+        status: nextStatus,
+        cancelReason: row.cancel_reason,
+      });
 
       after(async () => {
-        await sendWhatsAppMessage(row.customer_phone, msg).catch((err) => {
-          console.error("[WhatsApp] Cancel notification failed:", err);
-        });
+        const jobs: Promise<void>[] = [
+          sendOrderStatusPush({
+            orderCode: row.order_code,
+            customerPhone: row.customer_phone,
+            restaurantName: session.restaurantName,
+            status: nextStatus,
+            cancelReason: row.cancel_reason,
+          }).catch(() => {}),
+        ];
+        if (waMsg && row.customer_phone) {
+          jobs.push(
+            sendWhatsAppMessage(row.customer_phone, waMsg).catch((err) => {
+              console.error("[WhatsApp] Status notification failed:", err);
+            })
+          );
+        }
+        await Promise.allSettled(jobs);
       });
     }
 

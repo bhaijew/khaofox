@@ -8,6 +8,7 @@ import type { SubscriptionRequestItem } from "@/app/api/partner/subscription/rou
 import { query } from "@/lib/db";
 import {
   normalizeAddonsConfig,
+  normalizeVariantsConfig,
   type ProductAddonsConfig,
 } from "@/lib/restaurants";
 import {
@@ -214,6 +215,7 @@ export async function loadPartnerBootstrapData(
       packaging_fee_pkr: number | null;
       distance_km: string | number | null;
       cancel_reason: string | null;
+      scheduled_for: string | null;
       discount_pkr: number;
       promo_code: string | null;
       total_pkr: number;
@@ -233,6 +235,7 @@ export async function loadPartnerBootstrapData(
         o.packaging_fee_pkr,
         o.distance_km,
         o.cancel_reason,
+        o.scheduled_for::text AS scheduled_for,
         o.discount_pkr,
         o.promo_code,
         o.total_pkr,
@@ -270,6 +273,7 @@ export async function loadPartnerBootstrapData(
       description: string | null;
       image_url: string | null;
       is_deal: boolean;
+      variants_config: unknown;
       addons_config: Partial<ProductAddonsConfig> | null;
       is_available: boolean;
     }>(
@@ -285,6 +289,7 @@ export async function loadPartnerBootstrapData(
           ELSE image_url
         END AS image_url,
         is_deal,
+        variants_config,
         addons_config,
         is_available
        FROM menu_items
@@ -380,6 +385,7 @@ export async function loadPartnerBootstrapData(
           ? Number(r.distance_km)
           : null,
       cancelReason: r.cancel_reason ?? null,
+      scheduledFor: r.scheduled_for ?? null,
       discountPkr: r.discount_pkr ?? 0,
       promoCode: r.promo_code,
       totalPkr: r.total_pkr,
@@ -396,6 +402,7 @@ export async function loadPartnerBootstrapData(
       description: r.description,
       imageUrl: r.image_url,
       isDeal: Boolean(r.is_deal),
+      variants: normalizeVariantsConfig(r.variants_config),
       addonsConfig: normalizeAddonsConfig(r.addons_config),
       isAvailable: r.is_available,
     })),

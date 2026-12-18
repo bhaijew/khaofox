@@ -3,15 +3,19 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { SavedCustomerAddress } from "@/app/api/customer/addresses/route";
 import type { RestaurantReview } from "@/app/api/reviews/route";
+import { OrderStatusPushButton } from "@/components/CustomerExtrasModal";
 import {
   Bike,
+  CalendarClock,
   CheckCircle2,
   ChevronRight,
   Clock,
   Flame,
   Info,
   LocateFixed,
+  MapPin,
   Minus,
   Plus,
   Search,
@@ -67,28 +71,43 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     const mode = new URLSearchParams(window.location.search).get("mode");
     return mode === "pickup" ? "pickup" : "delivery";
   });
+  const cartStorageKey = `khaofox_cart:${restaurant.slug}`;
   const [cart, setCart] = useState<Record<string, number>>(() => {
     if (typeof window === "undefined") return {};
     const raw = new URLSearchParams(window.location.search).get("reorder");
-    if (!raw) return {};
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as Array<{ id?: unknown; qty?: unknown }>;
+        if (Array.isArray(parsed)) {
+          const next: Record<string, number> = {};
+          for (const item of parsed) {
+            if (
+              item &&
+              typeof item.id === "string" &&
+              typeof item.qty === "number" &&
+              item.qty > 0
+            ) {
+              next[item.id] = Math.min(50, Math.round(item.qty));
+            }
+          }
+          if (Object.keys(next).length > 0) return next;
+        }
+      } catch {
+        // Fallback to saved cart
+      }
+    }
     try {
-      const parsed = JSON.parse(raw) as Array<{ id?: unknown; qty?: unknown }>;
-      if (!Array.isArray(parsed)) return {};
-      const next: Record<string, number> = {};
-      for (const item of parsed) {
-        if (
-          item &&
-          typeof item.id === "string" &&
-          typeof item.qty === "number" &&
-          item.qty > 0
-        ) {
-          next[item.id] = Math.min(50, Math.round(item.qty));
+      const saved = window.localStorage.getItem(`khaofox_cart:${restaurant.slug}`);
+      if (saved) {
+        const parsed = JSON.parse(saved) as { cart?: Record<string, number> };
+        if (parsed.cart && typeof parsed.cart === "object") {
+          return parsed.cart;
         }
       }
-      return next;
     } catch {
-      return {};
+      // Ignore storage errors
     }
+    return {};
   });
   const [promoInput, setPromoInput] = useState("");
   const [appliedPromo, setAppliedPromo] = useState<{
@@ -99,12 +118,47 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   const [applyingPromo, setApplyingPromo] = useState(false);
   const [addonsExtraByItem, setAddonsExtraByItem] = useState<
     Record<string, { summary: string; extraPkr: number; addonNames: string[] }>
-  >({});
+  >(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const saved = window.localStorage.getItem(`khaofox_cart:${restaurant.slug}`);
+      if (saved) {
+        const parsed = JSON.parse(saved) as {
+          addons?: Record<string, { summary: string; extraPkr: number; addonNames: string[] }>;
+        };
+        if (parsed.addons && typeof parsed.addons === "object") return parsed.addons;
+      }
+    } catch {
+      // Ignore
+    }
+    return {};
+  });
+  const [variantByItem, setVariantByItem] = useState<
+    Record<string, { name: string; pricePkr: number }>
+  >(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const saved = window.localStorage.getItem(`khaofox_cart:${restaurant.slug}`);
+      if (saved) {
+        const parsed = JSON.parse(saved) as {
+          variants?: Record<string, { name: string; pricePkr: number }>;
+        };
+        if (parsed.variants && typeof parsed.variants === "object") return parsed.variants;
+      }
+    } catch {
+      // Ignore
+    }
+    return {};
+  });
   const [selectedProduct, setSelectedProduct] = useState<MenuItem | null>(null);
+  const [selectedVariantName, setSelectedVariantName] = useState<string>("");
   const [modalQuantity, setModalQuantity] = useState(1);
   const [selectedAddons, setSelectedAddons] = useState<
     Record<string, { name: string; pricePkr: number }>
   >({});
+  const [savedAddresses, setSavedAddresses] = useState<SavedCustomerAddress[]>([]);
+  const [scheduleMode, setScheduleMode] = useState<"now" | "later">("now");
+  const [scheduledForInput, setScheduledForInput] = useState<string>("");
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
@@ -207,6 +261,14 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
         // Ignore storage errors
       }
     }
+
+    fetch("/api/customer/addresses", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { addresses?: SavedCustomerAddress[] } | null) => {
+        if (!active || !data?.addresses) return;
+        setSavedAddresses(data.addresses);
+      })
+      .catch(() => {});
 
     fetch("/api/customer/me", { cache: "no-store" })
       .then((res) => res.json())
@@ -439,13 +501,36 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   }, [liveMenuItems, cart]);
 
   const totalCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
-  const subtotalPkr = cartItems.reduce(
-    (sum, item) =>
+  // Persist cart, variants & add-ons in localStorage so navigating back never loses the cart
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      if (Object.keys(cart).length === 0) {
+        window.localStorage.removeItem(cartStorageKey);
+      } else {
+        window.localStorage.setItem(
+          cartStorageKey,
+          JSON.stringify({
+            cart,
+            variants: variantByItem,
+            addons: addonsExtraByItem,
+          })
+        );
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [cart, variantByItem, addonsExtraByItem, cartStorageKey]);
+
+  const canAddToCart = liveIsOpen || scheduleMode === "later";
+
+  const subtotalPkr = cartItems.reduce((sum, item) => {
+    const unitBase = variantByItem[item.id]?.pricePkr ?? item.pricePkr;
+    return (
       sum +
-      (item.pricePkr + (addonsExtraByItem[item.id]?.extraPkr ?? 0)) *
-        item.quantity,
-    0
-  );
+      (unitBase + (addonsExtraByItem[item.id]?.extraPkr ?? 0)) * item.quantity
+    );
+  }, 0);
   const pricing = useMemo(
     () =>
       calculateDeliveryPricing({
@@ -520,7 +605,8 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
 
   function hasAnyAddons(item: MenuItem): boolean {
     const c = item.addonsConfig;
-  return (
+    return (
+      (item.variants?.length ?? 0) > 0 ||
       c.toppings.length > 0 ||
       c.veggies.length > 0 ||
       c.baseSauces.length > 0 ||
@@ -532,6 +618,9 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     setSelectedProduct(item);
     setModalQuantity(1);
     setSelectedAddons({});
+    setSelectedVariantName(
+      variantByItem[item.id]?.name ?? item.variants?.[0]?.name ?? ""
+    );
   }
 
   function toggleModalAddon(
@@ -550,11 +639,16 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   }
 
   function handleAddFromModal() {
-    if (!selectedProduct || !liveIsOpen) return;
+    if (!selectedProduct || !canAddToCart) return;
     const chosen = Object.values(selectedAddons);
     const extraPkr = chosen.reduce((sum, o) => sum + o.pricePkr, 0);
     const summary = chosen.map((o) => o.name).join(", ");
     const addonNames = chosen.map((o) => o.name);
+    const matchedVariant =
+      selectedProduct.variants && selectedProduct.variants.length > 0
+        ? selectedProduct.variants.find((v) => v.name === selectedVariantName) ??
+          selectedProduct.variants[0]
+        : null;
 
     setCart((prev) => ({
       ...prev,
@@ -563,6 +657,15 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
         (prev[selectedProduct.id] ?? 0) + modalQuantity
       ),
     }));
+    if (matchedVariant) {
+      setVariantByItem((prev) => ({
+        ...prev,
+        [selectedProduct.id]: {
+          name: matchedVariant.name,
+          pricePkr: matchedVariant.pricePkr,
+        },
+      }));
+    }
     if (summary) {
       setAddonsExtraByItem((prev) => ({
         ...prev,
@@ -573,7 +676,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   }
 
   function updateQuantity(itemId: string, delta: number) {
-    if (delta > 0 && !liveIsOpen) return;
+    if (delta > 0 && !canAddToCart) return;
     setCart((prev) => {
       const nextQty = (prev[itemId] ?? 0) + delta;
       if (nextQty <= 0) {
@@ -584,6 +687,12 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
           const nextAddons = { ...prevAddons };
           delete nextAddons[itemId];
           return nextAddons;
+        });
+        setVariantByItem((prevVariants) => {
+          if (!prevVariants[itemId]) return prevVariants;
+          const nextVariants = { ...prevVariants };
+          delete nextVariants[itemId];
+          return nextVariants;
         });
         return copy;
       }
@@ -630,7 +739,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     e.preventDefault();
     setErrorMessage(null);
 
-    if (!liveIsOpen) {
+    if (!liveIsOpen && scheduleMode !== "later") {
       setErrorMessage(
         getClosedBannerMessage({
           manualIsOpen: liveManualIsOpen,
@@ -640,6 +749,21 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
         })
       );
       return;
+    }
+
+    let scheduledIso: string | null = null;
+    if (scheduleMode === "later") {
+      if (!scheduledForInput) {
+        setErrorMessage("Please pick a future date & time for your scheduled pre-order.");
+        return;
+      }
+      const dt = new Date(scheduledForInput);
+      const diff = dt.getTime() - Date.now();
+      if (!Number.isFinite(dt.getTime()) || diff < 15 * 60_000 || diff > 48 * 60 * 60_000) {
+        setErrorMessage("Scheduled time must be between 15 minutes and 48 hours from now.");
+        return;
+      }
+      scheduledIso = dt.toISOString();
     }
 
     if (cartItems.length === 0) {
@@ -665,6 +789,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
           orderType,
           customerLat: orderType === "delivery" ? customerLat : null,
           customerLng: orderType === "delivery" ? customerLng : null,
+          scheduledFor: scheduledIso,
           promoCode: appliedPromo?.code ?? "",
           notes: [
             orderType === "pickup" ? "[Pick-up]" : "",
@@ -681,6 +806,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
           items: cartItems.map((item) => ({
             menuItemId: item.id,
             quantity: item.quantity,
+            selectedVariant: variantByItem[item.id]?.name ?? null,
             selectedAddons: addonsExtraByItem[item.id]?.addonNames ?? [],
           })),
         }),
@@ -702,6 +828,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
         totalPkr: data.totalPkr ?? totalPkr,
       });
       setCart({});
+      setVariantByItem({});
       setAddonsExtraByItem({});
       setAppliedPromo(null);
       setPromoInput("");
@@ -815,6 +942,10 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               <strong>Rs. {confirmedOrder.totalPkr.toLocaleString()}</strong>
             </p>
             <div className="mt-4 flex flex-col gap-2">
+              <OrderStatusPushButton
+                orderCode={confirmedOrder.orderCode}
+                customerPhone={customerPhone}
+              />
               <Link
                 href={`/track?code=${encodeURIComponent(
                   confirmedOrder.orderCode
@@ -864,9 +995,19 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-zinc-800">
                       {item.quantity}x {item.name}
+                      {variantByItem[item.id] && (
+                        <span className="ml-1 text-xs font-bold text-[#E11D48]">
+                          ({variantByItem[item.id].name})
+                        </span>
+                      )}
                     </p>
                     <p className="text-xs text-zinc-500">
-                      Rs. {(item.pricePkr * item.quantity).toLocaleString()}
+                      Rs.{" "}
+                      {(
+                        ((variantByItem[item.id]?.pricePkr ?? item.pricePkr) +
+                          (addonsExtraByItem[item.id]?.extraPkr ?? 0)) *
+                        item.quantity
+                      ).toLocaleString()}
                     </p>
                   </div>
                   <div className="flex items-center gap-1">
@@ -879,7 +1020,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                     </button>
                     <button
                       type="button"
-                      disabled={!liveIsOpen}
+                      disabled={!canAddToCart}
                       onClick={() => updateQuantity(item.id, 1)}
                       className="rounded-md border border-zinc-200 p-1 text-zinc-600 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40"
                     >
@@ -1025,6 +1166,63 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                 />
               </div>
 
+              {/* Schedule / Pre-Order ("Order for Later") Selector */}
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-xs font-bold text-zinc-800">
+                    <CalendarClock className="h-3.5 w-3.5 text-[#E11D48]" />
+                    <span>When do you want it?</span>
+                  </span>
+                  <div className="inline-flex rounded-lg border border-zinc-200 bg-white p-0.5 text-[11px] font-bold">
+                    <button
+                      type="button"
+                      disabled={!liveIsOpen}
+                      onClick={() => setScheduleMode("now")}
+                      className={`rounded-md px-2 py-0.5 transition ${
+                        scheduleMode === "now" && liveIsOpen
+                          ? "bg-[#E11D48] text-white"
+                          : "text-zinc-600 disabled:opacity-40"
+                      }`}
+                    >
+                      Now
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScheduleMode("later");
+                        if (!scheduledForInput) {
+                          const d = new Date(Date.now() + 2 * 60 * 60 * 1000);
+                          const pad = (n: number) => String(n).padStart(2, "0");
+                          setScheduledForInput(
+                            `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(
+                              d.getDate()
+                            )}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+                          );
+                        }
+                      }}
+                      className={`rounded-md px-2 py-0.5 transition ${
+                        scheduleMode === "later"
+                          ? "bg-[#E11D48] text-white"
+                          : "text-zinc-600"
+                      }`}
+                    >
+                      Pre-Order
+                    </button>
+                  </div>
+                </div>
+                {scheduleMode === "later" && (
+                  <div className="mt-2">
+                    <input
+                      type="datetime-local"
+                      required
+                      value={scheduledForInput}
+                      onChange={(e) => setScheduledForInput(e.target.value)}
+                      className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-[#E11D48]"
+                    />
+                  </div>
+                )}
+              </div>
+
               {orderType === "delivery" && (
                 <div>
                   <div className="flex items-center justify-between gap-2">
@@ -1046,6 +1244,30 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                       <span>{locatingAddress ? "Locating..." : "Live GPS"}</span>
                     </button>
                   </div>
+                  {savedAddresses.length > 0 && (
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {savedAddresses.map((sa) => (
+                        <button
+                          key={sa.id}
+                          type="button"
+                          onClick={() => {
+                            setDeliveryAddress(sa.address);
+                            if (
+                              typeof sa.latitude === "number" &&
+                              typeof sa.longitude === "number"
+                            ) {
+                              setCustomerLat(sa.latitude);
+                              setCustomerLng(sa.longitude);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-[11px] font-bold text-zinc-700 hover:border-[#E11D48] hover:bg-rose-50 hover:text-[#E11D48]"
+                        >
+                          <MapPin className="h-3 w-3 text-[#E11D48]" />
+                          <span>{sa.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <textarea
                     id={`${idPrefix}-delivery-address`}
                     required
@@ -1109,7 +1331,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                 type="submit"
                 disabled={
                   submitting ||
-                  !liveIsOpen ||
+                  !canAddToCart ||
                   pricing.outOfRange ||
                   (orderType === "delivery" && !liveDeliveryEnabled) ||
                   (orderType === "pickup" && !livePickupEnabled) ||
@@ -1119,12 +1341,14 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                 }
                 className="w-full rounded-xl bg-[#E11D48] py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {!liveIsOpen
+                {!canAddToCart
                   ? "Restaurant Currently Closed"
                   : pricing.outOfRange
                   ? `Outside ${restaurant.maxDeliveryKm} km Delivery Area`
                   : submitting
                   ? "Placing Order..."
+                  : scheduleMode === "later"
+                  ? "Schedule Pre-Order (COD)"
                   : "Place Order (Cash on Delivery)"}
               </button>
             </form>
@@ -1305,9 +1529,35 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                       closingTime: liveClosingTime,
                       enforceSchedule: liveEnforceSchedule,
                     })}{" "}
-                    Add to Cart is disabled until the restaurant reopens.
+                    {scheduleMode === "later"
+                      ? "Pre-Order Mode is ON — add items and choose your preferred future time!"
+                      : "Want food later? Switch to Schedule Pre-Order!"}
                   </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = scheduleMode === "later" ? "now" : "later";
+                    setScheduleMode(next);
+                    if (next === "later" && !scheduledForInput) {
+                      const d = new Date(Date.now() + 2 * 60 * 60 * 1000);
+                      const pad = (n: number) => String(n).padStart(2, "0");
+                      setScheduledForInput(
+                        `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(
+                          d.getDate()
+                        )}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+                      );
+                    }
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#E11D48] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#BE123C]"
+                >
+                  <CalendarClock className="h-3.5 w-3.5" />
+                  <span>
+                    {scheduleMode === "later"
+                      ? "Pre-Order Active ✓"
+                      : "Pre-Order for Later"}
+                  </span>
+                </button>
               </div>
               <span className="rounded-full bg-white px-3 py-1 text-[11px] font-bold text-[#E11D48] shadow-2xs">
                 Live Status
@@ -1507,10 +1757,16 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                       >
                         <div className="flex min-w-0 flex-1 flex-col justify-between">
                           <div>
-                            <div className="flex items-start justify-between gap-1 sm:items-center sm:justify-start sm:gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
                               <h3 className="line-clamp-2 text-xs font-bold text-zinc-900 sm:text-base">
                                 {item.name}
                               </h3>
+                              {item.isPopular && (
+                                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-rose-100 px-1.5 py-0.5 text-[9px] font-extrabold text-[#E11D48] sm:px-2 sm:text-[10px]">
+                                  <Flame className="h-2.5 w-2.5" />
+                                  Popular
+                                </span>
+                              )}
                               {item.isDeal && (
                                 <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800 sm:px-2 sm:text-[10px]">
                                   Deal
@@ -1518,7 +1774,11 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                               )}
                             </div>
                             <p className="mt-1 text-xs font-bold text-[#E11D48] sm:text-sm sm:font-semibold sm:text-zinc-800">
-                              from Rs. {item.pricePkr.toLocaleString()}
+                              from Rs.{" "}
+                              {(item.variants && item.variants.length > 0
+                                ? Math.min(...item.variants.map((v) => v.pricePkr))
+                                : item.pricePkr
+                              ).toLocaleString()}
                             </p>
                             {item.description && (
                               <p className="mt-1 line-clamp-1 text-[11px] leading-relaxed text-zinc-500 sm:mt-1.5 sm:line-clamp-2 sm:text-xs">
@@ -1527,7 +1787,9 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                             )}
                             {hasAnyAddons(item) && (
                               <p className="mt-1 text-[10px] font-semibold text-[#E11D48] sm:mt-1.5 sm:text-[11px]">
-                                Customizable options
+                                {item.variants && item.variants.length > 0
+                                  ? `${item.variants.length} Sizes available`
+                                  : "Customizable options"}
                               </p>
                             )}
                           </div>
@@ -1550,20 +1812,20 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                           {qty === 0 ? (
                             <button
                               type="button"
-                              disabled={!liveIsOpen}
+                              disabled={!canAddToCart}
                               aria-label={
-                                liveIsOpen
+                                canAddToCart
                                   ? `Add ${item.name}`
                                   : `${item.name} unavailable while restaurant is closed`
                               }
                               title={
-                                liveIsOpen
+                                canAddToCart
                                   ? `Add ${item.name} to cart`
-                                  : "Restaurant is closed — ordering disabled"
+                                  : "Restaurant is closed — enable Pre-Order to schedule"
                               }
                               onClick={(e) => {
                                 e.stopPropagation();
-                                if (!liveIsOpen) return;
+                                if (!canAddToCart) return;
                                 if (hasAnyAddons(item)) {
                                   openProductModal(item);
                                 } else {
@@ -1571,7 +1833,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                                 }
                               }}
                               className={`absolute right-1.5 bottom-1.5 flex h-8 w-8 items-center justify-center rounded-full border shadow-sm transition ${
-                                liveIsOpen
+                                canAddToCart
                                   ? "border-zinc-200 bg-white text-zinc-800 hover:border-[#E11D48] hover:text-[#E11D48]"
                                   : "cursor-not-allowed border-zinc-200 bg-zinc-100 text-zinc-400 opacity-75"
                               }`}
@@ -1582,7 +1844,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                             <div
                               onClick={(e) => e.stopPropagation()}
                               className={`absolute right-1.5 bottom-1.5 flex items-center gap-1 rounded-full px-1.5 py-1 text-white shadow-sm ${
-                                liveIsOpen ? "bg-[#E11D48]" : "bg-zinc-500"
+                                canAddToCart ? "bg-[#E11D48]" : "bg-zinc-500"
                               }`}
                             >
                               <button
@@ -1598,7 +1860,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                               </span>
                               <button
                                 type="button"
-                                disabled={!liveIsOpen}
+                                disabled={!canAddToCart}
                                 aria-label="Increase quantity"
                                 onClick={() => updateQuantity(item.id, 1)}
                                 className="rounded-full p-0.5 hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
@@ -1944,7 +2206,9 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                 {confirmedOrder ? "✓" : totalCount}
               </span>
               <span className="text-sm font-bold">
-                {confirmedOrder ? "Order Confirmed • View Details" : "View Cart"}
+                {confirmedOrder
+                  ? "Order Confirmed • View Details"
+                  : `View Cart • ${totalCount} ${totalCount === 1 ? "item" : "items"}`}
               </span>
             </div>
             <span className="text-sm font-extrabold">
@@ -2068,6 +2332,49 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                 )}
               </div>
 
+              {/* Required Size / Variant Selector */}
+              {selectedProduct.variants && selectedProduct.variants.length > 0 && (
+                <div className="space-y-2 border-t border-zinc-100 pt-4">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-sm font-bold text-zinc-900">
+                      Choose Size / Variant
+                    </h4>
+                    <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-[#E11D48]">
+                      Required
+                    </span>
+                  </div>
+                  <div className="space-y-2">
+                    {selectedProduct.variants.map((variant) => {
+                      const active = selectedVariantName === variant.name;
+                      return (
+                        <label
+                          key={variant.name}
+                          className={`flex cursor-pointer items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs transition ${
+                            active
+                              ? "border-[#E11D48] bg-rose-50/70"
+                              : "border-zinc-200 hover:bg-zinc-50"
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5 font-bold text-zinc-900">
+                            <input
+                              type="radio"
+                              name="product-variant"
+                              checked={active}
+                              onChange={() => setSelectedVariantName(variant.name)}
+                              className="h-4 w-4 accent-[#E11D48]"
+                            />
+                            <span>{variant.name}</span>
+                          </span>
+                          <span className="font-extrabold text-zinc-800">
+                            Rs. {variant.pricePkr.toLocaleString()}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {(
                 [
                   {
@@ -2144,7 +2451,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               <div className="flex items-center gap-2 rounded-xl border border-zinc-200 px-2 py-1.5">
                 <button
                   type="button"
-                  disabled={!liveIsOpen}
+                  disabled={!canAddToCart}
                   onClick={() => setModalQuantity((q) => Math.max(1, q - 1))}
                   aria-label="Decrease quantity"
                   className="rounded-lg p-1 text-zinc-700 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
@@ -2156,7 +2463,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                 </span>
                 <button
                   type="button"
-                  disabled={!liveIsOpen}
+                  disabled={!canAddToCart}
                   onClick={() => setModalQuantity((q) => Math.min(50, q + 1))}
                   aria-label="Increase quantity"
                   className="rounded-lg p-1 text-zinc-700 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
@@ -2167,14 +2474,18 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
 
               <button
                 type="button"
-                disabled={!liveIsOpen}
+                disabled={!canAddToCart}
                 onClick={handleAddFromModal}
                 className="flex-1 rounded-xl bg-[#E11D48] py-3 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:cursor-not-allowed disabled:bg-zinc-400"
               >
-                {!liveIsOpen
-                  ? "Restaurant Closed — Ordering Disabled"
+                {!canAddToCart
+                  ? "Restaurant Closed — Enable Pre-Order"
                   : `Add to Cart — Rs. ${(
-                      (selectedProduct.pricePkr +
+                      ((selectedProduct.variants?.find(
+                        (v) => v.name === selectedVariantName
+                      )?.pricePkr ??
+                        selectedProduct.variants?.[0]?.pricePkr ??
+                        selectedProduct.pricePkr) +
                         Object.values(selectedAddons).reduce(
                           (s, o) => s + o.pricePkr,
                           0

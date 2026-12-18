@@ -5,7 +5,9 @@ import { query } from "@/lib/db";
 import {
   invalidateRestaurantCache,
   normalizeAddonsConfig,
+  normalizeVariantsConfig,
   type ProductAddonsConfig,
+  type ProductVariantOption,
 } from "@/lib/restaurants";
 
 export interface PartnerMenuItem {
@@ -16,6 +18,7 @@ export interface PartnerMenuItem {
   description: string | null;
   imageUrl: string | null;
   isDeal: boolean;
+  variants: ProductVariantOption[];
   addonsConfig: ProductAddonsConfig;
   isAvailable: boolean;
 }
@@ -28,6 +31,7 @@ interface MenuRow {
   description: string | null;
   image_url: string | null;
   is_deal: boolean;
+  variants_config: unknown;
   addons_config: Partial<ProductAddonsConfig> | null;
   is_available: boolean;
 }
@@ -65,6 +69,7 @@ export async function GET() {
           ELSE image_url
         END AS image_url,
         is_deal,
+        variants_config,
         addons_config,
         is_available
        FROM menu_items
@@ -82,6 +87,7 @@ export async function GET() {
         description: r.description,
         imageUrl: r.image_url,
         isDeal: Boolean(r.is_deal),
+        variants: normalizeVariantsConfig(r.variants_config),
         addonsConfig: normalizeAddonsConfig(r.addons_config),
         isAvailable: r.is_available,
       })),
@@ -107,6 +113,7 @@ export async function POST(request: Request) {
     description?: unknown;
     imageUrl?: unknown;
     isDeal?: unknown;
+    variants?: unknown;
     addonsConfig?: unknown;
   };
   try {
@@ -149,15 +156,30 @@ export async function POST(request: Request) {
   const imageUrl =
     typeof body.imageUrl === "string" && body.imageUrl ? body.imageUrl : null;
   const isDeal = body.isDeal === true;
+  const variants = normalizeVariantsConfig(body.variants);
   const addonsConfig = normalizeAddonsConfig(
     body.addonsConfig as Partial<ProductAddonsConfig> | undefined
   );
 
   try {
     const result = await query<MenuRow>(
-      `INSERT INTO menu_items (restaurant_id, name, category, price_pkr, description, image_url, is_deal, addons_config)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)
-       RETURNING id, name, category, price_pkr, description, image_url, is_deal, addons_config, is_available`,
+      `INSERT INTO menu_items (restaurant_id, name, category, price_pkr, description, image_url, is_deal, variants_config, addons_config)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb)
+       RETURNING
+         id,
+         name,
+         category,
+         price_pkr,
+         description,
+         CASE
+           WHEN image_url IS NULL OR image_url = '' THEN NULL
+           WHEN image_url LIKE 'data:%' THEN '/api/media/menu/' || id::text
+           ELSE image_url
+         END AS image_url,
+         is_deal,
+         variants_config,
+         addons_config,
+         is_available`,
       [
         session.restaurantId,
         name,
@@ -166,6 +188,7 @@ export async function POST(request: Request) {
         description,
         imageUrl,
         isDeal,
+        JSON.stringify(variants),
         JSON.stringify(addonsConfig),
       ]
     );
@@ -182,6 +205,7 @@ export async function POST(request: Request) {
           description: row.description,
           imageUrl: row.image_url,
           isDeal: Boolean(row.is_deal),
+          variants: normalizeVariantsConfig(row.variants_config),
           addonsConfig: normalizeAddonsConfig(row.addons_config),
           isAvailable: row.is_available,
         },

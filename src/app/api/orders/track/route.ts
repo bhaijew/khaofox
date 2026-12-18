@@ -25,6 +25,7 @@ export async function GET(request: Request) {
       customer_phone: string;
       status: string;
       cancel_reason: string | null;
+      scheduled_for: string | null;
       delivery_fee_pkr: number;
       packaging_fee_pkr: number | null;
       total_pkr: number;
@@ -42,6 +43,7 @@ export async function GET(request: Request) {
         o.customer_phone,
         o.status,
         o.cancel_reason,
+        o.scheduled_for::text AS scheduled_for,
         o.delivery_fee_pkr,
         o.packaging_fee_pkr,
         o.total_pkr,
@@ -91,6 +93,7 @@ export async function GET(request: Request) {
         orderCode: row.order_code,
         status: row.status,
         cancelReason: row.cancel_reason ?? null,
+        scheduledFor: row.scheduled_for ?? null,
         deliveryFeePkr: row.delivery_fee_pkr ?? 0,
         packagingFeePkr: row.packaging_fee_pkr ?? 0,
         totalPkr: row.total_pkr,

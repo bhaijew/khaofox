@@ -5,6 +5,7 @@ import { getPool } from "@/lib/db";
 import { calculateDeliveryPricing } from "@/lib/delivery-pricing";
 import {
   normalizeAddonsConfig,
+  normalizeVariantsConfig,
   type ProductAddonsConfig,
 } from "@/lib/restaurants";
 import {
@@ -32,6 +33,7 @@ function resolveSiteUrl(request: Request): string {
 interface OrderItemInput {
   menuItemId: string;
   quantity: number;
+  selectedVariant: string | null;
   selectedAddons: string[];
 }
 
@@ -45,6 +47,7 @@ interface CreateOrderBody {
   promoCode?: unknown;
   customerLat?: unknown;
   customerLng?: unknown;
+  scheduledFor?: unknown;
   items?: unknown;
 }
 
@@ -91,6 +94,19 @@ export async function POST(request: Request) {
       ? body.promoCode.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "")
       : "";
 
+  let scheduledForIso: string | null = null;
+  if (typeof body.scheduledFor === "string" && body.scheduledFor.trim().length > 0) {
+    const parsedDate = new Date(body.scheduledFor.trim());
+    const diffMs = parsedDate.getTime() - Date.now();
+    if (!Number.isFinite(parsedDate.getTime()) || diffMs < 15 * 60_000 || diffMs > 48 * 60 * 60_000) {
+      return NextResponse.json(
+        { error: "Scheduled pre-order time must be between 15 minutes and 48 hours from now." },
+        { status: 400 }
+      );
+    }
+    scheduledForIso = parsedDate.toISOString();
+  }
+
   if (
     !restaurantSlug ||
     customerName.length < 2 ||
@@ -136,9 +152,16 @@ export async function POST(request: Request) {
           .slice(0, 20)
       : [];
 
+    const rawVariant =
+      typeof (raw as { selectedVariant?: unknown }).selectedVariant === "string" &&
+      (raw as { selectedVariant: string }).selectedVariant.trim().length > 0
+        ? (raw as { selectedVariant: string }).selectedVariant.trim().slice(0, 50)
+        : null;
+
     parsedItems.push({
       menuItemId: (raw as OrderItemInput).menuItemId,
       quantity: (raw as OrderItemInput).quantity,
+      selectedVariant: rawVariant,
       selectedAddons: rawAddons,
     });
   }
@@ -221,12 +244,13 @@ export async function POST(request: Request) {
       enforceSchedule: Boolean(restRow.enforce_schedule),
     });
 
-    if (!effectiveIsOpen) {
+    // Allow scheduled pre-orders even if restaurant is currently closed!
+    if (!effectiveIsOpen && !scheduledForIso) {
       await client.query("ROLLBACK");
       const hours = formatStoreHours(openingTime, closingTime);
       return NextResponse.json(
         {
-          error: `This restaurant is currently closed for new orders. Timings: ${hours}.`,
+          error: `This restaurant is currently closed for instant orders. Timings: ${hours}. You can still schedule a Pre-Order for later!`,
         },
         { status: 400 }
       );
@@ -269,16 +293,17 @@ export async function POST(request: Request) {
       );
     }
 
-    // 100% LIVE DATABASE MENU & ADDON PRICES (never trust any client-supplied price)
+    // 100% LIVE DATABASE MENU, VARIANT & ADDON PRICES (never trust any client-supplied price)
     const requestedIds = Array.from(new Set(parsedItems.map((i) => i.menuItemId)));
     const menuRes = await client.query<{
       id: string;
       name: string;
       price_pkr: number;
+      variants_config: unknown;
       addons_config: Partial<ProductAddonsConfig> | null;
       is_available: boolean;
     }>(
-      `SELECT id, name, price_pkr, addons_config, is_available
+      `SELECT id, name, price_pkr, variants_config, addons_config, is_available
        FROM menu_items
        WHERE restaurant_id = $1 AND id = ANY($2::uuid[])`,
       [restRow.id, requestedIds]
@@ -301,6 +326,19 @@ export async function POST(request: Request) {
           { error: "One or more selected items are unavailable." },
           { status: 400 }
         );
+      }
+
+      // Resolve required variant price strictly from DB variants_config
+      const dbVariants = normalizeVariantsConfig(dbMenu.variants_config);
+      let basePricePkr = dbMenu.price_pkr;
+      let matchedVariantName: string | null = null;
+      if (dbVariants.length > 0) {
+        const requestedKey = item.selectedVariant?.toLowerCase() ?? "";
+        const matched =
+          dbVariants.find((v) => v.name.toLowerCase() === requestedKey) ??
+          dbVariants[0];
+        basePricePkr = matched.pricePkr;
+        matchedVariantName = matched.name;
       }
 
       // Verify selected addons strictly against DB addons_config prices
@@ -333,10 +371,14 @@ export async function POST(request: Request) {
         }
       }
 
-      const verifiedUnitPricePkr = dbMenu.price_pkr + addonsUnitPricePkr;
+      const verifiedUnitPricePkr = basePricePkr + addonsUnitPricePkr;
+      const detailParts = [
+        ...(matchedVariantName ? [matchedVariantName] : []),
+        ...(matchedAddonNames.length > 0 ? [`+${matchedAddonNames.join(", ")}`] : []),
+      ];
       const itemLabel =
-        matchedAddonNames.length > 0
-          ? `${dbMenu.name} (+${matchedAddonNames.join(", ")})`.slice(0, 150)
+        detailParts.length > 0
+          ? `${dbMenu.name} (${detailParts.join(" • ")})`.slice(0, 150)
           : dbMenu.name;
 
       subtotalPkr += verifiedUnitPricePkr * item.quantity;
@@ -441,8 +483,9 @@ export async function POST(request: Request) {
         discount_pkr,
         promo_code,
         total_pkr,
+        scheduled_for,
         status
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'pending')
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::timestamptz, 'pending')
       RETURNING id`,
       [
         restaurant.id,
@@ -458,6 +501,7 @@ export async function POST(request: Request) {
         discountPkr,
         appliedPromoCode,
         totalPkr,
+        scheduledForIso,
       ]
     );
 
@@ -474,6 +518,46 @@ export async function POST(request: Request) {
         ) VALUES ($1, $2, $3, $4, $5)`,
         [orderId, item.menuItemId, item.name, item.unitPricePkr, item.quantity]
       );
+    }
+
+    // Auto-reward referrer with Rs. 150 promo code on referred friend's first order!
+    let referrerReward: { phone: string; name: string; couponCode: string; rewardPkr: number } | null = null;
+    if (customerSession?.customerId) {
+      const pendingRef = await client.query<{
+        id: string;
+        referrer_id: string;
+        reward_pkr: number;
+        referrer_phone: string;
+        referrer_name: string;
+      }>(
+        `SELECT rf.id, rf.referrer_id, rf.reward_pkr, c.phone AS referrer_phone, c.name AS referrer_name
+         FROM referrals rf
+         INNER JOIN customers c ON c.id = rf.referrer_id
+         WHERE rf.referee_id = $1 AND rf.status = 'pending'
+         LIMIT 1`,
+        [customerSession.customerId]
+      );
+      const refRow = pendingRef.rows[0];
+      if (refRow) {
+        const rewardCode = `WIN${refRow.reward_pkr}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+        await client.query(
+          `INSERT INTO promo_codes (restaurant_id, code, discount_type, discount_value, min_order_pkr, is_active, expires_at)
+           VALUES (NULL, $1, 'flat', $2, 500, TRUE, NOW() + INTERVAL '45 days')`,
+          [rewardCode, refRow.reward_pkr]
+        );
+        await client.query(
+          `UPDATE referrals
+           SET status = 'rewarded', referrer_coupon_code = $1, rewarded_at = NOW()
+           WHERE id = $2`,
+          [rewardCode, refRow.id]
+        );
+        referrerReward = {
+          phone: refRow.referrer_phone,
+          name: refRow.referrer_name,
+          couponCode: rewardCode,
+          rewardPkr: refRow.reward_pkr,
+        };
+      }
     }
 
     await client.query("COMMIT");
@@ -497,7 +581,18 @@ export async function POST(request: Request) {
       `━━━━━━━━━━━━━━━━━━`,
       `*Order Code:* ${orderCode}`,
       `*Restaurant:* ${restaurant.name}`,
-      `*Order Type:* ${orderType === "pickup" ? "Self-Pickup" : "Delivery"}`,
+      `*Order Type:* ${orderType === "pickup" ? "Self-Pickup" : "Delivery"}${
+        scheduledForIso
+          ? ` (PRE-ORDER for ${new Date(scheduledForIso).toLocaleString("en-PK", {
+              timeZone: "Asia/Karachi",
+              day: "2-digit",
+              month: "short",
+              hour: "numeric",
+              minute: "2-digit",
+              hour12: true,
+            })})`
+          : ""
+      }`,
       ``,
       `👤 *Customer:* ${customerName}`,
       `📞 *Phone:* ${customerPhone}`,
@@ -561,6 +656,17 @@ export async function POST(request: Request) {
               );
             }
           )
+        );
+      }
+
+      if (referrerReward && referrerReward.phone) {
+        const refMsg = [
+          `🎉 *Congratulations ${referrerReward.name}!*`,
+          `Your referred friend just placed their first Khaofox order!`,
+          `Use your reward promo code *${referrerReward.couponCode}* to get *Rs. ${referrerReward.rewardPkr} OFF* on your next order (min Rs. 500).`,
+        ].join("\n");
+        jobs.push(
+          sendWhatsAppMessage(referrerReward.phone, refMsg).catch(() => {})
         );
       }
 

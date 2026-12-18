@@ -5,6 +5,7 @@ import { invalidateMediaCache } from "@/lib/media-fetch";
 import {
   invalidateRestaurantCache,
   normalizeAddonsConfig,
+  normalizeVariantsConfig,
   type ProductAddonsConfig,
 } from "@/lib/restaurants";
 import { isValidDishImageUrl } from "../route";
@@ -27,6 +28,7 @@ export async function PATCH(
     description?: unknown;
     imageUrl?: unknown;
     isDeal?: unknown;
+    variants?: unknown;
     addonsConfig?: unknown;
   };
   try {
@@ -93,6 +95,7 @@ export async function PATCH(
   const imageUrl =
     typeof body.imageUrl === "string" && body.imageUrl ? body.imageUrl : null;
   const isDeal = body.isDeal === true;
+  const variants = normalizeVariantsConfig(body.variants);
   const addonsConfig = normalizeAddonsConfig(
     body.addonsConfig as Partial<ProductAddonsConfig> | undefined
   );
@@ -106,6 +109,7 @@ export async function PATCH(
       description: string | null;
       image_url: string | null;
       is_deal: boolean;
+      variants_config: unknown;
       addons_config: Partial<ProductAddonsConfig> | null;
       is_available: boolean;
     }>(
@@ -116,8 +120,9 @@ export async function PATCH(
            description = $4,
            image_url = CASE WHEN $5::text LIKE '/api/media/%' THEN image_url ELSE $5 END,
            is_deal = $6,
-           addons_config = $7::jsonb
-       WHERE id = $8 AND restaurant_id = $9
+           variants_config = $7::jsonb,
+           addons_config = $8::jsonb
+       WHERE id = $9 AND restaurant_id = $10
        RETURNING
          id,
          name,
@@ -130,6 +135,7 @@ export async function PATCH(
            ELSE image_url
          END AS image_url,
          is_deal,
+         variants_config,
          addons_config,
          is_available`,
       [
@@ -139,6 +145,7 @@ export async function PATCH(
         description,
         imageUrl,
         isDeal,
+        JSON.stringify(variants),
         JSON.stringify(addonsConfig),
         id,
         session.restaurantId,
@@ -164,6 +171,7 @@ export async function PATCH(
         description: row.description,
         imageUrl: row.image_url,
         isDeal: Boolean(row.is_deal),
+        variants: normalizeVariantsConfig(row.variants_config),
         addonsConfig: normalizeAddonsConfig(row.addons_config),
         isAvailable: row.is_available,
       },

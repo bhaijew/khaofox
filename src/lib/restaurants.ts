@@ -20,6 +20,18 @@ const STATUS_FRESH_TTL_MS = 5_000;
 const STATUS_STALE_TTL_MS = 20_000;
 const MAX_SLUG_CACHE_ENTRIES = 300;
 
+export interface HomeBanner {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  badgeText: string | null;
+  ctaText: string;
+  ctaHref: string;
+  bgGradient: string;
+  areaSlug: string | null;
+  sortOrder: number;
+}
+
 const globalCache = globalThis as unknown as {
   zeelemaPublicRestaurantsCache?: CacheEntry<{
     restaurants: PublicRestaurant[];
@@ -29,11 +41,79 @@ const globalCache = globalThis as unknown as {
     restaurants: PublicRestaurant[];
     areas: AreaOption[];
   }>;
+  zeelemaHomeBannersCache?: CacheEntry<HomeBanner[]>;
+  zeelemaHomeBannersInFlight?: Promise<HomeBanner[]>;
   zeelemaRestaurantDetailCache?: Map<string, CacheEntry<RestaurantDetail | null>>;
   zeelemaRestaurantDetailInFlight?: Map<string, Promise<RestaurantDetail | null>>;
   zeelemaStatusSnapshotCache?: Map<string, CacheEntry<RestaurantStatusSnapshot[]>>;
   zeelemaStatusSnapshotInFlight?: Map<string, Promise<RestaurantStatusSnapshot[]>>;
 };
+
+export function invalidateHomeBannersCache() {
+  globalCache.zeelemaHomeBannersCache = undefined;
+}
+
+export async function getActiveHomeBanners(): Promise<HomeBanner[]> {
+  await connection();
+  const now = Date.now();
+  const cached = globalCache.zeelemaHomeBannersCache;
+  if (cached && now < cached.freshUntil) {
+    return cached.data;
+  }
+
+  const refresh = () => {
+    if (!globalCache.zeelemaHomeBannersInFlight) {
+      globalCache.zeelemaHomeBannersInFlight = query<{
+        id: string;
+        title: string;
+        subtitle: string | null;
+        badge_text: string | null;
+        cta_text: string | null;
+        cta_href: string | null;
+        bg_gradient: string;
+        area_slug: string | null;
+        sort_order: number;
+      }>(
+        `SELECT id, title, subtitle, badge_text, cta_text, cta_href, bg_gradient, area_slug, sort_order
+         FROM home_banners
+         WHERE is_active = TRUE
+         ORDER BY sort_order ASC, created_at DESC
+         LIMIT 10`
+      )
+        .then((res) => {
+          const rows: HomeBanner[] = res.rows.map((r) => ({
+            id: r.id,
+            title: r.title,
+            subtitle: r.subtitle,
+            badgeText: r.badge_text,
+            ctaText: r.cta_text ?? "Order Now",
+            ctaHref: r.cta_href ?? "#restaurants-list",
+            bgGradient: r.bg_gradient,
+            areaSlug: r.area_slug,
+            sortOrder: r.sort_order,
+          }));
+          const t = Date.now();
+          globalCache.zeelemaHomeBannersCache = {
+            data: rows,
+            freshUntil: t + FRESH_TTL_MS,
+            staleUntil: t + STALE_TTL_MS,
+          };
+          return rows;
+        })
+        .catch(() => [])
+        .finally(() => {
+          globalCache.zeelemaHomeBannersInFlight = undefined;
+        });
+    }
+    return globalCache.zeelemaHomeBannersInFlight;
+  };
+
+  if (cached && now < cached.staleUntil) {
+    void refresh().catch(() => {});
+    return cached.data;
+  }
+  return refresh();
+}
 
 export function invalidateRestaurantCache(slug?: string) {
   globalCache.zeelemaPublicRestaurantsCache = undefined;
@@ -77,7 +157,14 @@ export interface PublicRestaurant {
   rating: number;
   reviewCount: number;
   isSponsored: boolean;
+  minMenuPricePkr?: number | null;
+  hasDeals?: boolean;
   categories: string[];
+}
+
+export interface ProductVariantOption {
+  name: string;
+  pricePkr: number;
 }
 
 export interface ProductAddonOption {
@@ -100,8 +187,11 @@ export interface MenuItem {
   description: string | null;
   imageUrl: string | null;
   isDeal: boolean;
+  variants: ProductVariantOption[];
   addonsConfig: ProductAddonsConfig;
   isAvailable: boolean;
+  isPopular?: boolean;
+  orderCount?: number;
 }
 
 export interface RestaurantDetail extends PublicRestaurant {
@@ -144,6 +234,8 @@ interface RestaurantRow {
   rating: string;
   review_count: number;
   is_sponsored_active: boolean;
+  min_menu_price_pkr?: number | null;
+  has_deals?: boolean;
   categories: string[] | null;
 }
 
@@ -195,6 +287,8 @@ async function fetchPublicRestaurantsFromDb(): Promise<{
         r.rating::text AS rating,
         (SELECT COUNT(*)::int FROM reviews rv WHERE rv.restaurant_id = r.id) AS review_count,
         (r.is_sponsored AND r.sponsor_expires_at > NOW()) AS is_sponsored_active,
+        (SELECT MIN(m.price_pkr)::int FROM menu_items m WHERE m.restaurant_id = r.id AND m.is_available = TRUE) AS min_menu_price_pkr,
+        EXISTS(SELECT 1 FROM menu_items m WHERE m.restaurant_id = r.id AND m.is_available = TRUE AND m.is_deal = TRUE) AS has_deals,
         COALESCE(
           (SELECT ARRAY_AGG(DISTINCT m.category)
            FROM menu_items m
@@ -252,6 +346,8 @@ async function fetchPublicRestaurantsFromDb(): Promise<{
         rating: Number(row.rating),
         reviewCount: row.review_count ?? 0,
         isSponsored: row.is_sponsored_active,
+        minMenuPricePkr: row.min_menu_price_pkr ?? null,
+        hasDeals: Boolean(row.has_deals),
         categories: row.categories ?? [],
       };
     }),
@@ -328,8 +424,34 @@ interface MenuItemRow {
   description: string | null;
   image_url: string | null;
   is_deal: boolean;
+  variants_config: unknown;
   addons_config: Partial<ProductAddonsConfig> | null;
   is_available: boolean;
+  order_count?: number;
+}
+
+export function normalizeVariantsConfig(raw: unknown): ProductVariantOption[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: ProductVariantOption[] = [];
+  for (const x of raw) {
+    if (!x || typeof x !== "object") continue;
+    const rawName = (x as { name?: unknown }).name;
+    const rawPrice = (x as { pricePkr?: unknown }).pricePkr;
+    if (typeof rawName !== "string") continue;
+    const name = rawName.trim().slice(0, 50);
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    const pricePkr =
+      typeof rawPrice === "number" && Number.isFinite(rawPrice) && rawPrice >= 0
+        ? Math.min(100_000, Math.round(rawPrice))
+        : 0;
+    seen.add(key);
+    out.push({ name, pricePkr });
+    if (out.length >= 12) break;
+  }
+  return out;
 }
 
 export function normalizeAddonsConfig(
@@ -425,8 +547,20 @@ export async function getRestaurantBySlugLive(
                 ELSE image_url
               END AS image_url,
               is_deal,
+              variants_config,
               addons_config,
-              is_available
+              is_available,
+              COALESCE(
+                (
+                  SELECT SUM(oi.quantity)::int
+                  FROM order_items oi
+                  INNER JOIN orders o ON o.id = oi.order_id
+                  WHERE oi.menu_item_id = menu_items.id
+                    AND o.status <> 'cancelled'
+                    AND o.created_at >= NOW() - INTERVAL '60 days'
+                ),
+                0
+              ) AS order_count
             FROM menu_items
             WHERE restaurant_id = r.id AND is_available = TRUE
           ) AS m_row
@@ -445,7 +579,16 @@ export async function getRestaurantBySlugLive(
     return null;
   }
 
-  const menuItems: MenuItem[] = (row.menu_items ?? []).map((m) => ({
+  const rawMenu = row.menu_items ?? [];
+  const popularIds = new Set(
+    rawMenu
+      .filter((m) => (m.order_count ?? 0) > 0)
+      .sort((a, b) => (b.order_count ?? 0) - (a.order_count ?? 0))
+      .slice(0, 3)
+      .map((m) => m.id)
+  );
+
+  const menuItems: MenuItem[] = rawMenu.map((m) => ({
     id: m.id,
     name: m.name,
     category: m.category,
@@ -453,8 +596,11 @@ export async function getRestaurantBySlugLive(
     description: m.description,
     imageUrl: m.image_url,
     isDeal: Boolean(m.is_deal),
+    variants: normalizeVariantsConfig(m.variants_config),
     addonsConfig: normalizeAddonsConfig(m.addons_config),
     isAvailable: m.is_available,
+    isPopular: popularIds.has(m.id),
+    orderCount: m.order_count ?? 0,
   }));
 
   const categories = Array.from(new Set(menuItems.map((m) => m.category)));
