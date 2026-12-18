@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { hashPassword } from "@/lib/auth";
 import { CUSTOMER_COOKIE_NAME, signCustomerToken } from "@/lib/customer-auth";
-import { query } from "@/lib/db";
+import { getPool } from "@/lib/db";
+import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
 import {
   applyReferralCodeToCustomer,
   validateReferralCodeForSignup,
@@ -9,6 +10,13 @@ import {
 import { normalizeWhatsAppPhone } from "@/lib/whatsapp";
 
 export async function POST(request: Request) {
+  const limited = enforceRateLimit(
+    `register:whatsapp:${getClientIp(request)}`,
+    10,
+    15 * 60_000
+  );
+  if (limited) return limited;
+
   let body: {
     phone?: unknown;
     name?: unknown;
@@ -48,21 +56,29 @@ export async function POST(request: Request) {
     );
   }
 
+  const pool = getPool();
+  const client = await pool.connect();
+
   try {
-    // Ensure a verified WhatsApp OTP exists within the last 15 minutes
-    const verifiedCheck = await query<{ id: string }>(
+    await client.query("BEGIN");
+
+    // Ensure an unconsumed verified WhatsApp OTP exists within the last 15 minutes
+    const verifiedCheck = await client.query<{ id: string }>(
       `SELECT id
        FROM otp_verifications
        WHERE channel = 'whatsapp'
          AND target = $1
          AND verified_at IS NOT NULL
+         AND consumed_at IS NULL
          AND verified_at > NOW() - INTERVAL '15 minutes'
        ORDER BY verified_at DESC
-       LIMIT 1`,
+       LIMIT 1
+       FOR UPDATE`,
       [phone]
     );
 
     if (verifiedCheck.rows.length === 0) {
+      await client.query("ROLLBACK");
       return NextResponse.json(
         { error: "WhatsApp verification expired. Please verify OTP again." },
         { status: 401 }
@@ -72,7 +88,7 @@ export async function POST(request: Request) {
     const syntheticEmail = `${phone}@whatsapp.khaofox.pk`;
     const passwordHash = hashPassword(password);
 
-    const existingBlocked = await query<{ is_blocked: boolean }>(
+    const existingBlocked = await client.query<{ is_blocked: boolean }>(
       `SELECT is_blocked FROM customers
        WHERE LOWER(email) = LOWER($1)
           OR RIGHT(REGEXP_REPLACE(phone, '\\D', '', 'g'), 10) = $2
@@ -80,6 +96,7 @@ export async function POST(request: Request) {
       [syntheticEmail, phone.slice(-10)]
     );
     if (existingBlocked.rows[0]?.is_blocked) {
+      await client.query("ROLLBACK");
       return NextResponse.json(
         { error: "Your account has been blocked by Khaofox Admin." },
         { status: 403 }
@@ -88,10 +105,11 @@ export async function POST(request: Request) {
 
     const refErr = await validateReferralCodeForSignup(body.referralCode);
     if (refErr) {
+      await client.query("ROLLBACK");
       return NextResponse.json({ error: refErr }, { status: 400 });
     }
 
-    const insertRes = await query<{ id: string }>(
+    const insertRes = await client.query<{ id: string }>(
       `INSERT INTO customers (name, phone, email, password_hash, has_custom_password, default_address, last_seen_at)
        VALUES ($1, $2, $3, $4, TRUE, $5, NOW())
        ON CONFLICT (email) DO UPDATE
@@ -104,6 +122,13 @@ export async function POST(request: Request) {
        RETURNING id`,
       [name, phone, syntheticEmail, passwordHash, defaultAddress]
     );
+
+    await client.query(
+      `UPDATE otp_verifications SET consumed_at = NOW() WHERE id = $1`,
+      [verifiedCheck.rows[0].id]
+    );
+
+    await client.query("COMMIT");
 
     const customerId = insertRes.rows[0].id;
     const refApplied = await applyReferralCodeToCustomer(
@@ -145,10 +170,13 @@ export async function POST(request: Request) {
     });
     return response;
   } catch (err) {
+    await client.query("ROLLBACK");
     console.error("[WhatsApp Register] Failed:", err);
     return NextResponse.json(
       { error: "Could not complete WhatsApp signup." },
       { status: 500 }
     );
+  } finally {
+    client.release();
   }
 }

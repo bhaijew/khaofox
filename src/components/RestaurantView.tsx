@@ -2330,6 +2330,11 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                 onSubmit={async (e) => {
                   e.preventDefault();
                   setReviewNotice(null);
+                  if (!loggedInCustomer) {
+                    setLoginModalOpen(true);
+                    setReviewNotice("Please log in to post a review.");
+                    return;
+                  }
                   setSubmittingReview(true);
                   try {
                     const res = await fetch("/api/reviews", {
@@ -2345,8 +2350,17 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                     const data = (await res.json()) as {
                       review?: RestaurantReview;
                       newRating?: number;
+                      requireLogin?: boolean;
                       error?: string;
                     };
+                    if (res.status === 401 || data.requireLogin) {
+                      setLoggedInCustomer(null);
+                      setLoginModalOpen(true);
+                      setReviewNotice(
+                        data.error ?? "Please log in to write a review."
+                      );
+                      return;
+                    }
                     if (res.ok && data.review) {
                       setReviews((prev) => [
                         data.review as RestaurantReview,

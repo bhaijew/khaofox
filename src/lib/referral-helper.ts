@@ -113,9 +113,9 @@ export async function applyReferralCodeToCustomer(
 
     const welcomeCoupon = makeCouponCode("REF150-");
     await client.query(
-      `INSERT INTO promo_codes (restaurant_id, code, discount_type, discount_value, min_order_pkr, is_active, expires_at)
-       VALUES (NULL, $1, 'flat', $2, $3, TRUE, NOW() + INTERVAL '30 days')`,
-      [welcomeCoupon, REFERRAL_REWARD_PKR, REFERRAL_MIN_ORDER_PKR]
+      `INSERT INTO promo_codes (restaurant_id, code, discount_type, discount_value, min_order_pkr, is_active, max_uses, uses_count, owner_customer_id, expires_at)
+       VALUES (NULL, $1, 'flat', $2, $3, TRUE, 1, 0, $4, NOW() + INTERVAL '30 days')`,
+      [welcomeCoupon, REFERRAL_REWARD_PKR, REFERRAL_MIN_ORDER_PKR, customerId]
     );
 
     await client.query(

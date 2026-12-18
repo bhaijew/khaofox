@@ -16,12 +16,30 @@ function getStore(): Map<string, Bucket> {
   return globalRateStore.zeelemaRateBuckets;
 }
 
+/**
+ * Resolve the client IP safely from trusted proxy headers.
+ * Only honors `cf-connecting-ip` when TRUST_CLOUDFLARE_PROXY=true so direct
+ * Vercel deployments cannot have their rate limits spoofed via client headers.
+ */
 export function getClientIp(request: Request): string {
-  const cfIp = request.headers.get("cf-connecting-ip");
-  if (cfIp) return cfIp.trim();
+  if (process.env.TRUST_CLOUDFLARE_PROXY === "true") {
+    const cfIp = request.headers.get("cf-connecting-ip");
+    if (cfIp) return cfIp.trim();
+  }
+  // Vercel sets x-vercel-forwarded-for / x-real-ip at the edge
+  const vercelIp = request.headers.get("x-vercel-forwarded-for");
+  if (vercelIp) {
+    const parts = vercelIp.split(",").map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
+  }
+  const realIp = request.headers.get("x-real-ip");
+  if (realIp) return realIp.trim();
   const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0]?.trim() || "unknown";
-  return request.headers.get("x-real-ip")?.trim() || "unknown";
+  if (forwarded) {
+    const parts = forwarded.split(",").map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
+  }
+  return "unknown";
 }
 
 /**

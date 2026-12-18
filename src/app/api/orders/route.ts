@@ -560,20 +560,27 @@ export async function POST(request: Request) {
 
     if (promoCode) {
       const promoRes = await client.query<{
+        id: string;
         code: string;
         discount_type: "flat" | "percent";
         discount_value: number;
         min_order_pkr: number;
+        max_uses: number | null;
+        uses_count: number;
+        owner_customer_id: string | null;
       }>(
-        `SELECT code, discount_type, discount_value, min_order_pkr
+        `SELECT id, code, discount_type, discount_value, min_order_pkr, max_uses, uses_count, owner_customer_id
          FROM promo_codes
          WHERE (restaurant_id = $1 OR restaurant_id IS NULL)
            AND code = $2
            AND is_active = TRUE
            AND (expires_at IS NULL OR expires_at > NOW())
+           AND (max_uses IS NULL OR uses_count < max_uses)
+           AND (owner_customer_id IS NULL OR owner_customer_id = $3)
          ORDER BY restaurant_id NULLS LAST
-         LIMIT 1`,
-        [restRow.id, promoCode]
+         LIMIT 1
+         FOR UPDATE`,
+        [restRow.id, promoCode, customerSession.customerId]
       );
       const promo = promoRes.rows[0];
       if (promo && subtotalPkr >= promo.min_order_pkr) {
@@ -582,6 +589,10 @@ export async function POST(request: Request) {
           promo.discount_type === "percent"
             ? Math.min(subtotalPkr, Math.round((subtotalPkr * promo.discount_value) / 100))
             : Math.min(subtotalPkr, promo.discount_value);
+        await client.query(
+          `UPDATE promo_codes SET uses_count = uses_count + 1 WHERE id = $1`,
+          [promo.id]
+        );
       }
     }
 
@@ -673,9 +684,9 @@ export async function POST(request: Request) {
       if (refRow) {
         const rewardCode = `WIN${refRow.reward_pkr}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
         await client.query(
-          `INSERT INTO promo_codes (restaurant_id, code, discount_type, discount_value, min_order_pkr, is_active, expires_at)
-           VALUES (NULL, $1, 'flat', $2, 500, TRUE, NOW() + INTERVAL '45 days')`,
-          [rewardCode, refRow.reward_pkr]
+          `INSERT INTO promo_codes (restaurant_id, code, discount_type, discount_value, min_order_pkr, is_active, max_uses, uses_count, owner_customer_id, expires_at)
+           VALUES (NULL, $1, 'flat', $2, 500, TRUE, 1, 0, $3, NOW() + INTERVAL '45 days')`,
+          [rewardCode, refRow.reward_pkr, refRow.referrer_id]
         );
         await client.query(
           `UPDATE referrals

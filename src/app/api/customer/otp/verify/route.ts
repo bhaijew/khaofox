@@ -2,9 +2,17 @@ import { NextResponse } from "next/server";
 import { verifyPassword } from "@/lib/auth";
 import { CUSTOMER_COOKIE_NAME, signCustomerToken } from "@/lib/customer-auth";
 import { query } from "@/lib/db";
+import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
 import { normalizeWhatsAppPhone } from "@/lib/whatsapp";
 
 export async function POST(request: Request) {
+  const limited = enforceRateLimit(
+    `otp-verify:ip:${getClientIp(request)}`,
+    20,
+    15 * 60_000
+  );
+  if (limited) return limited;
+
   let body: {
     channel?: unknown;
     target?: unknown;

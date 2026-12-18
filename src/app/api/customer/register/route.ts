@@ -1,13 +1,21 @@
 import { NextResponse } from "next/server";
 import { hashPassword } from "@/lib/auth";
 import { CUSTOMER_COOKIE_NAME, signCustomerToken } from "@/lib/customer-auth";
-import { query } from "@/lib/db";
+import { getPool } from "@/lib/db";
+import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
 import {
   applyReferralCodeToCustomer,
   validateReferralCodeForSignup,
 } from "@/lib/referral-helper";
 
 export async function POST(request: Request) {
+  const limited = enforceRateLimit(
+    `register:customer:${getClientIp(request)}`,
+    10,
+    15 * 60_000
+  );
+  if (limited) return limited;
+
   let body: {
     name?: unknown;
     phone?: unknown;
@@ -24,6 +32,7 @@ export async function POST(request: Request) {
 
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const phone = typeof body.phone === "string" ? body.phone.trim() : "";
+  const phoneLast10 = phone.replace(/\D/g, "").slice(-10);
   const email =
     typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const password = typeof body.password === "string" ? body.password : "";
@@ -35,7 +44,8 @@ export async function POST(request: Request) {
   if (
     name.length < 2 ||
     name.length > 120 ||
-    phone.length < 7 ||
+    phone.length < 10 ||
+    phoneLast10.length < 10 ||
     phone.length > 30 ||
     !email.includes("@") ||
     email.length > 255 ||
@@ -48,30 +58,85 @@ export async function POST(request: Request) {
     );
   }
 
+  const refErr = await validateReferralCodeForSignup(body.referralCode);
+  if (refErr) {
+    return NextResponse.json({ error: refErr }, { status: 400 });
+  }
+
+  const pool = getPool();
+  const client = await pool.connect();
+
   try {
-    const existing = await query<{ id: string }>(
+    await client.query("BEGIN");
+
+    // Require an unconsumed verified email OTP within the last 20 minutes
+    const verifiedOtp = await client.query<{ id: string }>(
+      `SELECT id
+       FROM otp_verifications
+       WHERE channel = 'email'
+         AND target = $1
+         AND verified_at IS NOT NULL
+         AND consumed_at IS NULL
+         AND verified_at > NOW() - INTERVAL '20 minutes'
+       ORDER BY verified_at DESC
+       LIMIT 1
+       FOR UPDATE`,
+      [email]
+    );
+    if (verifiedOtp.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return NextResponse.json(
+        {
+          error:
+            "Please verify your email with the 4-digit code before creating an account.",
+        },
+        { status: 401 }
+      );
+    }
+
+    const existingEmail = await client.query<{ id: string }>(
       `SELECT id FROM customers WHERE LOWER(email) = $1 LIMIT 1`,
       [email]
     );
-    if (existing.rows.length > 0) {
+    if (existingEmail.rows.length > 0) {
+      await client.query("ROLLBACK");
       return NextResponse.json(
         { error: "An account with this email already exists." },
         { status: 409 }
       );
     }
 
-    const refErr = await validateReferralCodeForSignup(body.referralCode);
-    if (refErr) {
-      return NextResponse.json({ error: refErr }, { status: 400 });
+    const existingPhone = await client.query<{ id: string }>(
+      `SELECT id FROM customers
+       WHERE RIGHT(REGEXP_REPLACE(phone, '\\D', '', 'g'), 10) = $1
+       LIMIT 1`,
+      [phoneLast10]
+    );
+    if (existingPhone.rows.length > 0) {
+      await client.query("ROLLBACK");
+      return NextResponse.json(
+        {
+          error:
+            "An account with this phone number already exists. Please log in instead.",
+        },
+        { status: 409 }
+      );
     }
 
     const passwordHash = hashPassword(password);
-    const result = await query<{ id: string }>(
-      `INSERT INTO customers (name, phone, email, password_hash, has_custom_password, default_address)
-       VALUES ($1, $2, $3, $4, TRUE, $5)
+    const result = await client.query<{ id: string }>(
+      `INSERT INTO customers (name, phone, email, password_hash, has_custom_password, default_address, last_seen_at)
+       VALUES ($1, $2, $3, $4, TRUE, $5, NOW())
        RETURNING id`,
       [name, phone, email, passwordHash, defaultAddress]
     );
+
+    await client.query(
+      `UPDATE otp_verifications SET consumed_at = NOW() WHERE id = $1`,
+      [verifiedOtp.rows[0].id]
+    );
+
+    await client.query("COMMIT");
 
     const customerId = result.rows[0].id;
     const refApplied = await applyReferralCodeToCustomer(
@@ -113,9 +178,12 @@ export async function POST(request: Request) {
     });
     return response;
   } catch {
+    await client.query("ROLLBACK");
     return NextResponse.json(
       { error: "Could not register customer account." },
       { status: 500 }
     );
+  } finally {
+    client.release();
   }
 }

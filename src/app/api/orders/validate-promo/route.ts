@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getCustomerSession } from "@/lib/customer-auth";
 import { query } from "@/lib/db";
 import { getRestaurantBySlug } from "@/lib/restaurants";
 
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Restaurant not found." }, { status: 404 });
   }
 
+  const customerSession = await getCustomerSession();
   const result = await query<{
     code: string;
     discount_type: "flat" | "percent";
@@ -47,9 +49,11 @@ export async function POST(request: Request) {
        AND code = $2
        AND is_active = TRUE
        AND (expires_at IS NULL OR expires_at > NOW())
+       AND (max_uses IS NULL OR uses_count < max_uses)
+       AND (owner_customer_id IS NULL OR owner_customer_id = $3)
      ORDER BY restaurant_id NULLS LAST
      LIMIT 1`,
-    [restaurant.id, code]
+    [restaurant.id, code, customerSession?.customerId ?? null]
   );
 
   const promo = result.rows[0];

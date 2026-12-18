@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCustomerSession } from "@/lib/customer-auth";
 import { getPool, query } from "@/lib/db";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { invalidateRestaurantCache } from "@/lib/restaurants";
 
 export interface RestaurantReview {
@@ -163,6 +164,21 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const customerSession = await getCustomerSession();
+  if (!customerSession) {
+    return NextResponse.json(
+      { error: "Please log in to write a review.", requireLogin: true },
+      { status: 401 }
+    );
+  }
+
+  const limited = enforceRateLimit(
+    `review:customer:${customerSession.customerId}`,
+    5,
+    15 * 60_000
+  );
+  if (limited) return limited;
+
   let body: {
     restaurantSlug?: unknown;
     customerName?: unknown;
@@ -180,7 +196,9 @@ export async function POST(request: Request) {
       ? body.restaurantSlug.trim().toLowerCase()
       : "";
   const customerName =
-    typeof body.customerName === "string" ? body.customerName.trim() : "";
+    typeof body.customerName === "string" && body.customerName.trim().length >= 2
+      ? body.customerName.trim().slice(0, 120)
+      : customerSession.name.trim().slice(0, 120);
   const rating = typeof body.rating === "number" ? Math.round(body.rating) : 0;
   const comment =
     typeof body.comment === "string" && body.comment.trim()
@@ -200,7 +218,6 @@ export async function POST(request: Request) {
     );
   }
 
-  const customerSession = await getCustomerSession();
   const pool = getPool();
   const client = await pool.connect();
 
@@ -217,6 +234,23 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "Restaurant not found." },
         { status: 404 }
+      );
+    }
+
+    // Prevent review flooding: max 1 review per customer per restaurant every 24h
+    const dupCheck = await client.query<{ id: string }>(
+      `SELECT id FROM reviews
+       WHERE restaurant_id = $1
+         AND customer_id = $2
+         AND created_at > NOW() - INTERVAL '24 hours'
+       LIMIT 1`,
+      [restaurant.id, customerSession.customerId]
+    );
+    if (dupCheck.rows.length > 0) {
+      await client.query("ROLLBACK");
+      return NextResponse.json(
+        { error: "You have already reviewed this restaurant today." },
+        { status: 429 }
       );
     }
 

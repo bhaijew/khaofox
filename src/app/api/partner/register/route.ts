@@ -6,6 +6,7 @@ import {
   signSessionToken,
 } from "@/lib/auth";
 import { getPool } from "@/lib/db";
+import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
 import { normalizeWhatsAppPhone } from "@/lib/whatsapp";
 
 const ALLOWED_AREAS: Record<string, string> = {
@@ -37,6 +38,13 @@ function toSlug(name: string): string {
 }
 
 export async function POST(request: Request) {
+  const limited = enforceRateLimit(
+    `register:partner:${getClientIp(request)}`,
+    6,
+    30 * 60_000
+  );
+  if (limited) return limited;
+
   let body: RegisterBody;
   try {
     body = (await request.json()) as RegisterBody;
@@ -108,16 +116,18 @@ export async function POST(request: Request) {
   try {
     await client.query("BEGIN");
 
-    // Require verified WhatsApp OTP within the last 20 minutes
+    // Require an unconsumed verified WhatsApp OTP within the last 20 minutes
     const otpCheck = await client.query<{ id: string }>(
       `SELECT id
        FROM otp_verifications
        WHERE channel = 'whatsapp'
          AND target = $1
          AND verified_at IS NOT NULL
+         AND consumed_at IS NULL
          AND verified_at > NOW() - INTERVAL '20 minutes'
        ORDER BY verified_at DESC
-       LIMIT 1`,
+       LIMIT 1
+       FOR UPDATE`,
       [normalizedPhone]
     );
     if (otpCheck.rows.length === 0) {
@@ -172,6 +182,11 @@ export async function POST(request: Request) {
        VALUES ($1, $2, $3, 'owner')
        RETURNING id`,
       [restaurantId, email, passwordHash]
+    );
+
+    await client.query(
+      `UPDATE otp_verifications SET consumed_at = NOW() WHERE id = $1`,
+      [otpCheck.rows[0].id]
     );
 
     await client.query("COMMIT");

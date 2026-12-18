@@ -119,9 +119,15 @@ export async function POST(request: Request) {
     typeof body.ctaText === "string" && body.ctaText.trim()
       ? body.ctaText.trim().slice(0, 40)
       : "Order Now";
-  const ctaHref =
+  const rawCtaHref =
     typeof body.ctaHref === "string" && body.ctaHref.trim()
       ? body.ctaHref.trim().slice(0, 250)
+      : "#restaurants-list";
+  const ctaHref =
+    rawCtaHref.startsWith("/") ||
+    rawCtaHref.startsWith("#") ||
+    /^https:\/\//i.test(rawCtaHref)
+      ? rawCtaHref
       : "#restaurants-list";
   const bgGradient =
     typeof body.bgGradient === "string" && ALLOWED_GRADIENTS.has(body.bgGradient)

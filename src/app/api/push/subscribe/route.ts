@@ -2,6 +2,30 @@ import { NextResponse } from "next/server";
 import { getCustomerSession } from "@/lib/customer-auth";
 import { query } from "@/lib/db";
 import { getPublicVapidKey } from "@/lib/push";
+import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
+
+const ALLOWED_PUSH_HOST_PATTERNS: RegExp[] = [
+  /^fcm\.googleapis\.com$/i,
+  /^android\.googleapis\.com$/i,
+  /^updates\.push\.services\.mozilla\.com$/i,
+  /^updates-autopush\.stage\.mozaws\.net$/i,
+  /^web\.push\.apple\.com$/i,
+  /^[a-z0-9-]+\.push\.apple\.com$/i,
+  /^[a-z0-9-]+\.notify\.windows\.com$/i,
+  /^[a-z0-9-]+\.push\.samsungosp\.com$/i,
+];
+
+function isAllowedPushEndpoint(raw: string): boolean {
+  if (!raw || raw.length > 1000) return false;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "https:") return false;
+    if (parsed.username || parsed.password || parsed.port) return false;
+    return ALLOWED_PUSH_HOST_PATTERNS.some((re) => re.test(parsed.hostname));
+  } catch {
+    return false;
+  }
+}
 
 export async function GET() {
   return NextResponse.json({
@@ -10,9 +34,23 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const limited = enforceRateLimit(
+    `push:sub:${getClientIp(request)}`,
+    20,
+    15 * 60_000
+  );
+  if (limited) return limited;
+
+  const session = await getCustomerSession();
+  if (!session) {
+    return NextResponse.json(
+      { error: "Please log in to enable live order push notifications." },
+      { status: 401 }
+    );
+  }
+
   let body: {
     orderCode?: unknown;
-    customerPhone?: unknown;
     subscription?: {
       endpoint?: unknown;
       keys?: { p256dh?: unknown; auth?: unknown };
@@ -37,37 +75,46 @@ export async function POST(request: Request) {
       ? body.subscription.keys.auth.trim()
       : "";
 
-  if (!endpoint.startsWith("https://") || !p256dh || !auth) {
+  if (!isAllowedPushEndpoint(endpoint) || !p256dh || !auth) {
     return NextResponse.json(
-      { error: "Valid Web Push subscription is required." },
+      { error: "Valid browser Web Push subscription is required." },
       { status: 400 }
     );
   }
 
-  const orderCode =
+  const requestedOrderCode =
     typeof body.orderCode === "string" && body.orderCode.trim()
       ? body.orderCode.trim().toUpperCase().slice(0, 20)
       : null;
-  const customerPhone =
-    typeof body.customerPhone === "string" && body.customerPhone.trim()
-      ? body.customerPhone.trim().slice(0, 30)
-      : null;
-  const session = await getCustomerSession();
 
   try {
+    // Only bind order_code if this authenticated customer actually owns that order
+    let verifiedOrderCode: string | null = null;
+    if (requestedOrderCode) {
+      const ownOrder = await query<{ order_code: string }>(
+        `SELECT order_code FROM orders
+         WHERE UPPER(order_code) = $1 AND customer_id = $2
+         LIMIT 1`,
+        [requestedOrderCode, session.customerId]
+      );
+      if (ownOrder.rows[0]) {
+        verifiedOrderCode = ownOrder.rows[0].order_code;
+      }
+    }
+
     await query(
       `INSERT INTO push_subscriptions (order_code, customer_id, customer_phone, endpoint, p256dh, auth)
        VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT (endpoint) DO UPDATE
        SET order_code = COALESCE(EXCLUDED.order_code, push_subscriptions.order_code),
-           customer_id = COALESCE(EXCLUDED.customer_id, push_subscriptions.customer_id),
-           customer_phone = COALESCE(EXCLUDED.customer_phone, push_subscriptions.customer_phone),
+           customer_id = EXCLUDED.customer_id,
+           customer_phone = EXCLUDED.customer_phone,
            p256dh = EXCLUDED.p256dh,
            auth = EXCLUDED.auth`,
       [
-        orderCode,
-        session?.customerId ?? null,
-        customerPhone,
+        verifiedOrderCode,
+        session.customerId,
+        session.phone,
         endpoint,
         p256dh,
         auth,

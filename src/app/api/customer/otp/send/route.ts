@@ -61,10 +61,26 @@ export async function POST(request: Request) {
   );
   if (targetLimited) return targetLimited;
 
-  const code = String(crypto.randomInt(1000, 10000));
-  const codeHash = hashPassword(code);
-
   try {
+    // Persistent PostgreSQL-backed rate limit (immune to serverless cold starts & IP rotation)
+    const recentCountRes = await query<{ cnt: number }>(
+      `SELECT COUNT(*)::int AS cnt
+       FROM otp_verifications
+       WHERE channel = $1
+         AND target = $2
+         AND created_at > NOW() - INTERVAL '15 minutes'`,
+      [channel, target]
+    );
+    if ((recentCountRes.rows[0]?.cnt ?? 0) >= 4) {
+      return NextResponse.json(
+        { error: "Too many verification codes sent. Please wait 15 minutes." },
+        { status: 429, headers: { "Retry-After": "900" } }
+      );
+    }
+
+    const code = String(crypto.randomInt(1000, 10000));
+    const codeHash = hashPassword(code);
+
     await query(
       `INSERT INTO otp_verifications (channel, target, code_hash, expires_at)
        VALUES ($1, $2, $3, NOW() + INTERVAL '10 minutes')`,
@@ -89,10 +105,10 @@ export async function POST(request: Request) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          from: process.env.EMAIL_FROM ?? "Zeelema <onboarding@resend.dev>",
+          from: process.env.EMAIL_FROM ?? "Khaofox <onboarding@resend.dev>",
           to: [target],
-          subject: "Your Zeelema Verification Code",
-          text: `Your 4-digit Zeelema verification code is: ${code} (valid for 10 minutes).`,
+          subject: "Your Khaofox Verification Code",
+          text: `Your 4-digit Khaofox verification code is: ${code} (valid for 10 minutes).`,
         }),
       });
       if (!res.ok) {

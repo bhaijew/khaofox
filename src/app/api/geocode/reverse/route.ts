@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const AREA_COORDS = [
   { slug: "sohawa", name: "Sohawa", lat: 33.1333, lng: 73.4167 },
@@ -70,6 +71,13 @@ function detectNearestArea(
 }
 
 export async function GET(request: Request) {
+  const limited = enforceRateLimit(
+    `geocode:ip:${getClientIp(request)}`,
+    30,
+    60_000
+  );
+  if (limited) return limited;
+
   const { searchParams } = new URL(request.url);
   const lat = Number(searchParams.get("lat"));
   const lng = Number(searchParams.get("lng"));

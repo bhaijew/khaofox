@@ -1,11 +1,19 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
+import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
 
 function normalizeDigits(phone: string): string {
   return phone.replace(/\D/g, "");
 }
 
 export async function GET(request: Request) {
+  const limited = enforceRateLimit(
+    `track:ip:${getClientIp(request)}`,
+    25,
+    5 * 60_000
+  );
+  if (limited) return limited;
+
   const { searchParams } = new URL(request.url);
   const code = searchParams.get("code")?.trim().toUpperCase() ?? "";
   const phone = searchParams.get("phone")?.trim() ?? "";

@@ -478,3 +478,12 @@ CREATE TABLE IF NOT EXISTS site_settings (
 INSERT INTO site_settings (key, value)
 VALUES ('referral_enabled', 'true'::jsonb)
 ON CONFLICT (key) DO NOTHING;
+
+-- 21. Security Hardening: Single-Use/Owner-Bound Coupons & One-Time OTP Consumption
+ALTER TABLE promo_codes
+  ADD COLUMN IF NOT EXISTS max_uses INTEGER CHECK (max_uses IS NULL OR max_uses > 0),
+  ADD COLUMN IF NOT EXISTS uses_count INTEGER NOT NULL DEFAULT 0 CHECK (uses_count >= 0),
+  ADD COLUMN IF NOT EXISTS owner_customer_id UUID REFERENCES customers(id) ON DELETE CASCADE;
+
+ALTER TABLE otp_verifications
+  ADD COLUMN IF NOT EXISTS consumed_at TIMESTAMPTZ;
