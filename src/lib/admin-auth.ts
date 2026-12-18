@@ -22,21 +22,34 @@ function getSessionSecret(): string {
   return "zeelema-local-dev-secret-change-me";
 }
 
+function cleanEnvValue(raw: string | undefined): string {
+  if (!raw) return "";
+  return raw.trim().replace(/^["']|["']$/g, "").trim();
+}
+
+export function isAdminEnvConfigured(): boolean {
+  if (process.env.NODE_ENV !== "production") return true;
+  return Boolean(
+    cleanEnvValue(process.env.ADMIN_EMAIL) &&
+      cleanEnvValue(process.env.ADMIN_PASSWORD)
+  );
+}
+
 export function verifyAdminCredentials(email: string, password: string): boolean {
-  const expectedEmail = process.env.ADMIN_EMAIL ?? (
-    process.env.NODE_ENV !== "production" ? "admin@zeelema.pk" : ""
-  );
-  const expectedPassword = process.env.ADMIN_PASSWORD ?? (
-    process.env.NODE_ENV !== "production" ? "zeelema-admin-123" : ""
-  );
+  const expectedEmail =
+    cleanEnvValue(process.env.ADMIN_EMAIL) ||
+    (process.env.NODE_ENV !== "production" ? "admin@zeelema.pk" : "");
+  const expectedPassword =
+    cleanEnvValue(process.env.ADMIN_PASSWORD) ||
+    (process.env.NODE_ENV !== "production" ? "zeelema-admin-123" : "");
 
   if (!expectedEmail || !expectedPassword) {
     return false;
   }
 
   const emailBuf = Buffer.from(email.trim().toLowerCase(), "utf8");
-  const expectedEmailBuf = Buffer.from(expectedEmail.trim().toLowerCase(), "utf8");
-  const passBuf = Buffer.from(password, "utf8");
+  const expectedEmailBuf = Buffer.from(expectedEmail.toLowerCase(), "utf8");
+  const passBuf = Buffer.from(password.trim(), "utf8");
   const expectedPassBuf = Buffer.from(expectedPassword, "utf8");
 
   const emailMatch =

@@ -2,12 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeft, Lock, Mail } from "lucide-react";
 
 export default function PartnerLoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -32,8 +30,7 @@ export default function PartnerLoginPage() {
         return;
       }
 
-      router.push("/partner");
-      router.refresh();
+      window.location.assign("/partner");
     } catch {
       setError("Network error. Please try again.");
     } finally {

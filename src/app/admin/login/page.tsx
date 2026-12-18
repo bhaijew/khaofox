@@ -2,12 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeft, Lock, Mail, ShieldCheck } from "lucide-react";
 
 export default function SuperAdminLoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -31,8 +29,7 @@ export default function SuperAdminLoginPage() {
         return;
       }
 
-      router.push("/admin");
-      router.refresh();
+      window.location.assign("/admin");
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -68,7 +65,7 @@ export default function SuperAdminLoginPage() {
         <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-[#E11D48]">
             <ShieldCheck className="h-3.5 w-3.5" />
-            Zeelema Super Admin
+            Khaofox Super Admin
           </span>
           <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-zinc-900">
             Super Admin Login
