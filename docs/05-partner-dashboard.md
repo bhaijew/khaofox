@@ -1,0 +1,87 @@
+# Page Guide: Partner Dashboard (`/partner/*`, `/partner/login`, `/partner/register`)
+
+## Routes & Files
+- **Auth Pages**:
+  - `src/app/partner/login/page.tsx` — Email/password Partner login (`POST /api/partner/login`, redirects with `window.location.assign("/partner")`)
+  - `src/app/partner/register/page.tsx` — Restaurant onboarding with City selector (`Sohawa`, `Gujar Khan`, `Dhok Amb`), interactive Leaflet `<LocationPickerMap />`, and mandatory 4-digit WhatsApp OTP verification (`POST /api/partner/register`)
+- **Dashboard Routes (All SSR-Preloaded with `loadPartnerBootstrapData`)**:
+  - `src/app/partner/page.tsx` (`initialTab="orders"`) — Live Shift Orders
+  - `src/app/partner/history/page.tsx` (`initialTab="history"`) — Full Order Archive, Search, Bookmarks & CSV Export
+  - `src/app/partner/categories/page.tsx` (`initialTab="categories"`) — Custom Menu Categories
+  - `src/app/partner/products/page.tsx` (`initialTab="products"`) — Add & Manage Products
+  - `src/app/partner/deals/page.tsx` (`initialTab="deals"`) — Add & Manage Combo Deals
+  - `src/app/partner/catalog/page.tsx` (`initialTab="catalog"`) — Unified Products & Deals Catalog
+  - `src/app/partner/coupons/page.tsx` (`initialTab="coupons"`) — Restaurant Promo / Coupon Codes
+  - `src/app/partner/subscription/page.tsx` (`initialTab="subscription"`) — Monthly Subscription Payment Proof
+  - `src/app/partner/promotions/page.tsx` (`initialTab="promotions"`) — 3-Day / 6-Day Sponsor Ads
+- **Core Components**:
+  - `src/components/PartnerDashboard.tsx` — Main dashboard shell & all tabs
+  - `src/components/PartnerSalesAnalyticsCard.tsx` — Today / 7-Day / 30-Day KPIs & Top 5 Dishes chart
+  - `src/components/ProductVariantsEditor.tsx` — Sizes / Variants builder (Pizza S/M/L, Karahi Half/Full, Biryani Single/Double, custom)
+  - `src/components/LocationPickerMap.tsx` — Interactive Leaflet OpenStreetMap pin picker + Live GPS reverse geocode
+- **Server Bootstrap & APIs**:
+  - `src/lib/partner-bootstrap.ts` & `src/app/api/partner/bootstrap/route.ts`
+  - `src/app/api/partner/orders/route.ts` & `src/app/api/partner/orders/[id]/route.ts`
+  - `src/app/api/partner/profile/route.ts`
+  - `src/app/api/partner/menu/route.ts` & `src/app/api/partner/menu/[id]/route.ts`
+  - `src/app/api/partner/categories/route.ts`
+  - `src/app/api/partner/coupons/route.ts`
+  - `src/app/api/partner/analytics/route.ts`
+  - `src/app/api/partner/subscription/route.ts`
+  - `src/app/api/partner/promotions/route.ts`
+  - `src/app/api/partner/delete-request/route.ts`
+
+---
+
+## 1. Fast Loading & Zero-Latency Navigation Architecture
+1. **SSR Preload (`loadPartnerBootstrapData`)**:
+   - Every `/partner/*` Server Component verifies `getPartnerSession()` and calls `loadPartnerBootstrapData(session.restaurantId)` in 1 parallel DB batch on the server, passing `initialData` directly into `<PartnerDashboard />`.
+   - All `data:image/...` strings are replaced with lightweight `/api/media/...` URLs (keeping payload ~5–15 KB instead of megabytes of base64).
+   - `PartnerDashboard` hydrates all state synchronously from `initialData` on Frame 1 with zero loading spinner.
+2. **Instant 0ms Sidebar Tab Switching (`navigateTab`)**:
+   - Sidebar items are buttons that switch `activeTab` in React state instantly (0ms) and update the browser URL via `window.history.pushState()` + a `popstate` listener for Back/Forward navigation. No full unmount or refetch occurs when switching tabs.
+
+---
+
+## 2. Key Partner Features & How They Work
+
+### A. Live Header Controls (Always Accessible)
+- **Store Timings Shortcut**: Opens Store Timings & Branding tab.
+- **Busy Mode Toggle (`handleToggleBusyMode`)**: Instant `PATCH /api/partner/profile` fast-path adding `+15m / +30m / +45m / +60m` extra prep time live to all customers via SSE without closing the store.
+- **Live Store Open / Auto-Closed / Closed Button**:
+  - Synced every `2 seconds` with Pakistan Time (`Asia/Karachi` `UTC+05:00`) via `computeEffectiveIsOpen()`.
+  - Displays `Store OPEN (Auto)` when open inside schedule, `Auto-CLOSED` (amber) when closed by schedule, or `Store CLOSED` (red) when manually paused.
+
+### B. Live Shift Orders Tab (`activeTab === "orders"`)
+- **Sales Analytics (`PartnerSalesAnalyticsCard`)**: Expandable card fetching `GET /api/partner/analytics?range=today|week|month` — displays Total Sales, Delivered/Total, Cancelled, Avg Order Value, and Top 5 Best-Selling Dishes bar chart.
+- **Quick "Out of Stock" Toggle Strip**: Expandable drawer right inside Live Orders to filter dishes and flip `isAvailable` (`In Stock` / `Sold Out`) in 1 tap via `PATCH /api/partner/menu/[id]`.
+- **Shift Window Filtering**: Loads only real orders since the current shift's `openingTime` (`GET /api/partner/orders?scope=shift`). Polls every `15s` and plays an audio chime (`playNewOrderChime`) when a new order ID appears.
+- **Order Cards**:
+  - Show Pre-Order purple badge (`scheduledFor`), distance badge (`~X.X km away`), packaging badge (`Packing Rs. X`), bookmark toggle (`isSaved`), and Cancel Reason badge if cancelled.
+  - Status action buttons (`Accept Order` → `Start Preparing` → `Out for Delivery` → `Mark Delivered`) call `PATCH /api/partner/orders/[id]`, which automatically triggers **PWA Web Push + WhatsApp status notifications** to the customer inside `after()`.
+  - Clicking **Cancel** opens the **Cancel Order Reason Modal** (preset reason chips + custom text input) so the customer sees why on `/track` and WhatsApp.
+
+### C. Order History & Archive Tab (`activeTab === "history"`)
+- Calls `GET /api/partner/orders?scope=history&q=...&status=...&from=...&to=...&savedOnly=...`.
+- Supports searching by order code, customer name, phone, address, notes, or dish name, bookmarking important orders, and 1-click **CSV Export**.
+
+### D. Menu, Variants, Add-ons & Media Safety (`products`, `deals`, `catalog`)
+- Uses `<ProductVariantsEditor />` for size variants (`variants_config` JSONB) and `<AddonsBuilder />` for optional add-ons (`addons_config` JSONB).
+- Dish photos, restaurant logo, and banner are accepted as PNG/JPG/WebP up to 750 KB.
+- **Image Protection on Edit**: Both `PATCH /api/partner/profile` and `PATCH /api/partner/menu/[id]` use SQL `CASE WHEN $x::text LIKE '/api/media/%' THEN <col> ELSE $x END` so saving text edits never overwrites stored image data, and call `invalidateMediaCache()` + `invalidateRestaurantCache()` when a new image is uploaded.
+
+### E. Store Timings, Smart Delivery & Danger Zone (`branding`)
+- **Opening & Closing Timings**: Supports overnight hours (e.g. `11:00` → `01:00`), `Auto-open & auto-close on schedule (PKT)` checkbox (auto-clears manual pause when enabled), and live PKT clock readout.
+- **Smart Delivery Settings**:
+  - `Home Delivery` & `Self-Pickup` ON/OFF toggles (enforces at least 1 mode stays ON).
+  - `Packaging / Box Fee (Rs.)` and `Free Delivery Above (Rs.)`.
+  - `Distance-Based KM Delivery Fee`: Base KM included, Extra Fee per KM, Max Delivery Radius KM + live formula preview.
+  - `Busy Mode` extra minutes (`+15m / +30m / +45m / +60m`).
+- **Interactive GPS Map (`LocationPickerMap`)**: Lets partner pin exact shop coordinates (`latitude`, `longitude`) used for customer KM fee calculation.
+- **Delete Restaurant Request (`#delete-restaurant-zone`)**: Submits an admin-approval deletion request (`POST /api/partner/delete-request`); partner can cancel a pending request before Super Admin approves it.
+
+---
+
+## 3. Common Developer Changes
+- **Add a new Partner tab**: Add tab ID to `PartnerTab` union in `PartnerDashboard.tsx`, add sidebar button using `navigateTab()`, add tab render block, and optionally create a thin SSR page wrapper under `src/app/partner/<tab>/page.tsx` calling `loadPartnerBootstrapData()`.
+- **Add a new profile setting**: Add column to `restaurants` in `db/schema.sql`, include in `src/lib/partner-bootstrap.ts`, `src/app/api/partner/profile/route.ts`, `src/lib/restaurants.ts`, and `PartnerDashboard.tsx`.

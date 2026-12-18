@@ -1,175 +1,114 @@
-# Khaofox — Dil Se, Ghar Tak
+# Khaofox — Developer Documentation & Architecture Guide
 
-**Khaofox** is a modern, full-stack local food delivery marketplace built for **Sohawa & Gujar Khan** (and expandable to any city), supporting **Cash on Delivery (COD)**, **Self-Pickup**, **Real-Time Restaurant Status**, **WhatsApp Order Alerts**, **Partner & Super Admin Dashboards**, and **Progressive Web App (PWA)** installation on mobile and desktop.
+> **Dil Se, Ghar Tak** — Full-stack local food delivery marketplace built with **Next.js 16 (App Router + Turbopack)**, **React 19**, **TypeScript**, **Tailwind CSS 4**, and **Standard PostgreSQL**.
 
----
-
-## Key Features
-
-### Customer Marketplace (`/`, `/restaurants/[area]/[slug]`, `/track`)
-- **Area Discovery & GPS Auto-Detection**: Browse restaurants by city/area (`Sohawa`, `Gujar Khan`, or all areas) with GPS auto-detect and saved area preference.
-- **English & Urdu (`EN` / `اردو`) Support**: Instant bilingual toggle with RTL layout support.
-- **Delivery & Self-Pickup Modes**: Switch seamlessly between delivery (with dynamic delivery fee & minimum order validation) and self-pickup.
-- **Rich Menus, Deals & Add-ons**: Categories, combo deals, customizable product add-ons (toppings, veggies, base sauces, frequently bought together), promo/coupon codes, and customer ratings & reviews.
-- **Real-Time Open / Closed Status & Store Timings**:
-  - Displays each restaurant's opening & closing timings (supports overnight shifts like `11:00 AM – 1:00 AM`).
-  - Live updates via **Server-Sent Events (SSE)** + PostgreSQL `LISTEN/NOTIFY` (plus automatic focus/interval fallback) — customers see open/closed status changes instantly without refreshing the page.
-  - When a restaurant is closed, **Add to Cart** and **Checkout** are automatically disabled in the UI and blocked server-side (`POST /api/orders`).
-- **Customer Accounts & Live Tracking**: Email/password login, WhatsApp OTP registration, past order history with 1-click reorder, and live order tracking at `/track`.
-- **Progressive Web App (PWA)**: Installable on Android, iPhone, and Desktop with standalone full-screen mode, custom Khaofox icons, service worker (`public/sw.js`), and an automatic **Install Khaofox App** prompt.
-
-### Partner Dashboard (`/partner`, `/partner/*`)
-- **Live Shift Orders (`/partner`)**:
-  - Automatically filters live orders to the restaurant's **current business shift** (`Asia/Karachi`, supporting overnight schedules such as `11:00 AM – 1:00 AM`) and starts fresh at the next opening time every day.
-  - Real-time 15-second auto-refresh with chime audio notifications and 1-click status progression (`Pending` → `Accepted` → `Preparing` → `Out for Delivery` → `Delivered` / `Cancelled`).
-- **Order History, Search & Saved Archive (`/partner/history`)**:
-  - Permanent PostgreSQL archive of every previous order.
-  - Search by order code (`ZLM-...`), customer name, phone, address, notes, or dish name.
-  - Filter by status, date range (`From` / `To`), and **Saved / Bookmarked Orders**, plus 1-click **CSV Export**.
-- **Store Timings & Instant Open/Close Toggle**:
-  - Instant header **Store OPEN / Store CLOSED** toggle that broadcasts live to all connected customers.
-  - Configurable Opening Time, Closing Time, and optional **Auto-Close Outside Hours** schedule enforcement.
-- **Full Catalog & Marketing Management**:
-  - Custom Categories (`/partner/categories`), Products (`/partner/products`), Deals (`/partner/deals`), Unified Catalog (`/partner/catalog`), Coupons (`/partner/coupons`), Logo/Banner Branding, Monthly Subscriptions (`/partner/subscription`), and Location-Based Sponsor Ads (`/partner/promotions`).
-
-### Super Admin Dashboard (`/admin`)
-- Manage all registered restaurants, active/inactive visibility, sponsored ad activations (`3 days` / `6 days`), and subscription/promotion requests.
-
-### Automated WhatsApp Notifications (`src/lib/whatsapp.ts`)
-- Powered by a configurable WhatsApp gateway (`WHATSAPP_API_URL` & `WHATSAPP_API_KEY`) and Next.js 16 `after()` for reliable serverless execution:
-  - **Restaurant Owner New Order Alert**: Instant formatted order breakdown (order code, items, customer phone, address, notes, COD total, and direct Partner Dashboard link) sent to the restaurant's phone number.
-  - **Customer Order Confirmation**: Instant confirmation with order code, total COD amount, and a clickable live tracking link.
-  - **Customer OTP Verification**: 4-digit WhatsApp OTP sign-up flow.
+This repository contains complete, per-page developer documentation inside [`docs/`](./docs/) so any engineer can quickly understand how each page, component, API route, caching layer, and database table works before making changes.
 
 ---
 
-## Tech Stack
+## Page-by-Page Developer Guides (`docs/`)
 
-| Layer | Technology |
+| # | Documentation File | Pages & Modules Covered |
+| --- | --- | --- |
+| 1 | [`docs/01-home-page.md`](./docs/01-home-page.md) | `/` Homepage — `ZeelemaHome`, `HomeBannerSlider`, Real-Time Mobile GPS Header & Bottom Sheet, Slide-Over Filter Drawer, SSE Live Status, Auth Modal |
+| 2 | [`docs/02-restaurant-and-checkout.md`](./docs/02-restaurant-and-checkout.md) | `/restaurants/[area]` & `/restaurants/[area]/[slug]` — `RestaurantView`, Variants/Sizes, Add-ons, Popular Badges, Persistent Cart, Free Delivery Bar, KM Fee & Radius, Pre-Order, Saved Addresses, 100% Live DB Checkout Pricing |
+| 3 | [`docs/03-track-order-page.md`](./docs/03-track-order-page.md) | `/track` — Live 5-step Order Tracker, 15s Auto-Refresh, Pre-Order & Busy Mode ETA, Cancel Reason, PWA Push Notifications |
+| 4 | [`docs/04-profile-and-referral-pages.md`](./docs/04-profile-and-referral-pages.md) | `/profile` & `/referral` — Customer Profile, Saved Delivery Addresses (`Home/Office/Village` + GPS), Order History & Reorder, `KF-XXXXXX` Referral Program (`Rs. 150 OFF`) |
+| 5 | [`docs/05-partner-dashboard.md`](./docs/05-partner-dashboard.md) | `/partner/*`, `/partner/login`, `/partner/register` — SSR `partner-bootstrap` Preload, Instant 0ms Tabs, Live Shift Orders, Quick Out-of-Stock Toggle, Sales Analytics, Variants Editor, Smart Delivery/KM/Busy Mode/Auto-Schedule, Cancel Reason Modal, Map Pin Picker |
+| 6 | [`docs/06-super-admin-dashboard.md`](./docs/06-super-admin-dashboard.md) | `/admin` & `/admin/login` — Restaurant Approvals, Sponsored Ads, Users & Real-Time Online Visitors + Blocking, Flash Deal Banners Manager, Subscription/Promotion/Deletion Requests |
+| 7 | [`docs/07-static-seo-pwa-and-core-libs.md`](./docs/07-static-seo-pwa-and-core-libs.md) | `/about`, `/contact`, `/faq`, `/privacy-policy`, `/terms`, Root `layout.tsx`, SEO (`sitemap`, `robots`, JSON-LD), PWA (`manifest`, `sw.js`, Offline Mode, Push), Caching & Core `src/lib/*` Modules |
+
+---
+
+## High-Level System Architecture
+
+```mermaid
+flowchart LR
+  Browser["Customer / Partner / Admin Browser (PWA)"] --> NextApp["Next.js 16 App Router (SSR + API Routes)"]
+  NextApp --> SWR["In-Memory SWR Cache + In-Flight Dedupe\n(Listings, Menus, Status, Reviews, Banners)"]
+  NextApp --> DirectDB["Direct Transaction Queries (Zero Cache)\n(Checkout Pricing, Auth, Partner Writes)"]
+  SWR --> PG["PostgreSQL Database\n(15 Tables, 55 Indexes, LISTEN/NOTIFY)"]
+  DirectDB --> PG
+  NextApp --> SSE["SSE Stream (/api/restaurants/status/stream)"]
+  PG --> SSE
+  NextApp --> WA["WhatsApp Gateway (after() background)"]
+  NextApp --> Push["Web Push Service Worker (after() background)"]
+```
+
+### Core Engineering Principles in This Codebase
+1. **100% Server-Authoritative Live DB Pricing at Checkout**:
+   - Client-side pricing (`src/lib/delivery-pricing.ts`) is for instant preview only.
+   - `POST /api/orders` ALWAYS bypasses all caches and reads live `restaurants`, `menu_items` (`price_pkr`, `variants_config`, `addons_config`), and `promo_codes` inside a PostgreSQL transaction before inserting the order.
+2. **Multi-Layer Caching with Fast Invalidation**:
+   - High-read endpoints (`/`, `/api/restaurants/status`, `/api/restaurants/[slug]/menu`, `/api/reviews`, Home Banners) use in-memory Stale-While-Revalidate (SWR) caches + in-flight request deduplication + HTTP `s-maxage` headers.
+   - Every write route calls `invalidateRestaurantCache()` / `invalidateHomeBannersCache()` / `invalidateMediaCache()`.
+   - Schedule `isOpen` status is ALWAYS recomputed fresh against current Pakistan Time (PKT `UTC+05:00`) even on cached hits.
+3. **Zero Base64 Bloat in JSON Payloads**:
+   - Uploaded logos, banners, and dish photos are served via dedicated binary endpoints (`/api/media/restaurant/[slug]`, `/api/media/menu/[id]`, `/api/media/banner/[id]`) with HTTP caching, keeping API JSON payloads under ~15 KB.
+4. **Next.js 16 Compatibility**:
+   - Dynamic server reads use `await connection()` / `await io()` inside `<Suspense>` boundaries (`AGENTS.md` / Next.js 16 Cache Components).
+   - Non-blocking side effects (WhatsApp messages, Web Push notifications) run inside Next.js `after()`.
+
+---
+
+## Database Schema Overview (`db/schema.sql`)
+
+| Table | Purpose |
 | --- | --- |
-| **Framework** | Next.js `16.5.1` (App Router, Turbopack, Cache Components, `after()`, `io()`) |
-| **UI & Styling** | React `19.3.1`, TypeScript `5`, Tailwind CSS `4.3.3`, `lucide-react` |
-| **Database** | Standard Self-Hosted PostgreSQL (`pg` v8 connection pool + `LISTEN/NOTIFY`) |
-| **Realtime** | Server-Sent Events (`/api/restaurants/status/stream`) + PostgreSQL `NOTIFY` |
-| **PWA** | Next.js `app/manifest.ts`, custom `public/sw.js`, `PwaInstallPrompt` |
-| **Deployment** | Frontend on **Vercel**, Database on **Coolify PostgreSQL** |
+| `areas` | Supported service locations (`sohawa`, `gujar-khan`, `dhok-amb`) |
+| `restaurants` | Storefront profile, timings, auto-schedule, delivery/KM/free-delivery/packaging/busy settings, GPS pin, sponsor status |
+| `restaurant_users` | Partner owner/staff login accounts (scrypt hashed passwords) |
+| `restaurant_categories` | Custom menu categories per restaurant |
+| `menu_items` | Dishes & deals with `price_pkr`, `variants_config` JSONB, `addons_config` JSONB, availability |
+| `orders` | COD orders (delivery/pickup, pre-order `scheduled_for`, `packaging_fee_pkr`, `distance_km`, `cancel_reason`, `is_saved`) |
+| `order_items` | Immutable snapshot of ordered item names, verified unit prices, and quantities |
+| `promo_codes` | Restaurant-specific and global (referral) flat/percent discount coupons |
+| `customers` | Customer accounts, `is_blocked`, `last_seen_at`, `referral_code`, `referred_by` |
+| `customer_addresses` | Saved customer delivery addresses (`Home` / `Office` / `Village`) with optional GPS coordinates |
+| `referrals` | Referrer/referee tracking and Rs. 150 reward coupon issuance |
+| `reviews` | Customer ratings (1–5) and comments per restaurant |
+| `home_banners` | Admin-managed homepage Flash Deal banner slides & background images |
+| `push_subscriptions` | Browser Web Push subscriptions for live order status notifications |
+| `otp_verifications` | Hashed 4-digit WhatsApp/Email OTP codes with expiry & attempt limits |
+| `site_visitors` | Anonymous & logged-in live visitor heartbeats for Admin analytics |
+| `subscription_requests` | Partner monthly subscription payment proof submissions |
+| `promotion_requests` | Partner 3-day / 6-day Sponsor Ad submissions |
+| `deletion_requests` | Partner store deletion requests requiring Super Admin approval |
 
 ---
 
-## Project Structure
+## Environment Variables (Names Only — Never Commit Real Values)
 
-```text
-├── db/
-│   ├── schema.sql               # Full standard PostgreSQL schema (11 tables + indexes)
-│   └── seed.sql                 # Initial area/city seed data
-├── public/
-│   ├── icons/                   # PWA app icons (192, 512, maskable, Apple touch, favicon)
-│   ├── categories/              # Food category photography
-│   ├── social/                  # Ready-to-post Instagram & TikTok launch graphics
-│   ├── favicon.ico              # Multi-resolution browser favicon
-│   ├── khaofox-logo.png         # Brand horizontal wordmark + icon
-│   ├── khaofox.png              # Brand square icon
-│   └── sw.js                    # Lightweight PWA Service Worker
-└── src/
-    ├── app/
-    │   ├── layout.tsx           # Root layout, metadata, viewport, PwaInstallPrompt
-    │   ├── manifest.ts          # Dynamic Web App Manifest (/manifest.webmanifest)
-    │   ├── page.tsx             # Customer marketplace homepage
-    │   ├── track/               # Live order tracking page
-    │   ├── restaurants/         # Area redirect & restaurant storefront pages
-    │   ├── partner/             # Partner dashboard routes (orders, history, products, deals, etc.)
-    │   ├── admin/               # Super Admin dashboard & login
-    │   └── api/                 # REST & SSE Route Handlers (orders, partner, admin, customer, status)
-    ├── components/
-    │   ├── ZeelemaHome.tsx      # Customer marketplace home UI with live SSE status
-    │   ├── RestaurantView.tsx   # Storefront menu, cart, add-ons modal, closed-store blocking
-    │   ├── PartnerDashboard.tsx # Full partner panel (live shifts, history search, timings, catalog)
-    │   ├── SuperAdminDashboard.tsx
-    │   └── PwaInstallPrompt.tsx # Native Android/Desktop + iOS Safari install popup
-    └── lib/
-        ├── db.ts                # PostgreSQL Pool helper with TLS support & auto-retry
-        ├── realtime.ts          # In-process + PostgreSQL LISTEN/NOTIFY event bus
-        ├── store-hours.ts       # Asia/Karachi timings, overnight shifts & open/close logic
-        ├── restaurants.ts       # Cached & live restaurant/menu queries
-        ├── whatsapp.ts          # WhatsApp session gateway client
-        ├── auth.ts              # Signed Partner session cookies
-        ├── customer-auth.ts     # Signed Customer session cookies
-        └── admin-auth.ts        # Signed Super Admin session cookies
-```
+Configure these in `.env.local` (development) or your hosting provider's Environment Settings (production):
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes | Standard PostgreSQL connection string |
+| `PG_POOL_MAX` | Optional | Max connections per serverless instance (default `5`) |
+| `SESSION_SECRET` | Yes | Random secret string used to HMAC-sign session cookies |
+| `ADMIN_EMAIL` | Yes | Super Admin login email |
+| `ADMIN_PASSWORD` | Yes | Super Admin login password |
+| `NEXT_PUBLIC_SITE_URL` | Yes | Canonical public URL of the deployed site |
+| `WHATSAPP_API_URL` | Optional | WhatsApp gateway base URL for OTP & order alerts |
+| `WHATSAPP_API_KEY` | Optional | API key for the WhatsApp gateway |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Optional | Web Push VAPID public key (for background closed-app PWA push) |
+| `VAPID_PRIVATE_KEY` | Optional | Web Push VAPID private key |
+| `VAPID_SUBJECT` | Optional | VAPID contact URI (e.g. `mailto:support@example.com`) |
 
 ---
 
-## Environment Variables
-
-Copy `.env.example` to `.env.local` for local development (or set these in **Vercel → Project Settings → Environment Variables** for production):
-
-```env
-# PostgreSQL connection string (Coolify / Self-Hosted PostgreSQL)
-DATABASE_URL="postgresql://zeelema_user:your_password@your_vps_ip:5439/zeelema?sslmode=no-verify"
-
-# Recommended pool size for Vercel serverless
-PG_POOL_MAX="5"
-
-# Public site URL (used for clickable WhatsApp order & tracking links)
-NEXT_PUBLIC_SITE_URL="https://khaofox.com"
-
-# Session signing secret (REQUIRED in production: 32+ random characters)
-SESSION_SECRET="replace-with-long-random-secret-at-least-32-chars"
-
-# Super Admin credentials (REQUIRED in production)
-ADMIN_EMAIL="admin@zeelema.pk"
-ADMIN_PASSWORD="replace-with-strong-admin-password"
-
-# WhatsApp Session Gateway (New Order Alerts, Customer Confirmations, OTP)
-WHATSAPP_API_URL="https://wa.solewhat.store/api/messages/db49a/send"
-WHATSAPP_API_KEY="replace-with-your-whatsapp-api-key"
-```
-
----
-
-## Database Setup
-
-Run the schema and initial seed once against your PostgreSQL database:
+## Local Development Commands
 
 ```bash
-psql "$DATABASE_URL" -f db/schema.sql
-psql "$DATABASE_URL" -f db/seed.sql
-```
-
-Core tables created:
-`areas`, `restaurants`, `restaurant_users`, `restaurant_categories`, `menu_items`, `orders`, `order_items`, `promo_codes`, `subscription_requests`, `promotion_requests`, `customers`, `reviews`, and `otp_verifications`.
-
----
-
-## Local Development
-
-```bash
-# 1. Install dependencies
+# Install dependencies
 npm install
 
-# 2. Configure environment variables
-cp .env.example .env.local
-
-# 3. Start development server (Turbopack)
+# Run local development server (Turbopack)
 npm run dev
+
+# Type-check & build production bundle
+npx tsc --noEmit
+npm run build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
-
-### Available Scripts
-
-| Command | Description |
-| --- | --- |
-| `npm run dev` | Start Next.js 16 Turbopack dev server |
-| `npm run build` | Build optimized production bundle & run TypeScript verification |
-| `npm run start` | Start production server |
-| `npm run lint` | Run ESLint checks |
-
----
-
-## Production Deployment (Vercel + Self-Hosted PostgreSQL)
-
-1. Import this repository into **Vercel**.
-2. Add all environment variables from `.env.example` under **Project Settings → Environment Variables** (`DATABASE_URL`, `PG_POOL_MAX`, `NEXT_PUBLIC_SITE_URL`, `SESSION_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `WHATSAPP_API_URL`, `WHATSAPP_API_KEY`).
-3. Ensure your PostgreSQL database port (e.g., Coolify PostgreSQL public proxy) is reachable from Vercel with TLS enabled.
-4. Click **Deploy** — Vercel builds and serves all static, partial-prerendered, and dynamic routes automatically over HTTPS (enabling full PWA installation on Android, iOS, and Desktop).
+> **Note for Developers:** Before changing any code, read the relevant page guide in [`docs/`](./docs/) and check `AGENTS.md` for Next.js 16 Cache Components rules.
