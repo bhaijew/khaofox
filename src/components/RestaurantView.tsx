@@ -288,6 +288,50 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   const [reviewNotice, setReviewNotice] = useState<string | null>(null);
   const [showAllReviewsModal, setShowAllReviewsModal] = useState(false);
   const [showReviewForm, setShowReviewForm] = useState(false);
+  const [replyingReviewId, setReplyingReviewId] = useState<string | null>(null);
+  const [customerReplyDraft, setCustomerReplyDraft] = useState("");
+  const [savingCustomerReply, setSavingCustomerReply] = useState(false);
+  const [customerReplyError, setCustomerReplyError] = useState<string | null>(
+    null
+  );
+
+  async function handleSaveCustomerReviewReply(reviewId: string) {
+    const trimmed = customerReplyDraft.trim();
+    if (!trimmed) return;
+    setSavingCustomerReply(true);
+    setCustomerReplyError(null);
+    const prevReviews = reviews;
+    setReviews((prev) =>
+      prev.map((rv) =>
+        rv.id === reviewId
+          ? {
+              ...rv,
+              customerReply: trimmed,
+              customerRepliedAt: new Date().toISOString(),
+            }
+          : rv
+      )
+    );
+    setReplyingReviewId(null);
+    setCustomerReplyDraft("");
+    try {
+      const res = await fetch("/api/reviews", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reviewId, customerReply: trimmed }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setReviews(prevReviews);
+        setCustomerReplyError(data.error ?? "Could not save your reply.");
+      }
+    } catch {
+      setReviews(prevReviews);
+      setCustomerReplyError("Network error while sending reply.");
+    } finally {
+      setSavingCustomerReply(false);
+    }
+  }
   const [nowMs, setNowMs] = useState<number | null>(null);
   const reviewsScrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -2352,16 +2396,42 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                             </p>
                           </div>
                         )}
+
+                        {rv.customerReply && (
+                          <div className="mt-1.5 rounded-lg border border-zinc-200 bg-zinc-50 p-2">
+                            <p className="text-[10px] font-extrabold text-zinc-700">
+                              {rv.customerName} replied
+                            </p>
+                            <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-zinc-600">
+                              {rv.customerReply}
+                            </p>
+                          </div>
+                        )}
                       </div>
 
-                      <div className="mt-3 flex items-center gap-2">
-                        <span className="truncate text-xs font-bold text-zinc-700">
-                          {rv.customerName}
-                        </span>
-                        {rv.rating >= 5 && (
-                          <span className="shrink-0 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-[#E11D48]">
-                            Top Reviewer
+                      <div className="mt-3 flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="truncate text-xs font-bold text-zinc-700">
+                            {rv.customerName}
                           </span>
+                          {rv.rating >= 5 && (
+                            <span className="shrink-0 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-[#E11D48]">
+                              Top Reviewer
+                            </span>
+                          )}
+                        </div>
+                        {rv.isMine && rv.partnerReply && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowAllReviewsModal(true);
+                              setReplyingReviewId(rv.id);
+                              setCustomerReplyDraft(rv.customerReply ?? "");
+                            }}
+                            className="shrink-0 text-[11px] font-bold text-[#E11D48] hover:underline"
+                          >
+                            {rv.customerReply ? "Edit Reply" : "Reply"}
+                          </button>
                         )}
                       </div>
                     </article>
@@ -2412,6 +2482,11 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                 </div>
 
                 <div className="flex-1 space-y-3 overflow-y-auto p-5">
+                  {customerReplyError && (
+                    <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                      {customerReplyError}
+                    </p>
+                  )}
                   {reviews.length === 0 ? (
                     <p className="py-8 text-center text-sm text-zinc-500">
                       No reviews yet.
@@ -2452,15 +2527,82 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                             </p>
                           </div>
                         )}
-                        <div className="mt-2 flex items-center gap-2">
-                          <span className="text-xs font-bold text-zinc-900">
-                            {rv.customerName}
-                          </span>
-                          {rv.rating >= 5 && (
-                            <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-[#E11D48]">
-                              Top Reviewer
+                        {rv.customerReply && replyingReviewId !== rv.id && (
+                          <div className="mt-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                            <p className="text-[11px] font-extrabold text-zinc-700">
+                              {rv.customerName} replied
+                            </p>
+                            <p className="mt-1 text-xs leading-relaxed text-zinc-600">
+                              {rv.customerReply}
+                            </p>
+                          </div>
+                        )}
+                        {replyingReviewId === rv.id && (
+                          <div className="mt-2.5 space-y-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                            <textarea
+                              rows={2}
+                              maxLength={400}
+                              value={customerReplyDraft}
+                              onChange={(e) =>
+                                setCustomerReplyDraft(e.target.value)
+                              }
+                              placeholder={`Write your reply to ${restaurant.name}...`}
+                              className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-xs outline-none focus:border-[#E11D48]"
+                            />
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReplyingReviewId(null);
+                                  setCustomerReplyDraft("");
+                                }}
+                                className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-600 hover:bg-zinc-100"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                disabled={
+                                  savingCustomerReply ||
+                                  customerReplyDraft.trim().length === 0
+                                }
+                                onClick={() =>
+                                  void handleSaveCustomerReviewReply(rv.id)
+                                }
+                                className="rounded-lg bg-[#E11D48] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#BE123C] disabled:opacity-50"
+                              >
+                                {savingCustomerReply ? "Sending..." : "Send Reply"}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-zinc-900">
+                              {rv.customerName}
                             </span>
-                          )}
+                            {rv.rating >= 5 && (
+                              <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-[#E11D48]">
+                                Top Reviewer
+                              </span>
+                            )}
+                          </div>
+                          {rv.isMine &&
+                            rv.partnerReply &&
+                            replyingReviewId !== rv.id && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReplyingReviewId(rv.id);
+                                  setCustomerReplyDraft(rv.customerReply ?? "");
+                                }}
+                                className="text-[11px] font-bold text-[#E11D48] hover:underline"
+                              >
+                                {rv.customerReply
+                                  ? "Edit Your Reply"
+                                  : "Reply Back"}
+                              </button>
+                            )}
                         </div>
                       </div>
                     ))

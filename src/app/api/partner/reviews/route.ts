@@ -1,10 +1,21 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { invalidateReviewsCache, type RestaurantReview } from "@/app/api/reviews/route";
 import { getPartnerSession } from "@/lib/auth";
 import { query } from "@/lib/db";
+import { sendWhatsAppMessage } from "@/lib/whatsapp";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function resolveSiteUrl(request: Request): string {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (configured) return configured.replace(/\/+$/, "");
+  try {
+    return new URL(request.url).origin.replace(/\/+$/, "");
+  } catch {
+    return "";
+  }
+}
 
 export async function GET() {
   const session = await getPartnerSession();
@@ -20,10 +31,13 @@ export async function GET() {
       comment: string | null;
       partner_reply: string | null;
       partner_replied_at: string | null;
+      customer_reply: string | null;
+      customer_replied_at: string | null;
       created_at: string;
     }>(
       `SELECT id, customer_name, rating, comment, partner_reply,
               partner_replied_at::text AS partner_replied_at,
+              customer_reply, customer_replied_at::text AS customer_replied_at,
               created_at::text AS created_at
        FROM reviews
        WHERE restaurant_id = $1
@@ -39,6 +53,8 @@ export async function GET() {
       comment: r.comment,
       partnerReply: r.partner_reply ?? null,
       partnerRepliedAt: r.partner_replied_at ?? null,
+      customerReply: r.customer_reply ?? null,
+      customerRepliedAt: r.customer_replied_at ?? null,
       createdAt: r.created_at,
     }));
 
@@ -80,6 +96,9 @@ export async function PATCH(request: Request) {
   try {
     const res = await query<{
       id: string;
+      customer_name: string;
+      customer_phone: string | null;
+      customer_id: string | null;
       partner_reply: string | null;
       partner_replied_at: string | null;
     }>(
@@ -87,7 +106,7 @@ export async function PATCH(request: Request) {
        SET partner_reply = $1,
            partner_replied_at = CASE WHEN $1::text IS NULL THEN NULL ELSE NOW() END
        WHERE id = $2 AND restaurant_id = $3
-       RETURNING id, partner_reply, partner_replied_at::text AS partner_replied_at`,
+       RETURNING id, customer_name, customer_phone, customer_id, partner_reply, partner_replied_at::text AS partner_replied_at`,
       [replyText, reviewId, session.restaurantId]
     );
 
@@ -97,6 +116,38 @@ export async function PATCH(request: Request) {
     }
 
     invalidateReviewsCache(session.restaurantSlug);
+
+    // Notify customer on WhatsApp in background (zero delay for Partner save!)
+    if (replyText) {
+      const siteUrl = resolveSiteUrl(request);
+      const profileReviewsUrl = siteUrl
+        ? `${siteUrl}/profile#reviews`
+        : "/profile#reviews";
+
+      after(async () => {
+        try {
+          let phone = row.customer_phone?.trim() || "";
+          if (!phone && row.customer_id) {
+            const cRes = await query<{ phone: string }>(
+              `SELECT phone FROM customers WHERE id = $1 LIMIT 1`,
+              [row.customer_id]
+            );
+            phone = cRes.rows[0]?.phone?.trim() || "";
+          }
+          if (!phone) return;
+          const msg = [
+            `💬 *${session.restaurantName} replied to your review on Khaofox!*`,
+            ``,
+            `_"${replyText}"_`,
+            ``,
+            `Reply back or view your reviews: ${profileReviewsUrl}`,
+          ].join("\n");
+          await sendWhatsAppMessage(phone, msg);
+        } catch {
+          // Non-fatal background notification
+        }
+      });
+    }
 
     return NextResponse.json({
       ok: true,

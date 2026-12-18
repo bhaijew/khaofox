@@ -452,3 +452,14 @@ ALTER TABLE orders
     CHECK (payment_method IN ('cod', 'easypaisa', 'jazzcash')),
   ADD COLUMN IF NOT EXISTS payment_tid VARCHAR(80),
   ADD COLUMN IF NOT EXISTS payment_proof_url TEXT;
+
+-- 18. Customer-Linked Reviews & Two-Way Replies
+ALTER TABLE reviews
+  ADD COLUMN IF NOT EXISTS customer_id UUID REFERENCES customers(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS customer_phone VARCHAR(30),
+  ADD COLUMN IF NOT EXISTS customer_reply VARCHAR(400),
+  ADD COLUMN IF NOT EXISTS customer_replied_at TIMESTAMPTZ;
+
+CREATE INDEX IF NOT EXISTS idx_reviews_customer_id
+  ON reviews (customer_id, created_at DESC)
+  WHERE customer_id IS NOT NULL;

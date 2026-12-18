@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { getPartnerSession } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { invalidateMediaCache } from "@/lib/media-fetch";
@@ -64,29 +64,27 @@ function isValidImageUrl(value: unknown): value is string | null {
   return false;
 }
 
-async function broadcastCurrentStatus(restaurantId: string, fallbackSlug: string) {
-  const res = await query<{
-    id: string;
-    slug: string;
-    is_open: boolean;
-    opening_time: string | null;
-    closing_time: string | null;
-    enforce_schedule: boolean | null;
-    busy_mode: boolean | null;
-    busy_extra_mins: number | null;
-    delivery_enabled: boolean | null;
-    pickup_enabled: boolean | null;
-    updated_at: string;
-  }>(
-    `SELECT id, slug, is_open, opening_time, closing_time, enforce_schedule, busy_mode, busy_extra_mins, delivery_enabled, pickup_enabled, updated_at::text AS updated_at
-     FROM restaurants
-     WHERE id = $1
-     LIMIT 1`,
-    [restaurantId]
-  );
+interface StatusReturningRow {
+  id: string;
+  slug: string;
+  is_open: boolean;
+  opening_time: string | null;
+  closing_time: string | null;
+  enforce_schedule: boolean | null;
+  busy_mode: boolean | null;
+  busy_extra_mins: number | null;
+  delivery_enabled: boolean | null;
+  pickup_enabled: boolean | null;
+  updated_at: string;
+}
 
-  const row = res.rows[0];
-  if (!row) return;
+const STATUS_RETURNING_COLS = `id, slug, is_open, opening_time, closing_time, enforce_schedule, busy_mode, busy_extra_mins, delivery_enabled, pickup_enabled, updated_at::text AS updated_at`;
+
+function broadcastStatusRow(
+  row: StatusReturningRow | undefined,
+  fallbackSlug: string
+) {
+  if (!row) return undefined;
   const openingTime = normalizeTimeHHMM(row.opening_time, DEFAULT_OPENING_TIME);
   const closingTime = normalizeTimeHHMM(row.closing_time, DEFAULT_CLOSING_TIME);
   const manualIsOpen = row.is_open ?? true;
@@ -103,19 +101,23 @@ async function broadcastCurrentStatus(restaurantId: string, fallbackSlug: string
   });
 
   invalidateRestaurantCache(row.slug || fallbackSlug);
-  await publishRestaurantStatusChange({
-    id: row.id,
-    slug: row.slug || fallbackSlug,
-    manualIsOpen,
-    isOpen,
-    openingTime,
-    closingTime,
-    enforceSchedule,
-    busyMode,
-    busyExtraMins,
-    deliveryEnabled,
-    pickupEnabled,
-    updatedAt: row.updated_at,
+
+  // Run PostgreSQL pg_notify in background after HTTP response is sent (saves a full DB roundtrip!)
+  after(async () => {
+    await publishRestaurantStatusChange({
+      id: row.id,
+      slug: row.slug || fallbackSlug,
+      manualIsOpen,
+      isOpen,
+      openingTime,
+      closingTime,
+      enforceSchedule,
+      busyMode,
+      busyExtraMins,
+      deliveryEnabled,
+      pickupEnabled,
+      updatedAt: row.updated_at,
+    });
   });
 
   return {
@@ -298,7 +300,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
 
-  // Fast path 1: Instant Store Open/Close toggle
+  // Fast path 1: Instant Store Open/Close toggle (single DB roundtrip)
   if (
     typeof body.isOpen === "boolean" &&
     body.phone === undefined &&
@@ -307,14 +309,13 @@ export async function PATCH(request: Request) {
     body.closingTime === undefined &&
     body.busyMode === undefined
   ) {
-    await query(
-      `UPDATE restaurants SET is_open = $1, updated_at = NOW() WHERE id = $2`,
+    const res = await query<StatusReturningRow>(
+      `UPDATE restaurants SET is_open = $1, updated_at = NOW()
+       WHERE id = $2
+       RETURNING ${STATUS_RETURNING_COLS}`,
       [body.isOpen, session.restaurantId]
     );
-    const status = await broadcastCurrentStatus(
-      session.restaurantId,
-      session.restaurantSlug
-    );
+    const status = broadcastStatusRow(res.rows[0], session.restaurantSlug);
     return NextResponse.json({
       ok: true,
       isOpen: body.isOpen,
@@ -322,7 +323,7 @@ export async function PATCH(request: Request) {
     });
   }
 
-  // Fast path 1B: Instant Busy Mode toggle (+15 / +30 / +45 mins)
+  // Fast path 1B: Instant Busy Mode toggle (+15 / +30 / +45 mins, single DB roundtrip)
   if (
     body.phone === undefined &&
     body.logoUrl === undefined &&
@@ -349,21 +350,22 @@ export async function PATCH(request: Request) {
       values.push(busyExtraMins);
       updates.push(`busy_extra_mins = $${values.length}`);
     }
+    let statusRow: StatusReturningRow | undefined;
     if (updates.length > 0) {
       values.push(session.restaurantId);
-      await query(
-        `UPDATE restaurants SET ${updates.join(", ")}, updated_at = NOW() WHERE id = $${values.length}`,
+      const res = await query<StatusReturningRow>(
+        `UPDATE restaurants SET ${updates.join(", ")}, updated_at = NOW()
+         WHERE id = $${values.length}
+         RETURNING ${STATUS_RETURNING_COLS}`,
         values
       );
+      statusRow = res.rows[0];
     }
-    const status = await broadcastCurrentStatus(
-      session.restaurantId,
-      session.restaurantSlug
-    );
+    const status = broadcastStatusRow(statusRow, session.restaurantSlug);
     return NextResponse.json({ ok: true, status });
   }
 
-  // Fast path 2: Quick Store Timings update (openingTime / closingTime / enforceSchedule)
+  // Fast path 2: Quick Store Timings update (single DB roundtrip)
   if (
     body.phone === undefined &&
     body.logoUrl === undefined &&
@@ -402,15 +404,14 @@ export async function PATCH(request: Request) {
     }
 
     values.push(session.restaurantId);
-    await query(
-      `UPDATE restaurants SET ${updates.join(", ")}, updated_at = NOW() WHERE id = $${values.length}`,
+    const res = await query<StatusReturningRow>(
+      `UPDATE restaurants SET ${updates.join(", ")}, updated_at = NOW()
+       WHERE id = $${values.length}
+       RETURNING ${STATUS_RETURNING_COLS}`,
       values
     );
 
-    const status = await broadcastCurrentStatus(
-      session.restaurantId,
-      session.restaurantSlug
-    );
+    const status = broadcastStatusRow(res.rows[0], session.restaurantSlug);
     return NextResponse.json({ ok: true, status });
   }
 
@@ -564,7 +565,7 @@ export async function PATCH(request: Request) {
   }
 
   try {
-    await query(
+    const updateRes = await query<StatusReturningRow>(
       `UPDATE restaurants
        SET phone = $1,
            delivery_time_mins = $2,
@@ -596,7 +597,8 @@ export async function PATCH(request: Request) {
            jazzcash_number = CASE WHEN COALESCE(online_payment_allowed, FALSE) THEN $28 ELSE jazzcash_number END,
            jazzcash_title = CASE WHEN COALESCE(online_payment_allowed, FALSE) THEN $29 ELSE jazzcash_title END,
            updated_at = NOW()
-       WHERE id = $30`,
+       WHERE id = $30
+       RETURNING ${STATUS_RETURNING_COLS}`,
       [
         phone,
         deliveryTimeMins,
@@ -638,8 +640,8 @@ export async function PATCH(request: Request) {
       invalidateMediaCache(`restaurant:${session.restaurantSlug.toLowerCase()}:banner`);
     }
 
-    const status = await broadcastCurrentStatus(
-      session.restaurantId,
+    const status = broadcastStatusRow(
+      updateRes.rows[0],
       session.restaurantSlug
     );
     return NextResponse.json({ ok: true, mode: "postgres", status });

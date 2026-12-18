@@ -55,13 +55,30 @@ export function PartnerReviewsPanel({
   }, [loadReviews]);
 
   async function saveReply(reviewId: string, reply: string | null) {
+    const prevReviews = reviews;
+    const optimisticReply = reply && reply.trim().length > 0 ? reply.trim() : null;
+    // Instant optimistic UI update so partner doesn't wait on network!
+    setReviews((prev) =>
+      prev.map((rv) =>
+        rv.id === reviewId
+          ? {
+              ...rv,
+              partnerReply: optimisticReply,
+              partnerRepliedAt: optimisticReply ? new Date().toISOString() : null,
+            }
+          : rv
+      )
+    );
+    setEditingId(null);
+    setDraftReply("");
+    setSavedNoticeId(reviewId);
     setSavingId(reviewId);
     setError(null);
     try {
       const res = await fetch("/api/partner/reviews", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reviewId, reply }),
+        body: JSON.stringify({ reviewId, reply: optimisticReply }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
@@ -83,13 +100,12 @@ export function PartnerReviewsPanel({
             : rv
         )
       );
-      setEditingId(null);
-      setDraftReply("");
-      setSavedNoticeId(reviewId);
       window.setTimeout(() => {
         setSavedNoticeId((cur) => (cur === reviewId ? null : cur));
       }, 2500);
     } catch (err) {
+      setReviews(prevReviews);
+      setSavedNoticeId(null);
       setError(err instanceof Error ? err.message : "Could not save reply.");
     } finally {
       setSavingId(null);
@@ -294,6 +310,27 @@ export function PartnerReviewsPanel({
                     </div>
                     <p className="mt-1 text-xs leading-relaxed text-zinc-700">
                       {rv.partnerReply}
+                    </p>
+                  </div>
+                )}
+
+                {rv.customerReply && (
+                  <div className="mt-2 rounded-xl border border-blue-100 bg-blue-50/70 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[11px] font-extrabold text-blue-700">
+                        Customer Reply ({rv.customerName})
+                      </p>
+                      {rv.customerRepliedAt && (
+                        <span className="text-[10px] text-zinc-400">
+                          {new Date(rv.customerRepliedAt).toLocaleDateString(
+                            "en-PK",
+                            { day: "2-digit", month: "short" }
+                          )}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-zinc-700">
+                      {rv.customerReply}
                     </p>
                   </div>
                 )}

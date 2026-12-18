@@ -41,17 +41,18 @@ function createPool(): Pool {
     throw new Error("DATABASE_URL environment variable is not set");
   }
   const connectionString = stripCustomSslParam(rawConnectionString);
-  const maxConnections = Number(process.env.PG_POOL_MAX) || 5;
+  const maxConnections = Number(process.env.PG_POOL_MAX) || 10;
 
   const pool = new Pool({
     connectionString,
     application_name: "khaofox-web",
     max: maxConnections,
-    idleTimeoutMillis: 30_000,
+    idleTimeoutMillis: 60_000,
     connectionTimeoutMillis: 15_000,
     query_timeout: 25_000,
     statement_timeout: 20_000,
     keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
     ssl: resolveSslConfig(rawConnectionString),
   });
   pool.on("error", () => {

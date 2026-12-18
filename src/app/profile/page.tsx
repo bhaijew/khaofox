@@ -10,11 +10,17 @@ import {
   LogOut,
   Mail,
   MapPin,
+  MessageSquareReply,
   Phone,
+  Send,
   ShoppingBag,
+  Star,
   User,
 } from "lucide-react";
-import type { CustomerPastOrder } from "@/app/api/customer/me/route";
+import type {
+  CustomerPastOrder,
+  CustomerReviewItem,
+} from "@/app/api/customer/me/route";
 import { CircleLoader } from "@/components/CircleLoader";
 import { CustomerAddressesPanel } from "@/components/CustomerExtrasModal";
 
@@ -31,6 +37,11 @@ export default function CustomerProfilePage() {
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<CustomerProfileUser | null>(null);
   const [orders, setOrders] = useState<CustomerPastOrder[]>([]);
+  const [reviews, setReviews] = useState<CustomerReviewItem[]>([]);
+  const [replyingReviewId, setReplyingReviewId] = useState<string | null>(null);
+  const [replyDraft, setReplyDraft] = useState("");
+  const [savingReplyId, setSavingReplyId] = useState<string | null>(null);
+  const [replyError, setReplyError] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
@@ -42,11 +53,13 @@ export default function CustomerProfilePage() {
           data: {
             customer?: CustomerProfileUser | null;
             orders?: CustomerPastOrder[];
+            reviews?: CustomerReviewItem[];
           } | null
         ) => {
           if (!active) return;
           setUser(data?.customer ?? null);
           setOrders(data?.orders ?? []);
+          setReviews(data?.reviews ?? []);
         }
       )
       .catch(() => {})
@@ -57,6 +70,45 @@ export default function CustomerProfilePage() {
       active = false;
     };
   }, []);
+
+  async function handleCustomerReply(reviewId: string) {
+    const trimmed = replyDraft.trim();
+    if (!trimmed) return;
+    setSavingReplyId(reviewId);
+    setReplyError(null);
+    const prevReviews = reviews;
+    // Instant optimistic UI update
+    setReviews((prev) =>
+      prev.map((rv) =>
+        rv.id === reviewId
+          ? {
+              ...rv,
+              customerReply: trimmed,
+              customerRepliedAt: new Date().toISOString(),
+            }
+          : rv
+      )
+    );
+    setReplyingReviewId(null);
+    setReplyDraft("");
+    try {
+      const res = await fetch("/api/reviews", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reviewId, customerReply: trimmed }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setReviews(prevReviews);
+        setReplyError(data.error ?? "Could not save your reply.");
+      }
+    } catch {
+      setReviews(prevReviews);
+      setReplyError("Network error while sending reply.");
+    } finally {
+      setSavingReplyId(null);
+    }
+  }
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -237,10 +289,11 @@ export default function CustomerProfilePage() {
                 </section>
               </div>
 
-              {/* Right Column: Order History */}
+              {/* Right Column: Order History + My Reviews & Restaurant Replies */}
+              <div className="space-y-6 lg:col-span-7">
               <section
                 id="orders"
-                className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xs lg:col-span-7"
+                className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xs"
               >
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="flex items-center gap-2 text-base font-extrabold text-zinc-900">
@@ -331,6 +384,153 @@ export default function CustomerProfilePage() {
                   )}
                 </div>
               </section>
+
+              {/* My Reviews & Restaurant Replies */}
+              <section
+                id="reviews"
+                className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="flex items-center gap-2 text-base font-extrabold text-zinc-900">
+                    <MessageSquareReply className="h-4 w-4 text-[#E11D48]" />
+                    <span>My Reviews &amp; Replies</span>
+                  </h2>
+                  <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-[#E11D48]">
+                    {reviews.length}
+                  </span>
+                </div>
+
+                {replyError && (
+                  <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                    {replyError}
+                  </p>
+                )}
+
+                <div className="mt-4 space-y-3">
+                  {reviews.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-zinc-200 bg-zinc-50/70 p-6 text-center">
+                      <p className="text-xs font-semibold text-zinc-600">
+                        You haven&apos;t written any restaurant reviews yet.
+                      </p>
+                      <p className="mt-1 text-[11px] text-zinc-400">
+                        When a restaurant replies to your review, it will show
+                        up right here and you can reply back!
+                      </p>
+                    </div>
+                  ) : (
+                    reviews.map((rv) => (
+                      <article
+                        key={rv.id}
+                        className="rounded-2xl border border-zinc-200 p-4"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <Link
+                            href={`/restaurants/${rv.areaSlug}/${rv.restaurantSlug}`}
+                            className="text-sm font-extrabold text-zinc-900 hover:text-[#E11D48]"
+                          >
+                            {rv.restaurantName}
+                          </Link>
+                          <div className="flex items-center gap-1.5">
+                            {rv.partnerReply && (
+                              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                                Restaurant Replied
+                              </span>
+                            )}
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700">
+                              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                              {rv.rating}/5
+                            </span>
+                          </div>
+                        </div>
+
+                        <p className="mt-2 text-xs leading-relaxed text-zinc-700">
+                          {rv.comment || `Rated ${rv.rating} out of 5 stars.`}
+                        </p>
+
+                        {rv.partnerReply && (
+                          <div className="mt-3 rounded-xl border border-rose-100 bg-rose-50/70 p-3">
+                            <p className="text-[11px] font-extrabold text-[#E11D48]">
+                              Reply from {rv.restaurantName}
+                            </p>
+                            <p className="mt-1 text-xs leading-relaxed text-zinc-700">
+                              {rv.partnerReply}
+                            </p>
+                          </div>
+                        )}
+
+                        {rv.customerReply && replyingReviewId !== rv.id && (
+                          <div className="mt-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                            <p className="text-[11px] font-extrabold text-zinc-700">
+                              Your Reply
+                            </p>
+                            <p className="mt-1 text-xs leading-relaxed text-zinc-600">
+                              {rv.customerReply}
+                            </p>
+                          </div>
+                        )}
+
+                        {rv.partnerReply && replyingReviewId !== rv.id && (
+                          <div className="mt-2.5 flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReplyingReviewId(rv.id);
+                                setReplyDraft(rv.customerReply ?? "");
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-700 hover:border-rose-200 hover:bg-rose-50 hover:text-[#E11D48]"
+                            >
+                              <MessageSquareReply className="h-3 w-3" />
+                              <span>
+                                {rv.customerReply
+                                  ? "Edit Your Reply"
+                                  : "Reply Back"}
+                              </span>
+                            </button>
+                          </div>
+                        )}
+
+                        {replyingReviewId === rv.id && (
+                          <div className="mt-3 space-y-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                            <textarea
+                              rows={2}
+                              maxLength={400}
+                              value={replyDraft}
+                              onChange={(e) => setReplyDraft(e.target.value)}
+                              placeholder={`Write a reply to ${rv.restaurantName}...`}
+                              className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-xs outline-none focus:border-[#E11D48]"
+                            />
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReplyingReviewId(null);
+                                  setReplyDraft("");
+                                }}
+                                className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-600 hover:bg-zinc-100"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                disabled={
+                                  savingReplyId === rv.id ||
+                                  replyDraft.trim().length === 0
+                                }
+                                onClick={() => void handleCustomerReply(rv.id)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#E11D48] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#BE123C] disabled:opacity-50"
+                              >
+                                <Send className="h-3 w-3" />
+                                <span>Send Reply</span>
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </article>
+                    ))
+                  )}
+                </div>
+              </section>
+              </div>
             </div>
           </div>
         )}

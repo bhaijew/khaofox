@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getCustomerSession } from "@/lib/customer-auth";
 import { getPool, query } from "@/lib/db";
 import { invalidateRestaurantCache } from "@/lib/restaurants";
 
@@ -9,18 +10,27 @@ export interface RestaurantReview {
   comment: string | null;
   partnerReply: string | null;
   partnerRepliedAt: string | null;
+  customerReply?: string | null;
+  customerRepliedAt?: string | null;
+  isMine?: boolean;
   createdAt: string;
+}
+
+interface InternalCachedReview extends RestaurantReview {
+  customerId: string | null;
 }
 
 const REVIEWS_FRESH_TTL_MS = 30_000;
 const REVIEWS_STALE_TTL_MS = 180_000;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const reviewsGlobal = globalThis as unknown as {
   zeelemaReviewsCache?: Map<
     string,
-    { data: RestaurantReview[]; freshUntil: number; staleUntil: number }
+    { data: InternalCachedReview[]; freshUntil: number; staleUntil: number }
   >;
-  zeelemaReviewsInFlight?: Map<string, Promise<RestaurantReview[]>>;
+  zeelemaReviewsInFlight?: Map<string, Promise<InternalCachedReview[]>>;
 };
 
 export function invalidateReviewsCache(slug?: string) {
@@ -31,18 +41,22 @@ export function invalidateReviewsCache(slug?: string) {
   }
 }
 
-async function fetchReviewsFromDb(slug: string): Promise<RestaurantReview[]> {
+async function fetchReviewsFromDb(slug: string): Promise<InternalCachedReview[]> {
   const result = await query<{
     id: string;
+    customer_id: string | null;
     customer_name: string;
     rating: number;
     comment: string | null;
     partner_reply: string | null;
     partner_replied_at: string | null;
+    customer_reply: string | null;
+    customer_replied_at: string | null;
     created_at: string;
   }>(
-    `SELECT rv.id, rv.customer_name, rv.rating, rv.comment,
+    `SELECT rv.id, rv.customer_id, rv.customer_name, rv.rating, rv.comment,
             rv.partner_reply, rv.partner_replied_at::text AS partner_replied_at,
+            rv.customer_reply, rv.customer_replied_at::text AS customer_replied_at,
             rv.created_at::text AS created_at
      FROM reviews rv
      INNER JOIN restaurants r ON r.id = rv.restaurant_id
@@ -54,12 +68,25 @@ async function fetchReviewsFromDb(slug: string): Promise<RestaurantReview[]> {
 
   return result.rows.map((r) => ({
     id: r.id,
+    customerId: r.customer_id ?? null,
     customerName: r.customer_name,
     rating: r.rating,
     comment: r.comment,
     partnerReply: r.partner_reply ?? null,
     partnerRepliedAt: r.partner_replied_at ?? null,
+    customerReply: r.customer_reply ?? null,
+    customerRepliedAt: r.customer_replied_at ?? null,
     createdAt: r.created_at,
+  }));
+}
+
+function toPublicReviews(
+  rows: InternalCachedReview[],
+  viewerCustomerId: string | null
+): RestaurantReview[] {
+  return rows.map(({ customerId, ...rest }) => ({
+    ...rest,
+    isMine: Boolean(viewerCustomerId && customerId === viewerCustomerId),
   }));
 }
 
@@ -70,6 +97,9 @@ export async function GET(request: Request) {
   if (!slug || !/^[a-z0-9-]+$/.test(slug)) {
     return NextResponse.json({ reviews: [] });
   }
+
+  const customerSession = await getCustomerSession();
+  const viewerId = customerSession?.customerId ?? null;
 
   if (!reviewsGlobal.zeelemaReviewsCache) {
     reviewsGlobal.zeelemaReviewsCache = new Map();
@@ -104,24 +134,28 @@ export async function GET(request: Request) {
     return p;
   };
 
+  const cacheHeader = viewerId
+    ? "private, no-store"
+    : "public, s-maxage=15, stale-while-revalidate=60";
+
   try {
     if (cached && now < cached.freshUntil) {
       return NextResponse.json(
-        { reviews: cached.data },
-        { headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=60" } }
+        { reviews: toPublicReviews(cached.data, viewerId) },
+        { headers: { "Cache-Control": cacheHeader } }
       );
     }
     if (cached && now < cached.staleUntil) {
       void refresh().catch(() => {});
       return NextResponse.json(
-        { reviews: cached.data },
-        { headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=60" } }
+        { reviews: toPublicReviews(cached.data, viewerId) },
+        { headers: { "Cache-Control": cacheHeader } }
       );
     }
     const reviews = await refresh();
     return NextResponse.json(
-      { reviews },
-      { headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=60" } }
+      { reviews: toPublicReviews(reviews, viewerId) },
+      { headers: { "Cache-Control": cacheHeader } }
     );
   } catch {
     return NextResponse.json({ reviews: [] });
@@ -166,6 +200,7 @@ export async function POST(request: Request) {
     );
   }
 
+  const customerSession = await getCustomerSession();
   const pool = getPool();
   const client = await pool.connect();
 
@@ -192,10 +227,17 @@ export async function POST(request: Request) {
       comment: string | null;
       created_at: string;
     }>(
-      `INSERT INTO reviews (restaurant_id, customer_name, rating, comment)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO reviews (restaurant_id, customer_id, customer_phone, customer_name, rating, comment)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING id, customer_name, rating, comment, created_at::text AS created_at`,
-      [restaurant.id, customerName, rating, comment]
+      [
+        restaurant.id,
+        customerSession?.customerId ?? null,
+        customerSession?.phone ?? null,
+        customerName,
+        rating,
+        comment,
+      ]
     );
 
     const avgRes = await client.query<{ avg_rating: string }>(
@@ -226,6 +268,9 @@ export async function POST(request: Request) {
           comment: row.comment,
           partnerReply: null,
           partnerRepliedAt: null,
+          customerReply: null,
+          customerRepliedAt: null,
+          isMine: Boolean(customerSession?.customerId),
           createdAt: row.created_at,
         },
         newRating,
@@ -240,5 +285,76 @@ export async function POST(request: Request) {
     );
   } finally {
     client.release();
+  }
+}
+
+export async function PATCH(request: Request) {
+  const customerSession = await getCustomerSession();
+  if (!customerSession) {
+    return NextResponse.json(
+      { error: "Please log in to reply to a restaurant response." },
+      { status: 401 }
+    );
+  }
+
+  let body: { reviewId?: unknown; customerReply?: unknown };
+  try {
+    body = (await request.json()) as {
+      reviewId?: unknown;
+      customerReply?: unknown;
+    };
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+
+  const reviewId = typeof body.reviewId === "string" ? body.reviewId.trim() : "";
+  if (!UUID_RE.test(reviewId)) {
+    return NextResponse.json({ error: "Invalid review ID." }, { status: 400 });
+  }
+
+  const replyText =
+    typeof body.customerReply === "string" && body.customerReply.trim().length > 0
+      ? body.customerReply.trim().slice(0, 400)
+      : null;
+
+  try {
+    const res = await query<{
+      id: string;
+      customer_reply: string | null;
+      customer_replied_at: string | null;
+      restaurant_slug: string;
+    }>(
+      `UPDATE reviews rv
+       SET customer_reply = $1,
+           customer_replied_at = CASE WHEN $1::text IS NULL THEN NULL ELSE NOW() END
+       FROM restaurants r
+       WHERE rv.id = $2
+         AND rv.restaurant_id = r.id
+         AND rv.customer_id = $3
+       RETURNING rv.id, rv.customer_reply, rv.customer_replied_at::text AS customer_replied_at, r.slug AS restaurant_slug`,
+      [replyText, reviewId, customerSession.customerId]
+    );
+
+    const row = res.rows[0];
+    if (!row) {
+      return NextResponse.json(
+        { error: "Review not found or does not belong to your account." },
+        { status: 404 }
+      );
+    }
+
+    invalidateReviewsCache(row.restaurant_slug);
+
+    return NextResponse.json({
+      ok: true,
+      id: row.id,
+      customerReply: row.customer_reply,
+      customerRepliedAt: row.customer_replied_at,
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Could not save your reply." },
+      { status: 500 }
+    );
   }
 }
