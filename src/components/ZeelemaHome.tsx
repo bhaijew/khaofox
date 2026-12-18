@@ -55,6 +55,12 @@ const COPY = {
     tagline: "Dil Se, Ghar Tak",
     newAddress: "New address",
     selectAddress: "Select your area",
+    deliveringTo: "Delivering to",
+    liveLocation: "Live GPS • Auto",
+    detectingLoc: "Detecting location...",
+    nearestTag: "Nearest",
+    useLiveGps: "Use Real-Time GPS Location",
+    useLiveGpsSub: "Auto-selects Dhok Amb, Sohawa, or Gujar Khan near you",
     login: "Log in",
     signup: "Sign up for free delivery",
     langCode: "EN",
@@ -90,6 +96,12 @@ const COPY = {
     tagline: "دل سے، گھر تک",
     newAddress: "نیا پتہ",
     selectAddress: "اپنا علاقہ منتخب کریں",
+    deliveringTo: "ڈیلیوری علاقہ",
+    liveLocation: "لائیو لوکیشن • آٹو",
+    detectingLoc: "لوکیشن تلاش ہو رہی ہے...",
+    nearestTag: "قریب ترین",
+    useLiveGps: "ریئل ٹائم GPS لوکیشن استعمال کریں",
+    useLiveGpsSub: "آپ کے قریب ڈھوک امب، سوہاوہ یا گوجرخان خودکار منتخب ہوگا",
     login: "لاگ ان",
     signup: "فری ڈیلیوری کے لیے سائن اپ",
     langCode: "اردو",
@@ -301,24 +313,67 @@ export function ZeelemaHome({
   const [lang, setLang] = useState<"en" | "ur">("en");
   const [selectedArea, setSelectedArea] = useState<string>("all");
   const [areaMenuOpen, setAreaMenuOpen] = useState(false);
+  const [mobileLocationSheetOpen, setMobileLocationSheetOpen] = useState(false);
   const [detectingLocation, setDetectingLocation] = useState(false);
+  const [isLiveLocation, setIsLiveLocation] = useState(false);
+  const [liveNearestSlug, setLiveNearestSlug] = useState<string | null>(null);
+  const [livePlaceLabel, setLivePlaceLabel] = useState<string | null>(null);
+  const [liveDistanceKm, setLiveDistanceKm] = useState<number | null>(null);
   const [locationDetectNote, setLocationDetectNote] = useState<string | null>(
     null
   );
+  const geoWatchIdRef = useRef<number | null>(null);
+  const lastGeocodedCoordsRef = useRef<{ lat: number; lng: number } | null>(null);
 
-  function selectArea(slug: string) {
+  function stopLocationWatch() {
+    if (
+      geoWatchIdRef.current !== null &&
+      typeof navigator !== "undefined" &&
+      "geolocation" in navigator
+    ) {
+      navigator.geolocation.clearWatch(geoWatchIdRef.current);
+      geoWatchIdRef.current = null;
+    }
+  }
+
+  function selectArea(slug: string, options?: { manual?: boolean }) {
+    const isManual = options?.manual ?? true;
     setSelectedArea(slug);
     setLocationDetectNote(null);
+    if (isManual) {
+      setIsLiveLocation(false);
+      stopLocationWatch();
+    }
     if (typeof window !== "undefined") {
       try {
         window.localStorage.setItem("zeelema_selected_area", slug);
+        window.localStorage.setItem("zeelema_area_manual", isManual ? "1" : "0");
       } catch {
         // Ignore storage errors
       }
     }
   }
 
-  function detectNearestAreaSlug(lat: number, lng: number): string {
+  function haversineKm(
+    lat1: number,
+    lng1: number,
+    lat2: number,
+    lng2: number
+  ): number {
+    const toRad = (deg: number) => (deg * Math.PI) / 180;
+    const R = 6371;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function detectNearestAreaWithDistance(
+    lat: number,
+    lng: number
+  ): { slug: string; distanceKm: number } {
     // Coordinates: Sohawa (33.1333, 73.4167), Gujar Khan (33.2556, 73.3047), Dhok Amb (33.0998, 73.2934)
     const KNOWN_AREAS = [
       { slug: "sohawa", lat: 33.1333, lng: 73.4167 },
@@ -329,64 +384,167 @@ export function ZeelemaHome({
     let preferred = KNOWN_AREAS[0].slug;
     let bestDist = Infinity;
     for (const candidate of KNOWN_AREAS) {
-      const dist = (lat - candidate.lat) ** 2 + (lng - candidate.lng) ** 2;
+      const dist = haversineKm(lat, lng, candidate.lat, candidate.lng);
       if (dist < bestDist) {
         bestDist = dist;
         preferred = candidate.slug;
       }
     }
     if (areas.some((a) => a.slug === preferred)) {
-      return preferred;
+      return { slug: preferred, distanceKm: Number(bestDist.toFixed(1)) };
     }
-    return areas[0]?.slug ?? "all";
+    return { slug: areas[0]?.slug ?? "all", distanceKm: Number(bestDist.toFixed(1)) };
   }
 
-  function handleAutoDetectLocation() {
+  async function applyLivePosition(
+    lat: number,
+    lng: number,
+    options?: { forceReverseGeocode?: boolean; closeMenus?: boolean }
+  ) {
+    const nearest = detectNearestAreaWithDistance(lat, lng);
+    let detectedSlug = nearest.slug;
+    let detectedDistanceKm = nearest.distanceKm;
+    let detectedCityLabel: string | null = null;
+    let detectedAddress: string | null = null;
+
+    // Immediately switch to coordinate-nearest area for zero-latency UX
+    setLiveNearestSlug(detectedSlug);
+    setLiveDistanceKm(detectedDistanceKm);
+    setIsLiveLocation(true);
+    selectArea(detectedSlug, { manual: false });
+
+    const prevCoords = lastGeocodedCoordsRef.current;
+    const movedKm = prevCoords
+      ? haversineKm(prevCoords.lat, prevCoords.lng, lat, lng)
+      : Infinity;
+
+    if (options?.forceReverseGeocode || movedKm > 0.15) {
+      lastGeocodedCoordsRef.current = { lat, lng };
+      try {
+        const res = await fetch(
+          `/api/geocode/reverse?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`,
+          { cache: "no-store" }
+        );
+        if (res.ok) {
+          const geo = (await res.json()) as {
+            areaSlug?: string;
+            areaName?: string;
+            city?: string;
+            address?: string;
+            distanceKm?: number;
+          };
+          if (geo.areaSlug && areas.some((a) => a.slug === geo.areaSlug)) {
+            detectedSlug = geo.areaSlug;
+          }
+          if (typeof geo.distanceKm === "number" && Number.isFinite(geo.distanceKm)) {
+            detectedDistanceKm = geo.distanceKm;
+          }
+          if (geo.city) detectedCityLabel = geo.city;
+          if (geo.address) detectedAddress = geo.address;
+        }
+      } catch {
+        // Keep coordinate-based nearest area
+      }
+
+      setLiveNearestSlug(detectedSlug);
+      setLiveDistanceKm(detectedDistanceKm);
+      if (detectedCityLabel) {
+        setLivePlaceLabel(detectedCityLabel);
+      }
+      selectArea(detectedSlug, { manual: false });
+
+      if (typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(
+            "khaofox_live_location",
+            JSON.stringify({
+              areaSlug: detectedSlug,
+              city: detectedCityLabel,
+              address: detectedAddress,
+              latitude: Number(lat.toFixed(6)),
+              longitude: Number(lng.toFixed(6)),
+              updatedAt: Date.now(),
+            })
+          );
+        } catch {
+          // Ignore storage errors
+        }
+      }
+    }
+
+    const matchedName =
+      areas.find((a) => a.slug === detectedSlug)?.name ??
+      detectedCityLabel ??
+      "your area";
+    setLocationDetectNote(
+      `Live GPS: ${matchedName}${
+        detectedDistanceKm <= 40 ? ` (~${detectedDistanceKm} km)` : ""
+      }`
+    );
+    setDetectingLocation(false);
+    if (options?.closeMenus) {
+      setAreaMenuOpen(false);
+      setMobileLocationSheetOpen(false);
+    }
+  }
+
+  function startRealtimeLocationWatch() {
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      return;
+    }
+    stopLocationWatch();
+    try {
+      geoWatchIdRef.current = navigator.geolocation.watchPosition(
+        (pos) => {
+          void applyLivePosition(pos.coords.latitude, pos.coords.longitude, {
+            forceReverseGeocode: false,
+            closeMenus: false,
+          });
+        },
+        () => {
+          // Ignore intermittent watch errors
+        },
+        { enableHighAccuracy: false, maximumAge: 30_000, timeout: 15_000 }
+      );
+    } catch {
+      // Ignore watch errors
+    }
+  }
+
+  function handleAutoDetectLocation(closeMenus = true) {
     if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
       setLocationDetectNote("Location detection is not supported in this browser.");
       return;
     }
     setDetectingLocation(true);
     setLocationDetectNote(null);
+
+    const onSuccess = (pos: GeolocationPosition) => {
+      void applyLivePosition(pos.coords.latitude, pos.coords.longitude, {
+        forceReverseGeocode: true,
+        closeMenus,
+      });
+      startRealtimeLocationWatch();
+    };
+
+    const onFinalError = () => {
+      setDetectingLocation(false);
+      setLocationDetectNote(
+        "GPS access denied or unavailable. Please enable location or select Dhok Amb, Sohawa, or Gujar Khan manually."
+      );
+    };
+
     navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        let detectedSlug = detectNearestAreaSlug(lat, lng);
-        let detectedCityLabel: string | null = null;
-        try {
-          const res = await fetch(
-            `/api/geocode/reverse?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`,
-            { cache: "no-store" }
-          );
-          if (res.ok) {
-            const geo = (await res.json()) as {
-              areaSlug?: string;
-              city?: string;
-              address?: string;
-            };
-            if (geo.areaSlug && areas.some((a) => a.slug === geo.areaSlug)) {
-              detectedSlug = geo.areaSlug;
-            }
-            if (geo.city) detectedCityLabel = geo.city;
-          }
-        } catch {
-          // Keep coordinate-based nearest area
-        }
-        selectArea(detectedSlug);
-        if (detectedCityLabel) {
-          setLocationDetectNote(`Location detected: ${detectedCityLabel}`);
-        }
-        setDetectingLocation(false);
-        setAreaMenuOpen(false);
-      },
+      onSuccess,
       () => {
-        setDetectingLocation(false);
-        setLocationDetectNote(
-          "Could not access GPS. Please select Sohawa, Gujar Khan, or Dhok Amb manually."
-        );
+        // Fallback to network/coarse GPS if high accuracy times out indoors
+        navigator.geolocation.getCurrentPosition(onSuccess, onFinalError, {
+          enableHighAccuracy: false,
+          timeout: 8000,
+          maximumAge: 120_000,
+        });
       },
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 300_000 }
+      { enableHighAccuracy: true, timeout: 7000, maximumAge: 15_000 }
     );
   }
 
@@ -396,6 +554,9 @@ export function ZeelemaHome({
       typeof window !== "undefined"
         ? window.localStorage.getItem("zeelema_selected_area")
         : null;
+    const isManualOverride =
+      typeof window !== "undefined" &&
+      window.localStorage.getItem("zeelema_area_manual") === "1";
 
     if (
       saved &&
@@ -404,35 +565,37 @@ export function ZeelemaHome({
       Promise.resolve().then(() => {
         if (active) setSelectedArea(saved);
       });
-      return () => {
-        active = false;
-      };
+      if (isManualOverride) {
+        return () => {
+          active = false;
+          stopLocationWatch();
+        };
+      }
     }
 
     if (typeof navigator !== "undefined" && "geolocation" in navigator) {
+      Promise.resolve().then(() => {
+        if (active) setDetectingLocation(true);
+      });
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           if (!active) return;
-          const nearestSlug = detectNearestAreaSlug(
-            pos.coords.latitude,
-            pos.coords.longitude
-          );
-          setSelectedArea(nearestSlug);
-          try {
-            window.localStorage.setItem("zeelema_selected_area", nearestSlug);
-          } catch {
-            // Ignore
-          }
+          void applyLivePosition(pos.coords.latitude, pos.coords.longitude, {
+            forceReverseGeocode: true,
+            closeMenus: false,
+          });
+          startRealtimeLocationWatch();
         },
         () => {
-          // Keep "all" silently if user denies or GPS unavailable
+          if (active) setDetectingLocation(false);
         },
-        { enableHighAccuracy: false, timeout: 6000, maximumAge: 300_000 }
+        { enableHighAccuracy: true, timeout: 7000, maximumAge: 60_000 }
       );
     }
 
     return () => {
       active = false;
+      stopLocationWatch();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [areas]);
@@ -767,14 +930,22 @@ export function ZeelemaHome({
   }, [restaurants, selectedArea, selectedCategory, searchQuery]);
 
 
+  const areaRestaurantCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: restaurants.length };
+    for (const r of restaurants) {
+      counts[r.areaSlug] = (counts[r.areaSlug] ?? 0) + 1;
+    }
+    return counts;
+  }, [restaurants]);
+
   return (
     <div
       dir={lang === "ur" ? "rtl" : "ltr"}
       className="min-h-screen overflow-x-hidden bg-white text-zinc-900"
     >
       {/* Top Navbar (Foodpanda-style clean white header with real Lucide icons) */}
-      <header className="sticky top-0 z-20 border-b border-zinc-200/80 bg-white shadow-2xs">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-1.5 px-2.5 py-2 sm:gap-4 sm:px-4 sm:py-3">
+      <header className="sticky top-0 z-20 border-b border-zinc-200/80 bg-white/95 shadow-2xs backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-1.5 px-3 py-2 sm:gap-4 sm:px-4 sm:py-3">
           {/* Left: Khaofox Mascot Brand Logo */}
           <a href="#" className="flex shrink-0 items-center">
             <Image
@@ -783,11 +954,11 @@ export function ZeelemaHome({
               width={180}
               height={56}
               priority
-              className="h-12 w-auto object-contain"
+              className="h-9 w-auto object-contain sm:h-12"
             />
           </a>
 
-          {/* Center: Custom Beautiful Area Dropdown */}
+          {/* Center: Custom Beautiful Area Dropdown (Desktop) */}
           <div ref={areaDropdownRef} className="relative hidden md:block">
             <button
               type="button"
@@ -795,8 +966,15 @@ export function ZeelemaHome({
               aria-expanded={areaMenuOpen}
               className="flex items-center gap-2 rounded-full border border-zinc-200 bg-zinc-50/80 px-4 py-2 text-sm transition hover:border-amber-300 hover:bg-amber-50/40"
             >
-              <MapPin className="h-4 w-4 shrink-0 text-[#E11D48]" strokeWidth={2.2} />
-              <span className="font-bold text-zinc-900">{t.newAddress}</span>
+              <span className="relative flex items-center">
+                <MapPin className="h-4 w-4 shrink-0 text-[#E11D48]" strokeWidth={2.2} />
+                {isLiveLocation && (
+                  <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white" />
+                )}
+              </span>
+              <span className="font-bold text-zinc-900">
+                {isLiveLocation ? t.liveLocation : t.newAddress}
+              </span>
               <span className="text-zinc-300">|</span>
               <span className="font-medium text-zinc-600">{selectedAreaLabel}</span>
               <ChevronDown
@@ -807,10 +985,10 @@ export function ZeelemaHome({
             </button>
 
             {areaMenuOpen && (
-              <div className="absolute top-full left-0 z-40 mt-2 w-72 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-xl">
+              <div className="absolute top-full left-0 z-40 mt-2 w-76 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-xl">
                 <button
                   type="button"
-                  onClick={handleAutoDetectLocation}
+                  onClick={() => handleAutoDetectLocation(true)}
                   disabled={detectingLocation}
                   className="mb-1 flex w-full items-center gap-2 rounded-xl bg-rose-50 px-3 py-2.5 text-left text-xs font-bold text-[#E11D48] transition hover:bg-rose-100 disabled:opacity-60"
                 >
@@ -821,12 +999,16 @@ export function ZeelemaHome({
                   />
                   <span>
                     {detectingLocation
-                      ? "Detecting your city..."
-                      : "Auto-detect my location (GPS)"}
+                      ? t.detectingLoc
+                      : t.useLiveGps}
                   </span>
                 </button>
                 {locationDetectNote && (
-                  <p className="px-3 py-1.5 text-[11px] font-medium text-amber-700">
+                  <p
+                    className={`px-3 py-1.5 text-[11px] font-medium ${
+                      isLiveLocation ? "text-emerald-700" : "text-amber-700"
+                    }`}
+                  >
                     {locationDetectNote}
                   </p>
                 )}
@@ -836,7 +1018,7 @@ export function ZeelemaHome({
                 <button
                   type="button"
                   onClick={() => {
-                    selectArea("all");
+                    selectArea("all", { manual: true });
                     setAreaMenuOpen(false);
                   }}
                   className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
@@ -853,12 +1035,13 @@ export function ZeelemaHome({
                 </button>
                 {areas.map((area) => {
                   const active = selectedArea === area.slug;
+                  const isNearest = liveNearestSlug === area.slug;
                   return (
                     <button
                       key={area.slug}
                       type="button"
                       onClick={() => {
-                        selectArea(area.slug);
+                        selectArea(area.slug, { manual: true });
                         setAreaMenuOpen(false);
                       }}
                       className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
@@ -870,6 +1053,11 @@ export function ZeelemaHome({
                       <span className="flex items-center gap-2">
                         <MapPin className="h-4 w-4" />
                         <span>{area.name}</span>
+                        {isNearest && (
+                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                            {t.nearestTag}
+                          </span>
+                        )}
                       </span>
                       {active && <Check className="h-4 w-4" />}
                     </button>
@@ -879,8 +1067,32 @@ export function ZeelemaHome({
             )}
           </div>
 
-          {/* Right: Log in, Sign up (when logged out), Language, Account Icon Dropdown */}
+          {/* Right: Mobile Location Icon, Log in, Sign up (when logged out), Language, Account Icon Dropdown */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+            {/* Mobile Header Quick Location Icon */}
+            <button
+              type="button"
+              onClick={() => setMobileLocationSheetOpen(true)}
+              aria-label={`Delivery location: ${selectedAreaLabel}`}
+              title={`Location: ${selectedAreaLabel}`}
+              className={`relative flex h-8 w-8 items-center justify-center rounded-full border transition active:scale-95 md:hidden ${
+                isLiveLocation
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  : "border-rose-200 bg-rose-50 text-[#E11D48]"
+              }`}
+            >
+              {detectingLocation ? (
+                <LocateFixed className="h-4 w-4 animate-spin text-[#E11D48]" strokeWidth={2.2} />
+              ) : (
+                <MapPin className="h-4 w-4" strokeWidth={2.2} />
+              )}
+              {isLiveLocation && !detectingLocation && (
+                <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
+                </span>
+              )}
+            </button>
             {!customerUser && (
               <>
                 <button
@@ -1002,50 +1214,89 @@ export function ZeelemaHome({
           </div>
         </div>
 
-        {/* Mobile Area Selector Row */}
-        <div className="flex items-center gap-2 border-t border-zinc-100 px-3 py-2 md:hidden">
-          <button
-            type="button"
-            onClick={handleAutoDetectLocation}
-            disabled={detectingLocation}
-            aria-label="Auto-detect location"
-            title="Auto-detect location"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-rose-50 text-[#E11D48]"
-          >
-            <LocateFixed
-              className={`h-3.5 w-3.5 ${detectingLocation ? "animate-spin" : ""}`}
-            />
-          </button>
-          <div className="flex flex-1 gap-1.5 overflow-x-auto">
+        {/* Sleek App-Style Mobile Delivery Location Bar */}
+        <div className="border-t border-zinc-100 bg-gradient-to-r from-rose-50/60 via-white to-amber-50/40 px-3 py-2 md:hidden">
+          <div className="flex items-center justify-between gap-2">
             <button
               type="button"
-              onClick={() => selectArea("all")}
-              className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition ${
-                selectedArea === "all"
-                  ? "bg-[#E11D48] text-white"
-                  : "bg-zinc-100 text-zinc-700"
+              onClick={() => setMobileLocationSheetOpen(true)}
+              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl py-0.5 text-left transition active:opacity-80"
+            >
+              <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#E11D48] text-white shadow-xs">
+                <MapPin className="h-4 w-4" strokeWidth={2.3} />
+                {isLiveLocation && (
+                  <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-75" />
+                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-white" />
+                  </span>
+                )}
+              </span>
+
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1 text-[10px] font-bold leading-tight">
+                  {detectingLocation ? (
+                    <span className="text-[#E11D48]">{t.detectingLoc}</span>
+                  ) : isLiveLocation ? (
+                    <span className="inline-flex items-center gap-1 text-emerald-700">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                      {t.liveLocation}
+                    </span>
+                  ) : (
+                    <span className="text-zinc-500">{t.deliveringTo}</span>
+                  )}
+                </span>
+                <span className="mt-0.5 flex items-center gap-1 text-[13px] font-extrabold leading-tight text-zinc-900">
+                  <span className="truncate">{selectedAreaLabel}</span>
+                  {isLiveLocation &&
+                    liveDistanceKm !== null &&
+                    liveDistanceKm <= 35 &&
+                    selectedArea !== "all" && (
+                      <span className="shrink-0 text-[11px] font-semibold text-zinc-500">
+                        • ~{liveDistanceKm} km
+                      </span>
+                    )}
+                  <ChevronDown
+                    className="h-3.5 w-3.5 shrink-0 text-[#E11D48]"
+                    strokeWidth={2.5}
+                  />
+                </span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleAutoDetectLocation(false)}
+              disabled={detectingLocation}
+              aria-label="Auto-detect live location"
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11px] font-bold shadow-2xs transition active:scale-95 disabled:opacity-60 ${
+                isLiveLocation
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  : "border-rose-200 bg-white text-[#E11D48] hover:bg-rose-50"
               }`}
             >
-              {t.allAreas}
+              <LocateFixed
+                className={`h-3.5 w-3.5 ${detectingLocation ? "animate-spin" : ""}`}
+                strokeWidth={2.2}
+              />
+              <span>
+                {detectingLocation ? "..." : isLiveLocation ? "Live" : "Auto"}
+              </span>
             </button>
-            {areas.map((area) => {
-              const active = selectedArea === area.slug;
-              return (
-                <button
-                  key={area.slug}
-                  type="button"
-                  onClick={() => selectArea(area.slug)}
-                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition ${
-                    active
-                      ? "bg-[#E11D48] text-white"
-                      : "bg-zinc-100 text-zinc-700"
-                  }`}
-                >
-                  {area.name}
-                </button>
-              );
-            })}
           </div>
+
+          {locationDetectNote && !isLiveLocation && (
+            <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/90 px-2.5 py-1 text-[11px] font-medium text-amber-800">
+              <span className="leading-snug">{locationDetectNote}</span>
+              <button
+                type="button"
+                onClick={() => setLocationDetectNote(null)}
+                aria-label="Dismiss location notice"
+                className="shrink-0 rounded p-0.5 text-amber-700 hover:bg-amber-100"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </div>
+          )}
         </div>
       </header>
 
@@ -2583,6 +2834,166 @@ export function ZeelemaHome({
                   );
                 })
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Delivery Location Bottom Sheet */}
+      {mobileLocationSheetOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] md:hidden">
+          <button
+            type="button"
+            aria-label="Close location picker"
+            onClick={() => setMobileLocationSheetOpen(false)}
+            className="absolute inset-0 cursor-default"
+          />
+          <div className="relative z-10 w-full max-w-lg rounded-t-3xl bg-white px-4 pt-3 pb-6 shadow-2xl">
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-200" />
+
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-extrabold text-zinc-900">
+                  {t.selectAddress}
+                </h2>
+                <p className="text-[11px] font-medium text-zinc-500">
+                  {livePlaceLabel && isLiveLocation
+                    ? `Near ${livePlaceLabel}`
+                    : t.useLiveGpsSub}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileLocationSheetOpen(false)}
+                aria-label="Close"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-100 text-zinc-600 transition hover:bg-zinc-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Real-Time GPS Auto-Detect Action Card */}
+            <button
+              type="button"
+              onClick={() => handleAutoDetectLocation(true)}
+              disabled={detectingLocation}
+              className="mt-4 flex w-full items-center gap-3 rounded-2xl bg-gradient-to-r from-[#E11D48] to-[#BE123C] px-4 py-3 text-left text-white shadow-md transition active:scale-[0.99] disabled:opacity-70"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
+                <LocateFixed
+                  className={`h-5 w-5 ${detectingLocation ? "animate-spin" : ""}`}
+                />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-extrabold">
+                  {detectingLocation ? t.detectingLoc : t.useLiveGps}
+                </span>
+                <span className="mt-0.5 block text-[11px] text-rose-100">
+                  {isLiveLocation && locationDetectNote
+                    ? locationDetectNote
+                    : t.useLiveGpsSub}
+                </span>
+              </span>
+            </button>
+
+            {locationDetectNote && !isLiveLocation && (
+              <p className="mt-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800">
+                {locationDetectNote}
+              </p>
+            )}
+
+            {/* Area Cards List */}
+            <div className="mt-4 space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  selectArea("all", { manual: true });
+                  setMobileLocationSheetOpen(false);
+                }}
+                className={`flex w-full items-center justify-between rounded-2xl border px-3.5 py-3 text-left transition ${
+                  selectedArea === "all"
+                    ? "border-[#E11D48] bg-rose-50/70"
+                    : "border-zinc-200 bg-white hover:bg-zinc-50"
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <span
+                    className={`flex h-9 w-9 items-center justify-center rounded-xl ${
+                      selectedArea === "all"
+                        ? "bg-[#E11D48] text-white"
+                        : "bg-zinc-100 text-zinc-600"
+                    }`}
+                  >
+                    <MapPin className="h-4 w-4" />
+                  </span>
+                  <span>
+                    <span className="block text-sm font-bold text-zinc-900">
+                      {t.allAreas}
+                    </span>
+                    <span className="block text-[11px] text-zinc-500">
+                      {areaRestaurantCounts.all ?? 0} kitchens available
+                    </span>
+                  </span>
+                </span>
+                {selectedArea === "all" && (
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#E11D48] text-white">
+                    <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                  </span>
+                )}
+              </button>
+
+              {areas.map((area) => {
+                const active = selectedArea === area.slug;
+                const isNearest = liveNearestSlug === area.slug;
+                const count = areaRestaurantCounts[area.slug] ?? 0;
+                return (
+                  <button
+                    key={area.slug}
+                    type="button"
+                    onClick={() => {
+                      selectArea(area.slug, { manual: true });
+                      setMobileLocationSheetOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-2xl border px-3.5 py-3 text-left transition ${
+                      active
+                        ? "border-[#E11D48] bg-rose-50/70"
+                        : "border-zinc-200 bg-white hover:bg-zinc-50"
+                    }`}
+                  >
+                    <span className="flex items-center gap-3">
+                      <span
+                        className={`flex h-9 w-9 items-center justify-center rounded-xl ${
+                          active
+                            ? "bg-[#E11D48] text-white"
+                            : "bg-zinc-100 text-zinc-600"
+                        }`}
+                      >
+                        <MapPin className="h-4 w-4" />
+                      </span>
+                      <span>
+                        <span className="flex items-center gap-1.5 text-sm font-bold text-zinc-900">
+                          <span>{area.name}</span>
+                          {isNearest && (
+                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                              {t.nearestTag}
+                            </span>
+                          )}
+                        </span>
+                        <span className="block text-[11px] text-zinc-500">
+                          {count > 0
+                            ? `${count} ${count === 1 ? "kitchen" : "kitchens"} delivering`
+                            : "Restaurants coming soon"}
+                        </span>
+                      </span>
+                    </span>
+                    {active && (
+                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#E11D48] text-white">
+                        <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

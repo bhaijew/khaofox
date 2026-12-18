@@ -6,32 +6,67 @@ const AREA_COORDS = [
   { slug: "dhok-amb", name: "Dhok Amb", lat: 33.0998, lng: 73.2934 },
 ] as const;
 
+function haversineKm(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
 function detectNearestArea(
   lat: number,
   lng: number,
   textHint: string
-): { slug: string; name: string } {
+): { slug: string; name: string; distanceKm: number } {
   const lower = textHint.toLowerCase();
   if (lower.includes("dhok amb") || lower.includes("dokh amb")) {
-    return { slug: "dhok-amb", name: "Dhok Amb" };
+    const target = AREA_COORDS[2];
+    return {
+      slug: target.slug,
+      name: target.name,
+      distanceKm: Number(haversineKm(lat, lng, target.lat, target.lng).toFixed(1)),
+    };
   }
   if (lower.includes("gujar khan") || lower.includes("gujjar khan")) {
-    return { slug: "gujar-khan", name: "Gujar Khan" };
+    const target = AREA_COORDS[1];
+    return {
+      slug: target.slug,
+      name: target.name,
+      distanceKm: Number(haversineKm(lat, lng, target.lat, target.lng).toFixed(1)),
+    };
   }
   if (lower.includes("sohawa")) {
-    return { slug: "sohawa", name: "Sohawa" };
+    const target = AREA_COORDS[0];
+    return {
+      slug: target.slug,
+      name: target.name,
+      distanceKm: Number(haversineKm(lat, lng, target.lat, target.lng).toFixed(1)),
+    };
   }
 
   let best: (typeof AREA_COORDS)[number] = AREA_COORDS[0];
   let bestDist = Infinity;
   for (const area of AREA_COORDS) {
-    const d = (lat - area.lat) ** 2 + (lng - area.lng) ** 2;
+    const d = haversineKm(lat, lng, area.lat, area.lng);
     if (d < bestDist) {
       bestDist = d;
       best = area;
     }
   }
-  return { slug: best.slug, name: best.name };
+  return {
+    slug: best.slug,
+    name: best.name,
+    distanceKm: Number(bestDist.toFixed(1)),
+  };
 }
 
 export async function GET(request: Request) {
@@ -146,6 +181,7 @@ export async function GET(request: Request) {
       city: city || area.name,
       areaSlug: area.slug,
       areaName: area.name,
+      distanceKm: area.distanceKm,
       latitude: Number(lat.toFixed(6)),
       longitude: Number(lng.toFixed(6)),
     },

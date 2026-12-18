@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Clock,
   Info,
+  LocateFixed,
   Minus,
   Plus,
   Search,
@@ -100,6 +101,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [locatingAddress, setLocatingAddress] = useState(false);
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -156,6 +158,26 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
 
   useEffect(() => {
     let active = true;
+    if (typeof window !== "undefined") {
+      try {
+        const rawLive = window.localStorage.getItem("khaofox_live_location");
+        if (rawLive) {
+          const parsed = JSON.parse(rawLive) as {
+            address?: string | null;
+            updatedAt?: number;
+          };
+          const fresh =
+            typeof parsed.updatedAt === "number" &&
+            Date.now() - parsed.updatedAt < 1000 * 60 * 60 * 2;
+          if (fresh && parsed.address && parsed.address.trim().length >= 5) {
+            setDeliveryAddress((prev) => prev || parsed.address!.trim());
+          }
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
     fetch("/api/customer/me", { cache: "no-store" })
       .then((res) => res.json())
       .then((data: {
@@ -503,6 +525,39 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     });
   }
 
+  function handleDetectDeliveryAddress() {
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      return;
+    }
+    setLocatingAddress(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const res = await fetch(
+            `/api/geocode/reverse?lat=${encodeURIComponent(
+              pos.coords.latitude
+            )}&lng=${encodeURIComponent(pos.coords.longitude)}`,
+            { cache: "no-store" }
+          );
+          if (res.ok) {
+            const geo = (await res.json()) as { address?: string };
+            if (geo.address) {
+              setDeliveryAddress(geo.address);
+            }
+          }
+        } catch {
+          // Keep current input
+        } finally {
+          setLocatingAddress(false);
+        }
+      },
+      () => {
+        setLocatingAddress(false);
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 30_000 }
+    );
+  }
+
   async function handlePlaceOrder(e: React.FormEvent) {
     e.preventDefault();
     setErrorMessage(null);
@@ -815,12 +870,25 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
 
               {orderType === "delivery" && (
                 <div>
-                  <label
-                    htmlFor={`${idPrefix}-delivery-address`}
-                    className="block text-xs font-semibold text-zinc-700"
-                  >
-                    Delivery Address ({restaurant.areaName})
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor={`${idPrefix}-delivery-address`}
+                      className="block text-xs font-semibold text-zinc-700"
+                    >
+                      Delivery Address ({restaurant.areaName})
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleDetectDeliveryAddress}
+                      disabled={locatingAddress}
+                      className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-[#E11D48] transition hover:bg-rose-100 disabled:opacity-60"
+                    >
+                      <LocateFixed
+                        className={`h-3 w-3 ${locatingAddress ? "animate-spin" : ""}`}
+                      />
+                      <span>{locatingAddress ? "Locating..." : "Live GPS"}</span>
+                    </button>
+                  </div>
                   <textarea
                     id={`${idPrefix}-delivery-address`}
                     required
