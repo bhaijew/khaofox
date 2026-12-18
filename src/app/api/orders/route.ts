@@ -3,6 +3,7 @@ import { after, NextResponse } from "next/server";
 import { getCustomerSession } from "@/lib/customer-auth";
 import { getPool } from "@/lib/db";
 import { calculateDeliveryPricing } from "@/lib/delivery-pricing";
+import { publishPartnerOrderEvent } from "@/lib/realtime";
 import {
   normalizeAddonsConfig,
   normalizeVariantsConfig,
@@ -64,6 +65,18 @@ function generateOrderCode(): string {
 }
 
 export async function POST(request: Request) {
+  // Strictly require an authenticated customer session before placing any order
+  const customerSession = await getCustomerSession();
+  if (!customerSession) {
+    return NextResponse.json(
+      {
+        error: "Please log in with WhatsApp or Email to place an order.",
+        requireLogin: true,
+      },
+      { status: 401 }
+    );
+  }
+
   let body: CreateOrderBody;
   try {
     body = (await request.json()) as CreateOrderBody;
@@ -208,7 +221,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid restaurant." }, { status: 400 });
   }
 
-  const customerSession = await getCustomerSession();
   const pool = getPool();
   const client = await pool.connect();
 
@@ -363,17 +375,39 @@ export async function POST(request: Request) {
       finalPaymentProof = rawPaymentProof;
     }
 
-    // Reject orders from blocked customers (indexed partial lookup)
+    // Verify authenticated customer still exists and is NOT blocked
     const phoneLast10 = customerPhone.replace(/\D/g, "").slice(-10);
+    const customerVerify = await client.query<{ id: string; is_blocked: boolean }>(
+      `SELECT id, COALESCE(is_blocked, FALSE) AS is_blocked
+       FROM customers
+       WHERE id = $1
+       LIMIT 1`,
+      [customerSession.customerId]
+    );
+    if (customerVerify.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return NextResponse.json(
+        {
+          error: "Your session has expired. Please log in again to place an order.",
+          requireLogin: true,
+        },
+        { status: 401 }
+      );
+    }
+    if (customerVerify.rows[0].is_blocked) {
+      await client.query("ROLLBACK");
+      return NextResponse.json(
+        { error: "Your account has been blocked from placing orders on Khaofox." },
+        { status: 403 }
+      );
+    }
     const blockedCheck = await client.query<{ id: string }>(
       `SELECT id FROM customers
        WHERE is_blocked = TRUE
-         AND (
-           ($1::uuid IS NOT NULL AND id = $1::uuid)
-           OR ($2 <> '' AND RIGHT(REGEXP_REPLACE(phone, '\\D', '', 'g'), 10) = $2)
-         )
+         AND $1 <> ''
+         AND RIGHT(REGEXP_REPLACE(phone, '\\D', '', 'g'), 10) = $1
        LIMIT 1`,
-      [customerSession?.customerId ?? null, phoneLast10]
+      [phoneLast10]
     );
     if (blockedCheck.rows.length > 0) {
       await client.query("ROLLBACK");
@@ -755,10 +789,15 @@ export async function POST(request: Request) {
       `📍 Track live status: ${trackUrl}`,
     ].join("\n");
 
-    // Use Next.js after() so both WhatsApp notifications complete reliably on Vercel Serverless
-    // without blocking the customer's checkout response.
+    // Push real-time order alert to Partner Dashboard + WhatsApp notifications in background
     after(async () => {
       const jobs: Promise<void>[] = [
+        publishPartnerOrderEvent({
+          restaurantId: restaurant.id,
+          orderId,
+          orderCode,
+          createdAt: new Date().toISOString(),
+        }).catch(() => {}),
         sendWhatsAppMessage(customerPhone, customerMessage).catch((err) => {
           console.error("[WhatsApp] Customer order notification failed:", err);
         }),

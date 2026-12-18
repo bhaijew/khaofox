@@ -776,21 +776,23 @@ export function PartnerDashboard({
     return () => window.clearInterval(timer);
   }, [isOpen, openingTime, closingTime, enforceSchedule]);
 
-  // 15-second Live Auto-Refresh + New Order Sound (Current Shift)
+  // Real-Time Instant SSE New-Order Stream + 12-second Fallback Auto-Refresh (Current Shift)
   useEffect(() => {
     if (!autoRefresh) return;
+    let active = true;
 
-    const timer = window.setInterval(async () => {
+    const pullLatestOrders = async () => {
       try {
         const res = await fetch("/api/partner/orders?scope=shift", {
           cache: "no-store",
         });
-        if (!res.ok) return;
+        if (!res.ok || !active) return;
         const data = (await res.json()) as {
           orders?: PartnerOrder[];
           shiftInfo?: ShiftWindow;
           totalHistoryCount?: number;
         };
+        if (!active) return;
         const latest = data.orders ?? [];
 
         if (data.shiftInfo) setShiftInfo(data.shiftInfo);
@@ -816,9 +818,30 @@ export function PartnerDashboard({
       } catch {
         // Ignore transient poll errors
       }
-    }, 15_000);
+    };
 
-    return () => window.clearInterval(timer);
+    // Real-time SSE listener: triggers immediate fetch the instant a customer places an order!
+    let es: EventSource | null = null;
+    if (typeof EventSource !== "undefined") {
+      try {
+        es = new EventSource("/api/partner/orders/stream");
+        es.addEventListener("new_order", () => {
+          void pullLatestOrders();
+        });
+      } catch {
+        // Fallback polling continues seamlessly
+      }
+    }
+
+    const timer = window.setInterval(() => {
+      void pullLatestOrders();
+    }, 12_000);
+
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      es?.close();
+    };
   }, [autoRefresh, soundEnabled]);
 
   const loadOrderHistory = useCallback(

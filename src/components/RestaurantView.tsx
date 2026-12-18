@@ -7,6 +7,10 @@ import type { SavedCustomerAddress } from "@/app/api/customer/addresses/route";
 import type { RestaurantReview } from "@/app/api/reviews/route";
 import { OrderStatusPushButton } from "@/components/CustomerExtrasModal";
 import {
+  CustomerQuickLoginModal,
+  type AuthenticatedCustomer,
+} from "@/components/CustomerQuickLoginModal";
+import {
   Bike,
   CalendarClock,
   CheckCircle2,
@@ -17,6 +21,7 @@ import {
   Flame,
   Info,
   LocateFixed,
+  Lock,
   MapPin,
   Minus,
   Plus,
@@ -25,6 +30,7 @@ import {
   Star,
   Tag,
   UploadCloud,
+  User,
   X,
 } from "lucide-react";
 import {
@@ -165,6 +171,10 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [loggedInCustomer, setLoggedInCustomer] =
+    useState<AuthenticatedCustomer | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [customerLat, setCustomerLat] = useState<number | null>(null);
   const [customerLng, setCustomerLng] = useState<number | null>(null);
   const [locatingAddress, setLocatingAddress] = useState(false);
@@ -395,20 +405,22 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     fetch("/api/customer/me", { cache: "no-store" })
       .then((res) => res.json())
       .then((data: {
-        customer?: {
-          name: string;
-          phone: string;
-          defaultAddress: string | null;
-        } | null;
+        customer?: AuthenticatedCustomer | null;
       }) => {
-        if (!active || !data.customer) return;
+        if (!active) return;
+        setAuthChecked(true);
+        if (!data.customer) {
+          setLoggedInCustomer(null);
+          return;
+        }
+        setLoggedInCustomer(data.customer);
         setCustomerName((prev) => prev || data.customer!.name);
         setCustomerPhone((prev) => prev || data.customer!.phone);
         setDeliveryAddress((prev) => prev || data.customer!.defaultAddress || "");
         setReviewName((prev) => prev || data.customer!.name);
       })
       .catch(() => {
-        // Ignore
+        if (active) setAuthChecked(true);
       });
 
     fetch(`/api/reviews?slug=${encodeURIComponent(restaurant.slug)}`, {
@@ -857,9 +869,41 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     );
   }
 
+  function handleCustomerLoginSuccess(customer: AuthenticatedCustomer) {
+    setLoggedInCustomer(customer);
+    setAuthChecked(true);
+    setLoginModalOpen(false);
+    setErrorMessage(null);
+    setCustomerName((prev) => prev || customer.name);
+    setCustomerPhone((prev) => prev || customer.phone);
+    setDeliveryAddress((prev) => prev || customer.defaultAddress || "");
+    setReviewName((prev) => prev || customer.name);
+
+    // Refresh saved addresses & reviews ownership immediately after login
+    fetch("/api/customer/addresses", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { addresses?: SavedCustomerAddress[] } | null) => {
+        if (data?.addresses) setSavedAddresses(data.addresses);
+      })
+      .catch(() => {});
+    fetch(`/api/reviews?slug=${encodeURIComponent(restaurant.slug)}`, {
+      cache: "no-store",
+    })
+      .then((res) => res.json())
+      .then((data: { reviews?: RestaurantReview[] }) => {
+        if (data.reviews) setReviews(data.reviews);
+      })
+      .catch(() => {});
+  }
+
   async function handlePlaceOrder(e: React.FormEvent) {
     e.preventDefault();
     setErrorMessage(null);
+
+    if (!loggedInCustomer) {
+      setLoginModalOpen(true);
+      return;
+    }
 
     if (!liveIsOpen && scheduleMode !== "later") {
       setErrorMessage(
@@ -953,9 +997,19 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
 
       const data = (await response.json()) as {
         error?: string;
+        requireLogin?: boolean;
         orderCode?: string;
         totalPkr?: number;
       };
+
+      if (response.status === 401 || data.requireLogin) {
+        setLoggedInCustomer(null);
+        setLoginModalOpen(true);
+        setErrorMessage(
+          data.error ?? "Please log in with WhatsApp or Email to place an order."
+        );
+        return;
+      }
 
       if (!response.ok || !data.orderCode) {
         setErrorMessage(data.error ?? "Could not place order.");
@@ -1284,7 +1338,43 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               </div>
             </div>
 
+            {!loggedInCustomer ? (
+              <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50/70 p-4 text-center">
+                <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#E11D48] shadow-2xs">
+                  <Lock className="h-5 w-5" />
+                </div>
+                <p className="mt-2.5 text-sm font-extrabold text-zinc-900">
+                  Login Required to Place Order
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-600">
+                  Sign in with WhatsApp OTP or Email to place real-time orders
+                  and track live delivery updates. Your cart stays saved!
+                </p>
+                <button
+                  type="button"
+                  disabled={!authChecked}
+                  onClick={() => setLoginModalOpen(true)}
+                  className="mt-3.5 w-full rounded-xl bg-[#E11D48] py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#BE123C] disabled:opacity-50"
+                >
+                  {authChecked
+                    ? "Login with WhatsApp / Email to Order"
+                    : "Checking login status..."}
+                </button>
+              </div>
+            ) : (
             <form onSubmit={handlePlaceOrder} className="mt-4 space-y-3">
+              <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-[11px]">
+                <span className="flex items-center gap-1.5 font-bold text-emerald-800">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>Ordering as {loggedInCustomer.name}</span>
+                </span>
+                <Link
+                  href="/profile"
+                  className="font-bold text-emerald-700 underline hover:text-emerald-900"
+                >
+                  Profile
+                </Link>
+              </div>
               <div>
                 <label
                   htmlFor={`${idPrefix}-customer-name`}
@@ -1661,6 +1751,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                   : "Place Order (Cash on Delivery)"}
               </button>
             </form>
+            )}
           </>
         )}
       </>
@@ -1683,17 +1774,40 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
             />
           </Link>
 
-          <button
-            type="button"
-            onClick={() => setIsMobileCartOpen(true)}
-            className="flex items-center gap-2 rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-bold text-zinc-800 transition hover:bg-zinc-200 lg:pointer-events-none"
-          >
-            <ShoppingBag className="h-4 w-4 text-[#E11D48]" />
-            <span>
-              {totalCount} {totalCount === 1 ? "item" : "items"} • Rs.{" "}
-              {totalPkr.toLocaleString()}
-            </span>
-          </button>
+          <div className="flex items-center gap-2">
+            {loggedInCustomer ? (
+              <Link
+                href="/profile"
+                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-bold text-zinc-800 transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E11D48]"
+              >
+                <User className="h-3.5 w-3.5 text-[#E11D48]" />
+                <span className="max-w-[96px] truncate">
+                  {loggedInCustomer.name.split(" ")[0]}
+                </span>
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setLoginModalOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#E11D48] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#BE123C]"
+              >
+                <Lock className="h-3.5 w-3.5" />
+                <span>Login</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setIsMobileCartOpen(true)}
+              className="flex items-center gap-2 rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-bold text-zinc-800 transition hover:bg-zinc-200 lg:pointer-events-none"
+            >
+              <ShoppingBag className="h-4 w-4 text-[#E11D48]" />
+              <span>
+                {totalCount} {totalCount === 1 ? "item" : "items"} • Rs.{" "}
+                {totalPkr.toLocaleString()}
+              </span>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -2925,6 +3039,11 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
           </div>
         </div>
       )}
+      <CustomerQuickLoginModal
+        open={loginModalOpen}
+        onClose={() => setLoginModalOpen(false)}
+        onSuccess={handleCustomerLoginSuccess}
+      />
     </div>
   );
 }
