@@ -35,11 +35,15 @@ export async function GET() {
   }
 
   try {
-    const userCheck = await query<{ is_blocked: boolean }>(
+    const userCheck = await query<{
+      is_blocked: boolean;
+      has_custom_password: boolean;
+    }>(
       `UPDATE customers
        SET last_seen_at = NOW()
        WHERE id = $1
-       RETURNING is_blocked`,
+       RETURNING COALESCE(is_blocked, FALSE) AS is_blocked,
+                 COALESCE(has_custom_password, FALSE) AS has_custom_password`,
       [session.customerId]
     );
 
@@ -138,6 +142,7 @@ export async function GET() {
         phone: session.phone,
         email: session.email,
         defaultAddress: session.defaultAddress,
+        hasCustomPassword: Boolean(userCheck.rows[0].has_custom_password),
       },
       orders: result.rows.map((r) => ({
         id: r.id,
@@ -172,8 +177,10 @@ export async function GET() {
         phone: session.phone,
         email: session.email,
         defaultAddress: session.defaultAddress,
+        hasCustomPassword: true,
       },
       orders: [],
+      reviews: [],
     });
   }
 }

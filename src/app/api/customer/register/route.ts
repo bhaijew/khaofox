@@ -57,8 +57,8 @@ export async function POST(request: Request) {
 
     const passwordHash = hashPassword(password);
     const result = await query<{ id: string }>(
-      `INSERT INTO customers (name, phone, email, password_hash, default_address)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO customers (name, phone, email, password_hash, has_custom_password, default_address)
+       VALUES ($1, $2, $3, $4, TRUE, $5)
        RETURNING id`,
       [name, phone, email, passwordHash, defaultAddress]
     );

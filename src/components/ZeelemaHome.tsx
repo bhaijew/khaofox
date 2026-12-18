@@ -637,6 +637,7 @@ export function ZeelemaHome({
     | "whatsapp_phone"
     | "whatsapp_otp"
     | "whatsapp_profile"
+    | "set_password"
   >("welcome");
   const [otpCode, setOtpCode] = useState("");
   const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
@@ -758,7 +759,7 @@ export function ZeelemaHome({
               password: authPassword,
               defaultAddress: authAddress,
             }
-          : { email: authEmail, password: authPassword };
+          : { identifier: authEmail, email: authEmail, password: authPassword };
 
       const response = await fetch(endpoint, {
         method: "POST",
@@ -2156,17 +2157,45 @@ export function ZeelemaHome({
                       const res = await fetch("/api/customer/check-email", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ email: authEmail }),
+                        body: JSON.stringify({ identifier: authEmail, email: authEmail }),
                       });
                       const data = (await res.json()) as {
                         exists?: boolean;
+                        isPhone?: boolean;
+                        hasCustomPassword?: boolean;
                         error?: string;
                       };
                       if (!res.ok) {
-                        setAuthError(data.error ?? "Invalid email address.");
+                        setAuthError(data.error ?? "Invalid email or phone number.");
                         return;
                       }
-                      if (data.exists) {
+                      if (data.exists && data.hasCustomPassword) {
+                        setAuthMode("login");
+                        setAuthStep("login");
+                      } else if (data.isPhone) {
+                        // Phone user without password (or new phone) -> 1-time WhatsApp OTP
+                        setAuthPhone(authEmail);
+                        const otpRes = await fetch("/api/customer/otp/send", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            channel: "whatsapp",
+                            target: authEmail,
+                          }),
+                        });
+                        const otpData = (await otpRes.json()) as {
+                          ok?: boolean;
+                          error?: string;
+                        };
+                        if (!otpRes.ok || !otpData.ok) {
+                          setAuthError(
+                            otpData.error ?? "Could not send WhatsApp OTP."
+                          );
+                          return;
+                        }
+                        setOtpCode("");
+                        setAuthStep("whatsapp_otp");
+                      } else if (data.exists) {
                         setAuthMode("login");
                         setAuthStep("login");
                       } else {
@@ -2204,12 +2233,12 @@ export function ZeelemaHome({
                   className="mt-5 space-y-4"
                 >
                   <input
-                    type="email"
+                    type="text"
                     required
                     autoFocus
                     value={authEmail}
                     onChange={(e) => setAuthEmail(e.target.value)}
-                    placeholder="Email"
+                    placeholder="WhatsApp number or Email"
                     className="w-full rounded-xl border border-zinc-300 px-4 py-3 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-[#E11D48]"
                   />
 
@@ -2221,7 +2250,11 @@ export function ZeelemaHome({
 
                   <button
                     type="submit"
-                    disabled={authSubmitting || !authEmail.includes("@")}
+                    disabled={
+                      authSubmitting ||
+                      (!authEmail.includes("@") &&
+                        authEmail.replace(/\D/g, "").length < 10)
+                    }
                     className="w-full rounded-xl bg-[#E11D48] py-3 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-500"
                   >
                     {authSubmitting ? "Checking..." : "Continue"}
@@ -2366,7 +2399,7 @@ export function ZeelemaHome({
                   Continue with WhatsApp
                 </h2>
                 <p className="mt-1 text-sm text-zinc-500">
-                  We&apos;ll send a 4-digit login code to your WhatsApp
+                  Existing users log in with Password (no OTP!). New users verify once via WhatsApp.
                 </p>
 
                 <form
@@ -2375,6 +2408,24 @@ export function ZeelemaHome({
                     setAuthError(null);
                     setAuthSubmitting(true);
                     try {
+                      // Check if user already has a password -> skip OTP completely!
+                      const checkRes = await fetch("/api/customer/check-email", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ identifier: authPhone }),
+                      });
+                      const checkData = (await checkRes.json()) as {
+                        exists?: boolean;
+                        hasCustomPassword?: boolean;
+                      };
+                      if (checkRes.ok && checkData.exists && checkData.hasCustomPassword) {
+                        setAuthEmail(authPhone);
+                        setAuthPassword("");
+                        setAuthMode("login");
+                        setAuthStep("login");
+                        return;
+                      }
+
                       const res = await fetch("/api/customer/otp/send", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
@@ -2481,6 +2532,7 @@ export function ZeelemaHome({
                       const data = (await res.json()) as {
                         verified?: boolean;
                         isNewCustomer?: boolean;
+                        needsPasswordSetup?: boolean;
                         customer?: {
                           customerId: string;
                           name: string;
@@ -2495,12 +2547,12 @@ export function ZeelemaHome({
                         return;
                       }
                       if (data.isNewCustomer) {
+                        setAuthPassword("");
                         setAuthStep("whatsapp_profile");
                         return;
                       }
                       if (data.customer) {
                         setCustomerUser(data.customer);
-                        setAuthModalOpen(false);
                         const meRes = await fetch("/api/customer/me", {
                           cache: "no-store",
                         });
@@ -2510,6 +2562,12 @@ export function ZeelemaHome({
                           };
                           setPastOrders(meData.orders ?? []);
                         }
+                        if (data.needsPasswordSetup) {
+                          setAuthPassword("");
+                          setAuthStep("set_password");
+                          return;
+                        }
+                        setAuthModalOpen(false);
                       }
                     } catch {
                       setAuthError("Network error. Please try again.");
@@ -2584,6 +2642,7 @@ export function ZeelemaHome({
                         body: JSON.stringify({
                           phone: authPhone,
                           name: authName,
+                          password: authPassword,
                           defaultAddress: authAddress,
                         }),
                       });
@@ -2630,6 +2689,21 @@ export function ZeelemaHome({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-zinc-700">
+                      Set Password (for future logins without OTP)
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      maxLength={200}
+                      value={authPassword}
+                      onChange={(e) => setAuthPassword(e.target.value)}
+                      placeholder="Min 6 characters"
+                      className="mt-1 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#E11D48]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-700">
                       Delivery Address (Optional)
                     </label>
                     <input
@@ -2649,10 +2723,101 @@ export function ZeelemaHome({
 
                   <button
                     type="submit"
-                    disabled={authSubmitting}
+                    disabled={authSubmitting || authPassword.length < 6}
                     className="w-full rounded-xl bg-[#E11D48] py-3 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
                   >
                     {authSubmitting ? "Saving..." : "Finish & Continue"}
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {/* ONE-TIME PASSWORD SETUP FOR EXISTING WHATSAPP / GOOGLE USERS */}
+            {authStep === "set_password" && (
+              <div className="p-6 sm:p-8">
+                <div className="flex items-center justify-between">
+                  <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-[#16A34A]">
+                    1-Time Setup
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAuthModalOpen(false)}
+                    aria-label="Close modal"
+                    className="rounded-full border border-zinc-200 p-1.5 text-zinc-600 transition hover:bg-zinc-100"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <h2 className="mt-4 text-2xl font-extrabold tracking-tight text-zinc-900">
+                  Set your login password
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+                  Create a password once so next time you can log in directly
+                  with your WhatsApp number — no OTP needed!
+                </p>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setAuthError(null);
+                    if (authPassword.length < 6) {
+                      setAuthError("Password must be at least 6 characters.");
+                      return;
+                    }
+                    setAuthSubmitting(true);
+                    try {
+                      const res = await fetch("/api/customer/set-password", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ password: authPassword }),
+                      });
+                      const data = (await res.json()) as {
+                        ok?: boolean;
+                        error?: string;
+                      };
+                      if (!res.ok || !data.ok) {
+                        setAuthError(data.error ?? "Could not save password.");
+                        return;
+                      }
+                      setAuthModalOpen(false);
+                    } catch {
+                      setAuthError("Network error. Please try again.");
+                    } finally {
+                      setAuthSubmitting(false);
+                    }
+                  }}
+                  className="mt-5 space-y-3"
+                >
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-700">
+                      New Password
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      autoFocus
+                      minLength={6}
+                      maxLength={200}
+                      value={authPassword}
+                      onChange={(e) => setAuthPassword(e.target.value)}
+                      placeholder="Min 6 characters"
+                      className="mt-1 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#E11D48]"
+                    />
+                  </div>
+
+                  {authError && (
+                    <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                      {authError}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={authSubmitting || authPassword.length < 6}
+                    className="w-full rounded-xl bg-[#E11D48] py-3 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                  >
+                    {authSubmitting ? "Saving..." : "Save Password & Continue"}
                   </button>
                 </form>
               </div>

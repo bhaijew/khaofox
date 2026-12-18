@@ -6,7 +6,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
+  CheckCircle2,
   Gift,
+  KeyRound,
   LogOut,
   Mail,
   MapPin,
@@ -30,6 +32,7 @@ interface CustomerProfileUser {
   phone: string;
   email: string;
   defaultAddress: string | null;
+  hasCustomPassword?: boolean;
 }
 
 export default function CustomerProfilePage() {
@@ -42,6 +45,11 @@ export default function CustomerProfilePage() {
   const [replyDraft, setReplyDraft] = useState("");
   const [savingReplyId, setSavingReplyId] = useState<string | null>(null);
   const [replyError, setReplyError] = useState<string | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [showChangePw, setShowChangePw] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [pwNotice, setPwNotice] = useState<string | null>(null);
+  const [pwError, setPwError] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
@@ -107,6 +115,39 @@ export default function CustomerProfilePage() {
       setReplyError("Network error while sending reply.");
     } finally {
       setSavingReplyId(null);
+    }
+  }
+
+  async function handleSavePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setPwError(null);
+    setPwNotice(null);
+    if (newPassword.length < 6) {
+      setPwError("Password must be at least 6 characters.");
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      const res = await fetch("/api/customer/set-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: newPassword }),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        setPwError(data.error ?? "Could not save password.");
+        return;
+      }
+      setUser((prev) => (prev ? { ...prev, hasCustomPassword: true } : prev));
+      setNewPassword("");
+      setShowChangePw(false);
+      setPwNotice(
+        "Password saved! Next time log in directly with your WhatsApp number or email + password (no OTP needed)."
+      );
+    } catch {
+      setPwError("Network error while saving password.");
+    } finally {
+      setSavingPassword(false);
     }
   }
 
@@ -235,10 +276,103 @@ export default function CustomerProfilePage() {
             <div className="grid gap-6 lg:grid-cols-12">
               {/* Left Column: Account Details & Saved Addresses */}
               <div className="space-y-6 lg:col-span-5">
+                {/* One-Time Password Setup Banner for WhatsApp / Google users */}
+                {user.hasCustomPassword === false && (
+                  <section className="rounded-3xl border border-amber-200 bg-amber-50/80 p-5 shadow-2xs">
+                    <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-amber-950">
+                      <KeyRound className="h-4 w-4 text-[#E11D48]" />
+                      <span>Set Your Login Password (1-Time)</span>
+                    </h2>
+                    <p className="mt-1 text-xs leading-relaxed text-amber-900/90">
+                      Set a password once so next time you can log in directly
+                      using your WhatsApp number ({user.phone}) + password — no
+                      OTP required!
+                    </p>
+                    <form
+                      onSubmit={handleSavePassword}
+                      className="mt-3 space-y-2.5"
+                    >
+                      <input
+                        type="password"
+                        required
+                        minLength={6}
+                        maxLength={200}
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="Create password (min 6 characters)"
+                        className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs outline-none focus:border-[#E11D48]"
+                      />
+                      {pwError && (
+                        <p className="text-xs font-semibold text-rose-700">
+                          {pwError}
+                        </p>
+                      )}
+                      <button
+                        type="submit"
+                        disabled={savingPassword || newPassword.length < 6}
+                        className="w-full rounded-xl bg-[#E11D48] py-2 text-xs font-bold text-white hover:bg-[#BE123C] disabled:opacity-50"
+                      >
+                        {savingPassword ? "Saving..." : "Save Login Password"}
+                      </button>
+                    </form>
+                  </section>
+                )}
+
+                {pwNotice && (
+                  <p className="flex items-center gap-1.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <span>{pwNotice}</span>
+                  </p>
+                )}
+
                 <section className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xs">
-                  <h2 className="text-sm font-extrabold text-zinc-900">
-                    Account Details
-                  </h2>
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-extrabold text-zinc-900">
+                      Account Details
+                    </h2>
+                    {user.hasCustomPassword !== false && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowChangePw((prev) => !prev);
+                          setPwError(null);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1 text-[11px] font-bold text-zinc-700 hover:bg-zinc-50"
+                      >
+                        <KeyRound className="h-3 w-3 text-[#E11D48]" />
+                        <span>{showChangePw ? "Close" : "Change Password"}</span>
+                      </button>
+                    )}
+                  </div>
+                  {showChangePw && (
+                    <form
+                      onSubmit={handleSavePassword}
+                      className="mt-3 space-y-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3"
+                    >
+                      <input
+                        type="password"
+                        required
+                        minLength={6}
+                        maxLength={200}
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="New password (min 6 characters)"
+                        className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs outline-none focus:border-[#E11D48]"
+                      />
+                      {pwError && (
+                        <p className="text-[11px] font-semibold text-rose-700">
+                          {pwError}
+                        </p>
+                      )}
+                      <button
+                        type="submit"
+                        disabled={savingPassword || newPassword.length < 6}
+                        className="w-full rounded-lg bg-[#E11D48] py-1.5 text-xs font-bold text-white hover:bg-[#BE123C] disabled:opacity-50"
+                      >
+                        {savingPassword ? "Updating..." : "Update Password"}
+                      </button>
+                    </form>
+                  )}
                   <div className="mt-3 space-y-2.5 text-xs">
                     <div className="rounded-xl bg-zinc-50 p-3">
                       <p className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500">

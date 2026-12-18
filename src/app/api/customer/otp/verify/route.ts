@@ -104,8 +104,11 @@ export async function POST(request: Request) {
       email: string;
       default_address: string | null;
       is_blocked: boolean;
+      has_custom_password: boolean;
     }>(
-      `SELECT id, name, phone, email, default_address, is_blocked
+      `SELECT id, name, phone, email, default_address,
+              COALESCE(is_blocked, FALSE) AS is_blocked,
+              COALESCE(has_custom_password, FALSE) AS has_custom_password
        FROM customers
        WHERE RIGHT(REGEXP_REPLACE(phone, '\\D', '', 'g'), 10) = $1
        LIMIT 1`,
@@ -145,12 +148,14 @@ export async function POST(request: Request) {
       ok: true,
       verified: true,
       isNewCustomer: false,
+      needsPasswordSetup: !customer.has_custom_password,
       customer: {
         customerId: customer.id,
         name: customer.name,
         phone: customer.phone,
         email: customer.email,
         defaultAddress: customer.default_address,
+        hasCustomPassword: Boolean(customer.has_custom_password),
       },
     });
     response.cookies.set(CUSTOMER_COOKIE_NAME, token, {

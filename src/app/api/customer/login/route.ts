@@ -12,47 +12,102 @@ interface CustomerRow {
   password_hash: string;
   default_address: string | null;
   is_blocked: boolean;
+  has_custom_password: boolean;
 }
 
 export async function POST(request: Request) {
   const limited = enforceRateLimit(
     `login:customer:${getClientIp(request)}`,
-    12,
+    15,
     15 * 60_000
   );
   if (limited) return limited;
 
-  let body: { email?: unknown; password?: unknown };
+  let body: { identifier?: unknown; email?: unknown; password?: unknown };
   try {
-    body = (await request.json()) as { email?: unknown; password?: unknown };
+    body = (await request.json()) as {
+      identifier?: unknown;
+      email?: unknown;
+      password?: unknown;
+    };
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
 
-  const email =
-    typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const rawIdentifier =
+    typeof body.identifier === "string" && body.identifier.trim().length > 0
+      ? body.identifier.trim()
+      : typeof body.email === "string"
+      ? body.email.trim()
+      : "";
   const password = typeof body.password === "string" ? body.password : "";
 
-  if (!email || !password || email.length > 255 || password.length > 200) {
+  if (
+    !rawIdentifier ||
+    !password ||
+    rawIdentifier.length > 255 ||
+    password.length > 200
+  ) {
     return NextResponse.json(
-      { error: "Email and password are required." },
+      { error: "WhatsApp number or email and password are required." },
+      { status: 400 }
+    );
+  }
+
+  const isEmail = rawIdentifier.includes("@");
+  const normalizedEmail = rawIdentifier.toLowerCase();
+  const phoneLast10 = rawIdentifier.replace(/\D/g, "").slice(-10);
+
+  if (!isEmail && phoneLast10.length < 10) {
+    return NextResponse.json(
+      { error: "Please enter a valid WhatsApp number or email address." },
       { status: 400 }
     );
   }
 
   try {
-    const result = await query<CustomerRow>(
-      `SELECT id, name, phone, email, password_hash, default_address, is_blocked
-       FROM customers
-       WHERE LOWER(email) = $1
-       LIMIT 1`,
-      [email]
-    );
+    const result = isEmail
+      ? await query<CustomerRow>(
+          `SELECT id, name, phone, email, password_hash, default_address,
+                  COALESCE(is_blocked, FALSE) AS is_blocked,
+                  COALESCE(has_custom_password, FALSE) AS has_custom_password
+           FROM customers
+           WHERE LOWER(email) = $1
+           LIMIT 1`,
+          [normalizedEmail]
+        )
+      : await query<CustomerRow>(
+          `SELECT id, name, phone, email, password_hash, default_address,
+                  COALESCE(is_blocked, FALSE) AS is_blocked,
+                  COALESCE(has_custom_password, FALSE) AS has_custom_password
+           FROM customers
+           WHERE RIGHT(REGEXP_REPLACE(phone, '\\D', '', 'g'), 10) = $1
+           ORDER BY COALESCE(has_custom_password, FALSE) DESC, created_at DESC
+           LIMIT 1`,
+          [phoneLast10]
+        );
 
     const customer = result.rows[0];
-    if (!customer || !verifyPassword(password, customer.password_hash)) {
+    if (!customer) {
       return NextResponse.json(
-        { error: "Invalid email or password." },
+        { error: "Invalid WhatsApp number / email or password." },
+        { status: 401 }
+      );
+    }
+
+    if (!verifyPassword(password, customer.password_hash)) {
+      if (!customer.has_custom_password) {
+        return NextResponse.json(
+          {
+            error:
+              "You haven't set a password on this account yet. Log in once with WhatsApp OTP to set your password!",
+            needsOtpFirst: true,
+          },
+          { status: 401 }
+        );
+      }
+      return NextResponse.json(
+        { error: "Invalid WhatsApp number / email or password." },
         { status: 401 }
       );
     }
@@ -84,6 +139,7 @@ export async function POST(request: Request) {
         phone: customer.phone,
         email: customer.email,
         defaultAddress: customer.default_address,
+        hasCustomPassword: Boolean(customer.has_custom_password),
       },
     });
     response.cookies.set(CUSTOMER_COOKIE_NAME, token, {

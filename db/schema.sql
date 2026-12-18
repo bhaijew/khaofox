@@ -463,3 +463,7 @@ ALTER TABLE reviews
 CREATE INDEX IF NOT EXISTS idx_reviews_customer_id
   ON reviews (customer_id, created_at DESC)
   WHERE customer_id IS NOT NULL;
+
+-- 19. One-Time Password Setup for WhatsApp/Google Users (No Repeated OTP Needed)
+ALTER TABLE customers
+  ADD COLUMN IF NOT EXISTS has_custom_password BOOLEAN NOT NULL DEFAULT FALSE;
