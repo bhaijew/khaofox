@@ -1,0 +1,340 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import {
+  ArrowLeft,
+  Gift,
+  LogOut,
+  Mail,
+  MapPin,
+  Phone,
+  ShoppingBag,
+  User,
+} from "lucide-react";
+import type { CustomerPastOrder } from "@/app/api/customer/me/route";
+import { CircleLoader } from "@/components/CircleLoader";
+import { CustomerAddressesPanel } from "@/components/CustomerExtrasModal";
+
+interface CustomerProfileUser {
+  customerId: string;
+  name: string;
+  phone: string;
+  email: string;
+  defaultAddress: string | null;
+}
+
+export default function CustomerProfilePage() {
+  const router = useRouter();
+  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState<CustomerProfileUser | null>(null);
+  const [orders, setOrders] = useState<CustomerPastOrder[]>([]);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/customer/me", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            customer?: CustomerProfileUser | null;
+            orders?: CustomerPastOrder[];
+          } | null
+        ) => {
+          if (!active) return;
+          setUser(data?.customer ?? null);
+          setOrders(data?.orders ?? []);
+        }
+      )
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    try {
+      await fetch("/api/customer/logout", { method: "POST" });
+      router.push("/");
+      router.refresh();
+    } finally {
+      setLoggingOut(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-zinc-50 text-zinc-900">
+      <header className="sticky top-0 z-20 border-b border-zinc-200/80 bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3">
+          <Link href="/" className="flex items-center">
+            <Image
+              src="/khaofox-logo.png"
+              alt="Khaofox"
+              width={150}
+              height={46}
+              priority
+              className="h-9 w-auto object-contain sm:h-11"
+            />
+          </Link>
+
+          <div className="flex items-center gap-2">
+            <Link
+              href="/referral"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 ring-1 ring-amber-200 transition hover:bg-amber-100"
+            >
+              <Gift className="h-3.5 w-3.5 text-[#E11D48]" />
+              <span>Refer &amp; Earn</span>
+            </Link>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Home</span>
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-4xl px-4 py-6 sm:py-8">
+        {loading ? (
+          <div className="py-16">
+            <CircleLoader />
+          </div>
+        ) : !user ? (
+          <div className="mx-auto max-w-md rounded-3xl border border-zinc-200 bg-white p-8 text-center shadow-xs">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-[#E11D48]">
+              <User className="h-7 w-7" />
+            </div>
+            <h1 className="mt-4 text-xl font-extrabold text-zinc-900">
+              Sign in to view your Profile
+            </h1>
+            <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
+              Log in with WhatsApp or Email on Khaofox to manage your saved
+              delivery addresses, view past orders, and earn Rs. 150 referral rewards.
+            </p>
+            <Link
+              href="/"
+              className="mt-5 inline-flex w-full items-center justify-center rounded-xl bg-[#E11D48] py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C]"
+            >
+              Go to Khaofox Home &amp; Log In
+            </Link>
+          </div>
+        ) : (
+          <div className="space-y-6">
+            {/* Profile Hero + Logout */}
+            <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xs sm:p-6">
+              <div className="flex items-center gap-3.5">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#E11D48] to-[#BE123C] text-xl font-extrabold text-white shadow-sm">
+                  {user.name.slice(0, 1).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <h1 className="truncate text-xl font-extrabold text-zinc-900">
+                    {user.name}
+                  </h1>
+                  <p className="text-xs font-medium text-zinc-500">
+                    Khaofox Member • {orders.length}{" "}
+                    {orders.length === 1 ? "order" : "orders"} placed
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={loggingOut}
+                onClick={() => void handleLogout()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-bold text-[#E11D48] transition hover:bg-rose-100 disabled:opacity-50"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>{loggingOut ? "Logging out..." : "Logout"}</span>
+              </button>
+            </section>
+
+            {/* Quick Refer & Earn Banner */}
+            <Link
+              href="/referral"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-[#E11D48] via-[#BE123C] to-amber-600 p-4 text-white shadow-sm transition hover:opacity-95 sm:px-6"
+            >
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20">
+                  <Gift className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="text-sm font-extrabold">
+                    Invite Friends &amp; Get Rs. 150 OFF Each!
+                  </p>
+                  <p className="text-xs text-white/90">
+                    Open your Referral page to share your code on WhatsApp &amp; claim rewards.
+                  </p>
+                </div>
+              </div>
+              <span className="rounded-xl bg-white px-3.5 py-1.5 text-xs font-extrabold text-zinc-900">
+                Open Referral Page →
+              </span>
+            </Link>
+
+            <div className="grid gap-6 lg:grid-cols-12">
+              {/* Left Column: Account Details & Saved Addresses */}
+              <div className="space-y-6 lg:col-span-5">
+                <section className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xs">
+                  <h2 className="text-sm font-extrabold text-zinc-900">
+                    Account Details
+                  </h2>
+                  <div className="mt-3 space-y-2.5 text-xs">
+                    <div className="rounded-xl bg-zinc-50 p-3">
+                      <p className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500">
+                        <User className="h-3.5 w-3.5 text-[#E11D48]" />
+                        <span>Full Name</span>
+                      </p>
+                      <p className="mt-0.5 font-bold text-zinc-900">
+                        {user.name}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-zinc-50 p-3">
+                      <p className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500">
+                        <Phone className="h-3.5 w-3.5 text-[#E11D48]" />
+                        <span>Mobile / WhatsApp</span>
+                      </p>
+                      <p className="mt-0.5 font-bold text-zinc-900">
+                        {user.phone}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-zinc-50 p-3">
+                      <p className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500">
+                        <Mail className="h-3.5 w-3.5 text-[#E11D48]" />
+                        <span>Email</span>
+                      </p>
+                      <p className="mt-0.5 break-all font-bold text-zinc-900">
+                        {user.email.replace(
+                          /@whatsapp\.zeelema\.pk$/i,
+                          "@whatsapp.khaofox.pk"
+                        )}
+                      </p>
+                    </div>
+                    {user.defaultAddress && (
+                      <div className="rounded-xl bg-zinc-50 p-3">
+                        <p className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500">
+                          <MapPin className="h-3.5 w-3.5 text-[#E11D48]" />
+                          <span>Default Address</span>
+                        </p>
+                        <p className="mt-0.5 font-bold text-zinc-900">
+                          {user.defaultAddress}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </section>
+
+                <section className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xs">
+                  <CustomerAddressesPanel />
+                </section>
+              </div>
+
+              {/* Right Column: Order History */}
+              <section
+                id="orders"
+                className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xs lg:col-span-7"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="flex items-center gap-2 text-base font-extrabold text-zinc-900">
+                    <ShoppingBag className="h-4 w-4 text-[#E11D48]" />
+                    <span>My Order History</span>
+                  </h2>
+                  <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-[#E11D48]">
+                    {orders.length}
+                  </span>
+                </div>
+
+                <div className="mt-4 space-y-3">
+                  {orders.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-zinc-200 bg-zinc-50/70 p-8 text-center">
+                      <p className="text-xs font-semibold text-zinc-600">
+                        You haven&apos;t placed any orders yet.
+                      </p>
+                      <Link
+                        href="/"
+                        className="mt-3 inline-flex rounded-xl bg-[#E11D48] px-4 py-2 text-xs font-bold text-white hover:bg-[#BE123C]"
+                      >
+                        Explore Kitchens →
+                      </Link>
+                    </div>
+                  ) : (
+                    orders.map((order) => {
+                      const reorderItems = order.items
+                        .filter((i) => i.menuItemId)
+                        .map((i) => ({ id: i.menuItemId!, qty: i.quantity }));
+                      const reorderHref =
+                        reorderItems.length > 0
+                          ? `/restaurants/${order.areaSlug}/${order.restaurantSlug}?reorder=${encodeURIComponent(
+                              JSON.stringify(reorderItems)
+                            )}`
+                          : `/restaurants/${order.areaSlug}/${order.restaurantSlug}`;
+
+                      return (
+                        <div
+                          key={order.id}
+                          className="rounded-2xl border border-zinc-200 p-4 transition hover:border-rose-200"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-xs font-extrabold text-zinc-900">
+                              {order.orderCode}
+                            </span>
+                            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-amber-800">
+                              {order.status.replace(/_/g, " ")}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-sm font-bold text-zinc-900">
+                            {order.restaurantName}
+                          </p>
+                          <p className="mt-1 text-xs text-zinc-500">
+                            {order.items
+                              .map((i) => `${i.quantity}x ${i.itemName}`)
+                              .join(", ")}
+                          </p>
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2.5 text-xs">
+                            <div>
+                              <span className="text-zinc-400">
+                                {new Date(order.createdAt).toLocaleDateString()}
+                              </span>
+                              <span className="mx-1.5 text-zinc-300">•</span>
+                              <span className="font-extrabold text-zinc-900">
+                                Rs. {order.totalPkr.toLocaleString()}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Link
+                                href={`/track?code=${encodeURIComponent(
+                                  order.orderCode
+                                )}&phone=${encodeURIComponent(user.phone)}`}
+                                className="rounded-lg border border-zinc-200 px-2.5 py-1 text-[11px] font-bold text-zinc-700 hover:bg-zinc-50"
+                              >
+                                Track
+                              </Link>
+                              <Link
+                                href={reorderHref}
+                                className="rounded-lg bg-[#E11D48] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#BE123C]"
+                              >
+                                Order Again
+                              </Link>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </section>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

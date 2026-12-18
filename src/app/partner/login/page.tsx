@@ -90,7 +90,7 @@ export default function PartnerLoginPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="kitchen@zeelema.pk"
+                  placeholder="kitchen@khaofox.pk"
                   className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E11D48]"
                 />
               </div>

@@ -326,11 +326,15 @@ export function CustomerAddressesPanel() {
   );
 }
 
-export function CustomerReferralPanel() {
+export function CustomerReferralPanel({
+  initialFriendCode = "",
+}: {
+  initialFriendCode?: string;
+} = {}) {
   const [info, setInfo] = useState<CustomerReferralInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
-  const [friendCode, setFriendCode] = useState("");
+  const [friendCode, setFriendCode] = useState(initialFriendCode);
   const [applying, setApplying] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -359,8 +363,11 @@ export function CustomerReferralPanel() {
   }
 
   function handleWhatsAppShare(code: string) {
+    const shareUrl = `https://khaofox.vercel.app/referral?code=${encodeURIComponent(
+      code
+    )}`;
     const text = encodeURIComponent(
-      `Order fresh food on Khaofox! Use my referral code *${code}* in your Khaofox Profile to unlock Rs. 150 OFF your order: https://khaofox.vercel.app`
+      `Order fresh food on Khaofox! Use my referral code *${code}* to unlock Rs. 150 OFF your order: ${shareUrl}`
     );
     window.open(`https://wa.me/?text=${text}`, "_blank", "noopener,noreferrer");
   }

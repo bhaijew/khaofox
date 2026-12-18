@@ -301,7 +301,9 @@ export async function GET() {
       createdAt: u.created_at,
       orderCount: u.order_count ?? 0,
       totalSpentPkr: u.total_spent_pkr ?? 0,
-      loginMethod: u.email.endsWith("@whatsapp.zeelema.pk")
+      loginMethod:
+        u.email.endsWith("@whatsapp.khaofox.pk") ||
+        u.email.endsWith("@whatsapp.zeelema.pk")
         ? "WhatsApp"
         : "Email",
     }));

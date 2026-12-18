@@ -11,6 +11,7 @@ import {
   ChevronDown,
   Clock,
   Flame,
+  Gift,
   Globe,
   Heart,
   LocateFixed,
@@ -27,10 +28,6 @@ import {
   X,
 } from "lucide-react";
 import type { CustomerPastOrder } from "@/app/api/customer/me/route";
-import {
-  CustomerAddressesPanel,
-  CustomerReferralPanel,
-} from "@/components/CustomerExtrasModal";
 import { HomeBannerSlider } from "@/components/HomeBannerSlider";
 import { FooterInstallAppButton } from "@/components/PwaInstallPrompt";
 import type {
@@ -116,9 +113,9 @@ const COPY = {
     login: "لاگ ان",
     signup: "فری ڈیلیوری کے لیے سائن اپ",
     langCode: "اردو",
-    heroBadge: "زیلیما • کیش آن ڈیلیوری",
+    heroBadge: "کھاؤفاکس • کیش آن ڈیلیوری",
     heroTitlePrefix: "آرڈر کریں",
-    heroTitleBrand: "زیلیما کے ساتھ",
+    heroTitleBrand: "کھاؤفاکس کے ساتھ",
     heroSubtitle:
       "دل سے، گھر تک — اپنے قریبی ریسٹورنٹس سے تازہ بریانی، زنگر، پیزا اور کڑاہی منگوائیں۔",
     findFood: "کھانا تلاش کریں",
@@ -135,7 +132,7 @@ const COPY = {
     codBadge: "کیش آن ڈیلیوری",
     noResults: "اس تلاش کے لیے کوئی ریسٹورنٹ نہیں ملا۔",
     partnerNote: "ریسٹورنٹ اونر ہیں؟ پارٹنر ڈیش بورڈ اگلے مرحلے میں شامل ہوگا۔",
-    footerAbout: "زیلیما کا مقامی فوڈ مارکیٹ پلیس — براہ راست کیش آن ڈیلیوری کے ساتھ۔",
+    footerAbout: "کھاؤفاکس کا مقامی فوڈ مارکیٹ پلیس — براہ راست کیش آن ڈیلیوری کے ساتھ۔",
     footerCities: "شہر",
     footerPartner: "ریسٹورنٹس کے لیے",
     footerPartnerLink: "پارٹنر رجسٹریشن",
@@ -651,7 +648,6 @@ export function ZeelemaHome({
   } | null>(null);
   const [pastOrders, setPastOrders] = useState<CustomerPastOrder[]>([]);
   const [ordersModalOpen, setOrdersModalOpen] = useState(false);
-  const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -694,7 +690,6 @@ export function ZeelemaHome({
       setCustomerUser(null);
       setPastOrders([]);
       setOrdersModalOpen(false);
-      setProfileModalOpen(false);
     };
     window.addEventListener("khaofox:user-blocked", handleBlocked);
 
@@ -725,7 +720,6 @@ export function ZeelemaHome({
         setUserMenuOpen(false);
         setAuthModalOpen(false);
         setOrdersModalOpen(false);
-        setProfileModalOpen(false);
       }
     }
     document.addEventListener("mousedown", handleOutsideClick);
@@ -1254,24 +1248,32 @@ export function ZeelemaHome({
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProfileModalOpen(true);
-                      setUserMenuOpen(false);
-                    }}
+                  <Link
+                    href="/profile"
+                    onClick={() => setUserMenuOpen(false)}
                     className="mt-1 flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
                   >
                     <User className="h-4 w-4 text-[#E11D48]" />
-                    <span>Profile</span>
-                  </button>
+                    <span>My Profile</span>
+                  </Link>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOrdersModalOpen(true);
-                      setUserMenuOpen(false);
-                    }}
+                  <Link
+                    href="/referral"
+                    onClick={() => setUserMenuOpen(false)}
+                    className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Gift className="h-4 w-4 text-[#E11D48]" />
+                      <span>Refer &amp; Earn</span>
+                    </span>
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                      Rs. 150
+                    </span>
+                  </Link>
+
+                  <Link
+                    href="/profile#orders"
+                    onClick={() => setUserMenuOpen(false)}
                     className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
                   >
                     <span className="flex items-center gap-2.5">
@@ -1281,7 +1283,7 @@ export function ZeelemaHome({
                     <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-[#E11D48]">
                       {pastOrders.length}
                     </span>
-                  </button>
+                  </Link>
 
                   <div className="my-1 border-t border-zinc-100" />
 
@@ -1573,14 +1575,7 @@ export function ZeelemaHome({
         banners={initialBanners}
         selectedArea={selectedArea}
         onReferralClick={() => {
-          if (customerUser) {
-            setProfileModalOpen(true);
-          } else {
-            setAuthMode("signup");
-            setAuthStep("welcome");
-            setAuthError(null);
-            setAuthModalOpen(true);
-          }
+          window.location.assign("/referral");
         }}
       />
 
@@ -2769,109 +2764,6 @@ export function ZeelemaHome({
                 </form>
               </div>
             )}
-          </div>
-        </div>
-      )}
-
-      {/* Customer Profile Modal */}
-      {profileModalOpen && customerUser && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
-          onClick={() => setProfileModalOpen(false)}
-        >
-          <div
-            className="relative w-full max-w-md overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-zinc-100 px-6 py-4">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-rose-50 text-[#E11D48]">
-                  <User className="h-4 w-4" />
-                </span>
-                <div>
-                  <h2 className="text-base font-extrabold text-zinc-900">
-                    My Profile
-                  </h2>
-                  <p className="text-[11px] text-zinc-500">
-                    Khaofox Customer Account
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setProfileModalOpen(false)}
-                aria-label="Close profile"
-                className="rounded-full p-1.5 text-zinc-500 hover:bg-zinc-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="space-y-3 p-6 text-xs">
-              <div className="rounded-xl border border-zinc-200 bg-zinc-50/60 p-3">
-                <p className="text-[11px] font-semibold text-zinc-400">Name</p>
-                <p className="mt-0.5 text-sm font-bold text-zinc-900">
-                  {customerUser.name}
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-zinc-200 bg-zinc-50/60 p-3">
-                <p className="text-[11px] font-semibold text-zinc-400">
-                  Mobile / WhatsApp
-                </p>
-                <p className="mt-0.5 text-sm font-bold text-zinc-900">
-                  {customerUser.phone}
-                </p>
-              </div>
-
-              {customerUser.email && (
-                <div className="rounded-xl border border-zinc-200 bg-zinc-50/60 p-3">
-                  <p className="text-[11px] font-semibold text-zinc-400">Email</p>
-                  <p className="mt-0.5 text-sm font-bold text-zinc-900">
-                    {customerUser.email}
-                  </p>
-                </div>
-              )}
-
-              {customerUser.defaultAddress && (
-                <div className="rounded-xl border border-zinc-200 bg-zinc-50/60 p-3">
-                  <p className="text-[11px] font-semibold text-zinc-400">
-                    Saved Address
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-zinc-800">
-                    {customerUser.defaultAddress}
-                  </p>
-                </div>
-              )}
-
-              <div className="max-h-[42vh] space-y-4 overflow-y-auto pt-1">
-                <CustomerReferralPanel />
-                <CustomerAddressesPanel />
-              </div>
-
-              <div className="flex gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setProfileModalOpen(false);
-                    setOrdersModalOpen(true);
-                  }}
-                  className="flex-1 rounded-xl bg-[#E11D48] py-2.5 text-xs font-bold text-white hover:bg-[#BE123C]"
-                >
-                  View Order History ({pastOrders.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setProfileModalOpen(false);
-                    void handleCustomerLogout();
-                  }}
-                  className="rounded-xl border border-zinc-200 px-4 py-2.5 text-xs font-bold text-zinc-700 hover:bg-zinc-50"
-                >
-                  Logout
-                </button>
-              </div>
-            </div>
           </div>
         </div>
       )}

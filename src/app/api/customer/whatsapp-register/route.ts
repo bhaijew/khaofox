@@ -53,7 +53,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const syntheticEmail = `${phone}@whatsapp.zeelema.pk`;
+    const syntheticEmail = `${phone}@whatsapp.khaofox.pk`;
     const randomPasswordHash = hashPassword(
       crypto.randomBytes(24).toString("hex")
     );
