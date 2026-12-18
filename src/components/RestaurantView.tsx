@@ -12,6 +12,8 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
+  Copy,
+  CreditCard,
   Flame,
   Info,
   LocateFixed,
@@ -22,6 +24,7 @@ import {
   ShoppingBag,
   Star,
   Tag,
+  UploadCloud,
   X,
 } from "lucide-react";
 import {
@@ -166,12 +169,87 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   const [customerLng, setCustomerLng] = useState<number | null>(null);
   const [locatingAddress, setLocatingAddress] = useState(false);
   const [notes, setNotes] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<
+    "cod" | "easypaisa" | "jazzcash"
+  >("cod");
+  const [paymentTid, setPaymentTid] = useState("");
+  const [paymentProofUrl, setPaymentProofUrl] = useState<string | null>(null);
+  const [copiedAccount, setCopiedAccount] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<{
     orderCode: string;
     totalPkr: number;
+    paymentMethod: "cod" | "easypaisa" | "jazzcash";
   } | null>(null);
+
+  const hasEasypaisa = Boolean(
+    restaurant.onlinePaymentAllowed &&
+      restaurant.onlinePaymentEnabled &&
+      restaurant.easypaisaNumber?.trim()
+  );
+  const hasJazzcash = Boolean(
+    restaurant.onlinePaymentAllowed &&
+      restaurant.onlinePaymentEnabled &&
+      restaurant.jazzcashNumber?.trim()
+  );
+  const hasOnlinePayment = hasEasypaisa || hasJazzcash;
+
+  function handlePaymentProofFile(file: File | null) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setErrorMessage("Please upload a valid PNG, JPG, or WebP screenshot.");
+      return;
+    }
+    setErrorMessage(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rawUrl = typeof reader.result === "string" ? reader.result : "";
+      if (!rawUrl) return;
+      if (rawUrl.length <= 950_000) {
+        setPaymentProofUrl(rawUrl);
+        return;
+      }
+      // Compress large mobile screenshots cleanly via canvas
+      const img = new window.Image();
+      img.onload = () => {
+        const maxDim = 1080;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          const ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, w, h);
+        const compressed = canvas.toDataURL("image/jpeg", 0.78);
+        if (compressed.length <= 1_050_000) {
+          setPaymentProofUrl(compressed);
+        } else {
+          setErrorMessage(
+            "Screenshot is too large even after compression. Please upload a smaller image or enter the TID."
+          );
+        }
+      };
+      img.src = rawUrl;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function handleCopyAccount(num: string) {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      void navigator.clipboard.writeText(num);
+      setCopiedAccount(num);
+      window.setTimeout(() => {
+        setCopiedAccount((cur) => (cur === num ? null : cur));
+      }, 2000);
+    }
+  }
   const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
 
   // Real-time Store Status + Timings + Menu + Reviews state
@@ -771,6 +849,18 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       return;
     }
 
+    const activePaymentMethod = hasOnlinePayment ? paymentMethod : "cod";
+    if (
+      activePaymentMethod !== "cod" &&
+      !paymentTid.trim() &&
+      !paymentProofUrl
+    ) {
+      setErrorMessage(
+        "Please enter the Transaction ID (TID) or upload your payment screenshot."
+      );
+      return;
+    }
+
     const finalAddress =
       orderType === "pickup"
         ? `Self-Pickup (${restaurant.areaName})`
@@ -791,6 +881,11 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
           customerLng: orderType === "delivery" ? customerLng : null,
           scheduledFor: scheduledIso,
           promoCode: appliedPromo?.code ?? "",
+          paymentMethod: activePaymentMethod,
+          paymentTid:
+            activePaymentMethod !== "cod" ? paymentTid.trim() : undefined,
+          paymentProofUrl:
+            activePaymentMethod !== "cod" ? paymentProofUrl : undefined,
           notes: [
             orderType === "pickup" ? "[Pick-up]" : "",
             notes.trim(),
@@ -826,12 +921,16 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       setConfirmedOrder({
         orderCode: data.orderCode,
         totalPkr: data.totalPkr ?? totalPkr,
+        paymentMethod: activePaymentMethod,
       });
       setCart({});
       setVariantByItem({});
       setAddonsExtraByItem({});
       setAppliedPromo(null);
       setPromoInput("");
+      setPaymentMethod("cod");
+      setPaymentTid("");
+      setPaymentProofUrl(null);
     } catch {
       setErrorMessage("Network error. Please try again.");
     } finally {
@@ -938,7 +1037,13 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               <strong className="font-mono">{confirmedOrder.orderCode}</strong>
             </p>
             <p className="mt-1 text-xs text-emerald-800">
-              Total (Cash on Delivery):{" "}
+              Total (
+              {confirmedOrder.paymentMethod === "easypaisa"
+                ? "EasyPaisa"
+                : confirmedOrder.paymentMethod === "jazzcash"
+                ? "JazzCash"
+                : "Cash on Delivery"}
+              ):{" "}
               <strong>Rs. {confirmedOrder.totalPkr.toLocaleString()}</strong>
             </p>
             <div className="mt-4 flex flex-col gap-2">
@@ -1120,7 +1225,15 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                 </div>
               )}
               <div className="flex items-center justify-between pt-1 text-sm font-bold text-zinc-900">
-                <span>Total (Cash on Delivery)</span>
+                <span>
+                  Total (
+                  {hasOnlinePayment && paymentMethod === "easypaisa"
+                    ? "EasyPaisa"
+                    : hasOnlinePayment && paymentMethod === "jazzcash"
+                    ? "JazzCash"
+                    : "Cash on Delivery"}
+                  )
+                </span>
                 <span className="text-[#E11D48]">
                   Rs. {totalPkr.toLocaleString()}
                 </span>
@@ -1299,6 +1412,148 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                 />
               </div>
 
+              {/* Payment Method Selector — ONLY shown when Super Admin + Partner enable EasyPaisa/JazzCash */}
+              {hasOnlinePayment && (
+                <div className="space-y-2.5 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3">
+                  <p className="flex items-center gap-1.5 text-xs font-bold text-zinc-800">
+                    <CreditCard className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>Payment Method</span>
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod("cod")}
+                      className={`flex-1 rounded-lg border px-2.5 py-2 text-xs font-bold transition ${
+                        paymentMethod === "cod"
+                          ? "border-[#E11D48] bg-[#E11D48] text-white"
+                          : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                      }`}
+                    >
+                      Cash (COD)
+                    </button>
+                    {hasEasypaisa && (
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMethod("easypaisa")}
+                        className={`flex-1 rounded-lg border px-2.5 py-2 text-xs font-bold transition ${
+                          paymentMethod === "easypaisa"
+                            ? "border-emerald-600 bg-emerald-600 text-white"
+                            : "border-zinc-200 bg-white text-zinc-700 hover:border-emerald-300"
+                        }`}
+                      >
+                        EasyPaisa
+                      </button>
+                    )}
+                    {hasJazzcash && (
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMethod("jazzcash")}
+                        className={`flex-1 rounded-lg border px-2.5 py-2 text-xs font-bold transition ${
+                          paymentMethod === "jazzcash"
+                            ? "border-amber-600 bg-amber-600 text-white"
+                            : "border-zinc-200 bg-white text-zinc-700 hover:border-amber-300"
+                        }`}
+                      >
+                        JazzCash
+                      </button>
+                    )}
+                  </div>
+
+                  {paymentMethod !== "cod" && (() => {
+                    const accNum =
+                      paymentMethod === "easypaisa"
+                        ? restaurant.easypaisaNumber ?? ""
+                        : restaurant.jazzcashNumber ?? "";
+                    const accTitle =
+                      paymentMethod === "easypaisa"
+                        ? restaurant.easypaisaTitle ?? ""
+                        : restaurant.jazzcashTitle ?? "";
+                    return (
+                      <div className="space-y-2 rounded-lg border border-emerald-200 bg-white p-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-bold uppercase tracking-wide text-zinc-400">
+                              Send Rs. {totalPkr.toLocaleString()} to{" "}
+                              {paymentMethod === "easypaisa"
+                                ? "EasyPaisa"
+                                : "JazzCash"}
+                            </p>
+                            <p className="font-mono text-sm font-extrabold text-zinc-900">
+                              {accNum}
+                            </p>
+                            {accTitle && (
+                              <p className="text-[11px] font-semibold text-zinc-600">
+                                Title: {accTitle}
+                              </p>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyAccount(accNum)}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-bold text-zinc-700 hover:bg-zinc-100"
+                          >
+                            <Copy className="h-3 w-3" />
+                            <span>
+                              {copiedAccount === accNum ? "Copied!" : "Copy"}
+                            </span>
+                          </button>
+                        </div>
+
+                        <input
+                          type="text"
+                          maxLength={80}
+                          value={paymentTid}
+                          onChange={(e) => setPaymentTid(e.target.value)}
+                          placeholder="Transaction ID (TID) — e.g. 2418930124"
+                          className="w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs outline-none focus:border-emerald-500"
+                        />
+
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-emerald-300 bg-emerald-50/60 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 hover:bg-emerald-50">
+                            <UploadCloud className="h-3.5 w-3.5" />
+                            <span>
+                              {paymentProofUrl
+                                ? "Change Screenshot"
+                                : "Upload Payment Screenshot"}
+                            </span>
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp"
+                              onChange={(e) =>
+                                handlePaymentProofFile(
+                                  e.target.files?.[0] ?? null
+                                )
+                              }
+                              className="hidden"
+                            />
+                          </label>
+                          {paymentProofUrl && (
+                            <button
+                              type="button"
+                              onClick={() => setPaymentProofUrl(null)}
+                              className="text-[11px] font-bold text-rose-600 hover:underline"
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </div>
+
+                        {paymentProofUrl && (
+                          <div className="overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50 p-1">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={paymentProofUrl}
+                              alt="Uploaded payment proof preview"
+                              className="mx-auto max-h-28 w-auto rounded object-contain"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
+
               {errorMessage && (
                 <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
                   {errorMessage}
@@ -1348,7 +1603,17 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                   : submitting
                   ? "Placing Order..."
                   : scheduleMode === "later"
-                  ? "Schedule Pre-Order (COD)"
+                  ? `Schedule Pre-Order (${
+                      hasOnlinePayment && paymentMethod === "easypaisa"
+                        ? "EasyPaisa"
+                        : hasOnlinePayment && paymentMethod === "jazzcash"
+                        ? "JazzCash"
+                        : "COD"
+                    })`
+                  : hasOnlinePayment && paymentMethod === "easypaisa"
+                  ? "Place Order (EasyPaisa)"
+                  : hasOnlinePayment && paymentMethod === "jazzcash"
+                  ? "Place Order (JazzCash)"
                   : "Place Order (Cash on Delivery)"}
               </button>
             </form>
@@ -2076,6 +2341,17 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                         <p className="mt-2.5 line-clamp-3 text-xs font-medium leading-relaxed text-zinc-800 sm:text-[13px]">
                           {rv.comment || `Rated ${rv.rating} out of 5 stars.`}
                         </p>
+
+                        {rv.partnerReply && (
+                          <div className="mt-2.5 rounded-lg border border-rose-100 bg-rose-50/70 p-2">
+                            <p className="text-[10px] font-extrabold text-[#E11D48]">
+                              Reply from {restaurant.name}
+                            </p>
+                            <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-zinc-700">
+                              {rv.partnerReply}
+                            </p>
+                          </div>
+                        )}
                       </div>
 
                       <div className="mt-3 flex items-center gap-2">
@@ -2166,6 +2442,16 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                         <p className="mt-2 text-xs leading-relaxed text-zinc-700 sm:text-sm">
                           {rv.comment || `Rated ${rv.rating} out of 5 stars.`}
                         </p>
+                        {rv.partnerReply && (
+                          <div className="mt-2.5 rounded-xl border border-rose-100 bg-rose-50/70 p-3">
+                            <p className="text-[11px] font-extrabold text-[#E11D48]">
+                              Reply from {restaurant.name}
+                            </p>
+                            <p className="mt-1 text-xs leading-relaxed text-zinc-700">
+                              {rv.partnerReply}
+                            </p>
+                          </div>
+                        )}
                         <div className="mt-2 flex items-center gap-2">
                           <span className="text-xs font-bold text-zinc-900">
                             {rv.customerName}

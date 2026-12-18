@@ -13,14 +13,45 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
-  let body: { isActive?: unknown; sponsorDays?: unknown };
+  let body: {
+    isActive?: unknown;
+    sponsorDays?: unknown;
+    onlinePaymentAllowed?: unknown;
+  };
   try {
-    body = (await request.json()) as { isActive?: unknown; sponsorDays?: unknown };
+    body = (await request.json()) as {
+      isActive?: unknown;
+      sponsorDays?: unknown;
+      onlinePaymentAllowed?: unknown;
+    };
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
 
   try {
+    if (typeof body.onlinePaymentAllowed === "boolean") {
+      const result = await query(
+        `UPDATE restaurants
+         SET online_payment_allowed = $1,
+             online_payment_enabled = CASE WHEN $1 = FALSE THEN FALSE ELSE online_payment_enabled END,
+             updated_at = NOW()
+         WHERE id = $2
+         RETURNING id`,
+        [body.onlinePaymentAllowed, id]
+      );
+      if (result.rowCount === 0) {
+        return NextResponse.json(
+          { error: "Restaurant not found." },
+          { status: 404 }
+        );
+      }
+      invalidateRestaurantCache();
+      return NextResponse.json({
+        ok: true,
+        id,
+        onlinePaymentAllowed: body.onlinePaymentAllowed,
+      });
+    }
     if (typeof body.isActive === "boolean") {
       const result = await query(
         `UPDATE restaurants

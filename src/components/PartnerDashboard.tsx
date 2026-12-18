@@ -15,6 +15,7 @@ import {
   CreditCard,
   Download,
   ExternalLink,
+  Eye,
   Flame,
   FolderPlus,
   History,
@@ -24,6 +25,7 @@ import {
   MapPin,
   Megaphone,
   Menu,
+  MessageSquareReply,
   Package,
   Pencil,
   Phone,
@@ -50,6 +52,7 @@ import type {
 import type { PromotionRequestItem } from "@/app/api/partner/promotions/route";
 import type { SubscriptionRequestItem } from "@/app/api/partner/subscription/route";
 import { LocationPickerMap } from "@/components/LocationPickerMap";
+import { PartnerReviewsPanel } from "@/components/PartnerReviewsPanel";
 import { PartnerSalesAnalyticsCard } from "@/components/PartnerSalesAnalyticsCard";
 import { ProductVariantsEditor } from "@/components/ProductVariantsEditor";
 import type { PartnerSession } from "@/lib/auth";
@@ -73,6 +76,7 @@ import {
 export type PartnerTab =
   | "orders"
   | "history"
+  | "reviews"
   | "branding"
   | "categories"
   | "products"
@@ -258,6 +262,12 @@ interface RestaurantProfile {
   logoUrl: string | null;
   bannerUrl: string | null;
   fullAddress?: string;
+  onlinePaymentAllowed?: boolean;
+  onlinePaymentEnabled?: boolean;
+  easypaisaNumber?: string;
+  easypaisaTitle?: string;
+  jazzcashNumber?: string;
+  jazzcashTitle?: string;
   latitude?: number | null;
   longitude?: number | null;
   areaName: string;
@@ -369,6 +379,7 @@ export function PartnerDashboard({
   useEffect(() => {
     const pathToTab = (pathname: string): PartnerTab => {
       if (pathname.startsWith("/partner/history")) return "history";
+      if (pathname.startsWith("/partner/reviews")) return "reviews";
       if (pathname.startsWith("/partner/categories")) return "categories";
       if (pathname.startsWith("/partner/products")) return "products";
       if (pathname.startsWith("/partner/deals")) return "deals";
@@ -523,6 +534,27 @@ export function PartnerDashboard({
   const [areaSlug, setAreaSlug] = useState(
     () => initProfile?.areaSlug || "sohawa"
   );
+  const [onlinePaymentAllowed, setOnlinePaymentAllowed] = useState(
+    () => Boolean(initProfile?.onlinePaymentAllowed)
+  );
+  const [onlinePaymentEnabled, setOnlinePaymentEnabled] = useState(
+    () => Boolean(initProfile?.onlinePaymentEnabled)
+  );
+  const [easypaisaNumber, setEasypaisaNumber] = useState(
+    () => initProfile?.easypaisaNumber ?? ""
+  );
+  const [easypaisaTitle, setEasypaisaTitle] = useState(
+    () => initProfile?.easypaisaTitle ?? ""
+  );
+  const [jazzcashNumber, setJazzcashNumber] = useState(
+    () => initProfile?.jazzcashNumber ?? ""
+  );
+  const [jazzcashTitle, setJazzcashTitle] = useState(
+    () => initProfile?.jazzcashTitle ?? ""
+  );
+  const [proofModalOrder, setProofModalOrder] = useState<PartnerOrder | null>(
+    null
+  );
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -667,6 +699,12 @@ export function PartnerDashboard({
           setLatitude(data.profile.latitude ?? null);
           setLongitude(data.profile.longitude ?? null);
           if (data.profile.areaSlug) setAreaSlug(data.profile.areaSlug);
+          setOnlinePaymentAllowed(Boolean(data.profile.onlinePaymentAllowed));
+          setOnlinePaymentEnabled(Boolean(data.profile.onlinePaymentEnabled));
+          setEasypaisaNumber(data.profile.easypaisaNumber ?? "");
+          setEasypaisaTitle(data.profile.easypaisaTitle ?? "");
+          setJazzcashNumber(data.profile.jazzcashNumber ?? "");
+          setJazzcashTitle(data.profile.jazzcashTitle ?? "");
         }
       })
       .catch(() => {
@@ -1107,6 +1145,13 @@ export function PartnerDashboard({
           fullAddress,
           latitude,
           longitude,
+          onlinePaymentEnabled: onlinePaymentAllowed
+            ? onlinePaymentEnabled
+            : false,
+          easypaisaNumber,
+          easypaisaTitle,
+          jazzcashNumber,
+          jazzcashTitle,
         }),
       });
       const data = (await response.json()) as { ok?: boolean; error?: string };
@@ -1620,6 +1665,19 @@ export function PartnerDashboard({
 
             <button
               type="button"
+              onClick={() => navigateTab("reviews", "/partner/reviews")}
+              className={`flex w-full items-center gap-2.5 rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
+                activeTab === "reviews"
+                  ? "bg-rose-50 text-[#E11D48]"
+                  : "text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              <MessageSquareReply className="h-4 w-4" />
+              <span>Customer Reviews</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => navigateTab("categories", "/partner/categories")}
               className={`flex w-full items-center justify-between rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
                 activeTab === "categories"
@@ -1824,6 +1882,8 @@ export function PartnerDashboard({
                 ? "Live Shift Orders"
                 : activeTab === "history"
                 ? "Order History & Search"
+                : activeTab === "reviews"
+                ? "Customer Reviews & Replies"
                 : activeTab === "categories"
                 ? "Add & Manage Categories"
                 : activeTab === "products" || activeTab === "menu"
@@ -2253,10 +2313,37 @@ export function PartnerDashboard({
                           </div>
                         </div>
 
-                        <div className="mt-3 flex items-baseline justify-between border-y border-zinc-100 py-2">
-                          <span className="text-[11px] font-medium text-zinc-500">
-                            Cash on Delivery
-                          </span>
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-1.5 border-y border-zinc-100 py-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {order.paymentMethod === "easypaisa" ? (
+                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                                EasyPaisa
+                              </span>
+                            ) : order.paymentMethod === "jazzcash" ? (
+                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                                JazzCash
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-medium text-zinc-500">
+                                Cash on Delivery
+                              </span>
+                            )}
+                            {order.paymentTid && (
+                              <span className="font-mono text-[10px] font-bold text-zinc-700">
+                                TID: {order.paymentTid}
+                              </span>
+                            )}
+                            {order.paymentProofUrl && (
+                              <button
+                                type="button"
+                                onClick={() => setProofModalOrder(order)}
+                                className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 hover:bg-emerald-100"
+                              >
+                                <Eye className="h-3 w-3" />
+                                Proof
+                              </button>
+                            )}
+                          </div>
                           <span className="text-base font-extrabold text-[#E11D48]">
                             Rs. {order.totalPkr.toLocaleString()}
                           </span>
@@ -2686,11 +2773,42 @@ export function PartnerDashboard({
                           </div>
                         </div>
 
-                        <div className="mt-3 flex items-baseline justify-between border-y border-zinc-100 py-2">
-                          <span className="text-[11px] font-medium text-zinc-500">
-                            Cash on Delivery
-                            {order.promoCode ? ` • ${order.promoCode}` : ""}
-                          </span>
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-1.5 border-y border-zinc-100 py-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {order.paymentMethod === "easypaisa" ? (
+                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                                EasyPaisa
+                              </span>
+                            ) : order.paymentMethod === "jazzcash" ? (
+                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                                JazzCash
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-medium text-zinc-500">
+                                Cash on Delivery
+                              </span>
+                            )}
+                            {order.promoCode && (
+                              <span className="text-[11px] font-medium text-zinc-500">
+                                • {order.promoCode}
+                              </span>
+                            )}
+                            {order.paymentTid && (
+                              <span className="font-mono text-[10px] font-bold text-zinc-700">
+                                TID: {order.paymentTid}
+                              </span>
+                            )}
+                            {order.paymentProofUrl && (
+                              <button
+                                type="button"
+                                onClick={() => setProofModalOrder(order)}
+                                className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 hover:bg-emerald-100"
+                              >
+                                <Eye className="h-3 w-3" />
+                                Proof
+                              </button>
+                            )}
+                          </div>
                           <span className="text-base font-extrabold text-[#E11D48]">
                             Rs. {order.totalPkr.toLocaleString()}
                           </span>
@@ -2779,6 +2897,10 @@ export function PartnerDashboard({
         )}
 
         {/* TAB 2: STORE TIMINGS, LOGO, BANNER & DEALS */}
+        {activeTab === "reviews" && (
+          <PartnerReviewsPanel restaurantName={session.restaurantName} />
+        )}
+
         {activeTab === "branding" && (
           <form
             onSubmit={handleSaveProfile}
@@ -3387,6 +3509,93 @@ export function PartnerDashboard({
                 className="w-full rounded-[5px] border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
               />
             </div>
+
+            {/* Online Payments (EasyPaisa / JazzCash) — ONLY visible when Super Admin enables it! */}
+            {onlinePaymentAllowed && (
+              <div className="space-y-3 rounded-[5px] border border-emerald-200 bg-emerald-50/50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-zinc-900">
+                      <CreditCard className="h-4 w-4 text-emerald-600" />
+                      <span>EasyPaisa / JazzCash Online Payments</span>
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                        Admin Enabled
+                      </span>
+                    </h3>
+                    <p className="mt-0.5 text-[11px] text-zinc-600">
+                      Cash on Delivery stays active by default. Turn this ON to
+                      also accept EasyPaisa / JazzCash transfers with TID or
+                      screenshot proof at checkout.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={onlinePaymentEnabled}
+                    onClick={() => setOnlinePaymentEnabled((prev) => !prev)}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                      onlinePaymentEnabled ? "bg-emerald-600" : "bg-zinc-300"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
+                        onlinePaymentEnabled
+                          ? "translate-x-6"
+                          : "translate-x-1"
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {onlinePaymentEnabled && (
+                  <div className="grid gap-3 pt-1 sm:grid-cols-2">
+                    <div className="space-y-2 rounded-[5px] border border-emerald-200/80 bg-white p-3">
+                      <p className="text-xs font-extrabold text-emerald-700">
+                        EasyPaisa Account
+                      </p>
+                      <input
+                        type="text"
+                        maxLength={30}
+                        value={easypaisaNumber}
+                        onChange={(e) => setEasypaisaNumber(e.target.value)}
+                        placeholder="03XX-XXXXXXX"
+                        className="w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-emerald-500"
+                      />
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={easypaisaTitle}
+                        onChange={(e) => setEasypaisaTitle(e.target.value)}
+                        placeholder="Account Title (e.g. Muhammad Ali)"
+                        className="w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-emerald-500"
+                      />
+                    </div>
+
+                    <div className="space-y-2 rounded-[5px] border border-amber-200/80 bg-white p-3">
+                      <p className="text-xs font-extrabold text-amber-800">
+                        JazzCash Account
+                      </p>
+                      <input
+                        type="text"
+                        maxLength={30}
+                        value={jazzcashNumber}
+                        onChange={(e) => setJazzcashNumber(e.target.value)}
+                        placeholder="03XX-XXXXXXX"
+                        className="w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-amber-500"
+                      />
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={jazzcashTitle}
+                        onChange={(e) => setJazzcashTitle(e.target.value)}
+                        placeholder="Account Title (e.g. Muhammad Ali)"
+                        className="w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-amber-500"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {profileError && (
               <p className="rounded-[5px] bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
@@ -5330,6 +5539,51 @@ export function PartnerDashboard({
         )}
       </main>
       </div>
+
+      {/* Payment Proof Lightbox Modal */}
+      {proofModalOrder && proofModalOrder.paymentProofUrl && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]"
+          onClick={() => setProofModalOrder(null)}
+        >
+          <div
+            className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-3">
+              <div>
+                <h3 className="text-sm font-extrabold text-zinc-900">
+                  Payment Proof — {proofModalOrder.orderCode}
+                </h3>
+                <p className="text-[11px] text-zinc-500">
+                  {proofModalOrder.paymentMethod === "easypaisa"
+                    ? "EasyPaisa"
+                    : "JazzCash"}{" "}
+                  • Rs. {proofModalOrder.totalPkr.toLocaleString()}
+                  {proofModalOrder.paymentTid
+                    ? ` • TID: ${proofModalOrder.paymentTid}`
+                    : ""}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setProofModalOrder(null)}
+                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="max-h-[75vh] overflow-y-auto bg-zinc-950 p-3 text-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={proofModalOrder.paymentProofUrl}
+                alt={`Payment proof for ${proofModalOrder.orderCode}`}
+                className="mx-auto max-h-[68vh] w-auto rounded-xl object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Cancel Order Reason Modal */}
       {cancelModalOrder && (

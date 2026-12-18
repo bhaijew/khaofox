@@ -433,3 +433,22 @@ CREATE INDEX IF NOT EXISTS idx_push_subs_order_code
 CREATE INDEX IF NOT EXISTS idx_push_subs_phone
   ON push_subscriptions (RIGHT(REGEXP_REPLACE(customer_phone, '\D', '', 'g'), 10))
   WHERE customer_phone IS NOT NULL;
+
+-- 17. Partner Review Replies & Super Admin-Gated EasyPaisa / JazzCash Online Payments
+ALTER TABLE reviews
+  ADD COLUMN IF NOT EXISTS partner_reply VARCHAR(500),
+  ADD COLUMN IF NOT EXISTS partner_replied_at TIMESTAMPTZ;
+
+ALTER TABLE restaurants
+  ADD COLUMN IF NOT EXISTS online_payment_allowed BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS online_payment_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS easypaisa_number VARCHAR(30),
+  ADD COLUMN IF NOT EXISTS easypaisa_title VARCHAR(80),
+  ADD COLUMN IF NOT EXISTS jazzcash_number VARCHAR(30),
+  ADD COLUMN IF NOT EXISTS jazzcash_title VARCHAR(80);
+
+ALTER TABLE orders
+  ADD COLUMN IF NOT EXISTS payment_method VARCHAR(20) NOT NULL DEFAULT 'cod'
+    CHECK (payment_method IN ('cod', 'easypaisa', 'jazzcash')),
+  ADD COLUMN IF NOT EXISTS payment_tid VARCHAR(80),
+  ADD COLUMN IF NOT EXISTS payment_proof_url TEXT;

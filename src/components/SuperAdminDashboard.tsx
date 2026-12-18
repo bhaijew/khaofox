@@ -293,6 +293,35 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
     }
   }
 
+  async function handleToggleOnlinePayment(restaurant: AdminRestaurant) {
+    setBusyId(restaurant.id);
+    try {
+      const nextAllowed = !restaurant.onlinePaymentAllowed;
+      const res = await fetch(`/api/admin/restaurants/${restaurant.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ onlinePaymentAllowed: nextAllowed }),
+      });
+      if (res.ok) {
+        setRestaurants((prev) =>
+          prev.map((r) =>
+            r.id === restaurant.id
+              ? {
+                  ...r,
+                  onlinePaymentAllowed: nextAllowed,
+                  onlinePaymentEnabled: nextAllowed
+                    ? r.onlinePaymentEnabled
+                    : false,
+                }
+              : r
+          )
+        );
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function handleSponsor(restaurantId: string, sponsorDays: 0 | 3 | 6) {
     setBusyId(restaurantId);
     try {
@@ -455,6 +484,44 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                 {restaurant.deliveryTimeMins}m
               </p>
             </div>
+          </div>
+
+          {/* Super Admin Gate: EasyPaisa / JazzCash Online Payment Permission */}
+          <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-zinc-50/80 px-3 py-2">
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-[11px] font-bold text-zinc-800">
+                <CreditCard className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                <span className="truncate">EasyPaisa / JazzCash</span>
+              </p>
+              <p className="text-[10px] text-zinc-500">
+                {restaurant.onlinePaymentAllowed
+                  ? restaurant.onlinePaymentEnabled
+                    ? "Allowed • Active on storefront"
+                    : "Allowed • Visible in Partner Settings"
+                  : "Locked • Cash on Delivery only"}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={restaurant.onlinePaymentAllowed}
+              aria-label={`Toggle EasyPaisa/JazzCash permission for ${restaurant.name}`}
+              disabled={busyId === restaurant.id}
+              onClick={() => void handleToggleOnlinePayment(restaurant)}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:opacity-50 ${
+                restaurant.onlinePaymentAllowed
+                  ? "bg-emerald-600"
+                  : "bg-zinc-300"
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
+                  restaurant.onlinePaymentAllowed
+                    ? "translate-x-6"
+                    : "translate-x-1"
+                }`}
+              />
+            </button>
           </div>
         </div>
 

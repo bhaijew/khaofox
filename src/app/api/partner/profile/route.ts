@@ -42,6 +42,12 @@ interface ProfileRow {
   longitude: number | null;
   area_name: string;
   area_slug: string;
+  online_payment_allowed: boolean | null;
+  online_payment_enabled: boolean | null;
+  easypaisa_number: string | null;
+  easypaisa_title: string | null;
+  jazzcash_number: string | null;
+  jazzcash_title: string | null;
   updated_at: string;
 }
 
@@ -171,6 +177,12 @@ export async function GET() {
         r.longitude,
         a.name AS area_name,
         a.slug AS area_slug,
+        COALESCE(r.online_payment_allowed, FALSE) AS online_payment_allowed,
+        COALESCE(r.online_payment_enabled, FALSE) AS online_payment_enabled,
+        r.easypaisa_number,
+        r.easypaisa_title,
+        r.jazzcash_number,
+        r.jazzcash_title,
         r.updated_at::text AS updated_at
       FROM restaurants r
       INNER JOIN areas a ON a.id = r.area_id
@@ -224,6 +236,14 @@ export async function GET() {
         longitude: row.longitude ?? null,
         areaName: row.area_name,
         areaSlug: row.area_slug,
+        onlinePaymentAllowed: Boolean(row.online_payment_allowed),
+        onlinePaymentEnabled: Boolean(
+          row.online_payment_allowed && row.online_payment_enabled
+        ),
+        easypaisaNumber: row.easypaisa_number ?? "",
+        easypaisaTitle: row.easypaisa_title ?? "",
+        jazzcashNumber: row.jazzcash_number ?? "",
+        jazzcashTitle: row.jazzcash_title ?? "",
       },
       mode: "postgres",
     });
@@ -266,6 +286,11 @@ export async function PATCH(request: Request) {
     fullAddress?: unknown;
     latitude?: unknown;
     longitude?: unknown;
+    onlinePaymentEnabled?: unknown;
+    easypaisaNumber?: unknown;
+    easypaisaTitle?: unknown;
+    jazzcashNumber?: unknown;
+    jazzcashTitle?: unknown;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -510,6 +535,34 @@ export async function PATCH(request: Request) {
       ? Number(body.longitude.toFixed(6))
       : null;
 
+  const onlinePaymentEnabled = Boolean(body.onlinePaymentEnabled);
+  const easypaisaNumber =
+    typeof body.easypaisaNumber === "string" && body.easypaisaNumber.trim().length > 0
+      ? body.easypaisaNumber.trim().slice(0, 30)
+      : null;
+  const easypaisaTitle =
+    typeof body.easypaisaTitle === "string" && body.easypaisaTitle.trim().length > 0
+      ? body.easypaisaTitle.trim().slice(0, 80)
+      : null;
+  const jazzcashNumber =
+    typeof body.jazzcashNumber === "string" && body.jazzcashNumber.trim().length > 0
+      ? body.jazzcashNumber.trim().slice(0, 30)
+      : null;
+  const jazzcashTitle =
+    typeof body.jazzcashTitle === "string" && body.jazzcashTitle.trim().length > 0
+      ? body.jazzcashTitle.trim().slice(0, 80)
+      : null;
+
+  if (onlinePaymentEnabled && !easypaisaNumber && !jazzcashNumber) {
+    return NextResponse.json(
+      {
+        error:
+          "Please enter at least one EasyPaisa or JazzCash account number to enable online payments.",
+      },
+      { status: 400 }
+    );
+  }
+
   try {
     await query(
       `UPDATE restaurants
@@ -537,8 +590,13 @@ export async function PATCH(request: Request) {
            packaging_fee_pkr = $22,
            busy_mode = $23,
            busy_extra_mins = $24,
+           online_payment_enabled = CASE WHEN COALESCE(online_payment_allowed, FALSE) THEN $25 ELSE FALSE END,
+           easypaisa_number = CASE WHEN COALESCE(online_payment_allowed, FALSE) THEN $26 ELSE easypaisa_number END,
+           easypaisa_title = CASE WHEN COALESCE(online_payment_allowed, FALSE) THEN $27 ELSE easypaisa_title END,
+           jazzcash_number = CASE WHEN COALESCE(online_payment_allowed, FALSE) THEN $28 ELSE jazzcash_number END,
+           jazzcash_title = CASE WHEN COALESCE(online_payment_allowed, FALSE) THEN $29 ELSE jazzcash_title END,
            updated_at = NOW()
-       WHERE id = $25`,
+       WHERE id = $30`,
       [
         phone,
         deliveryTimeMins,
@@ -564,6 +622,11 @@ export async function PATCH(request: Request) {
         packagingFeePkr,
         busyMode,
         busyExtraMins,
+        onlinePaymentEnabled,
+        easypaisaNumber,
+        easypaisaTitle,
+        jazzcashNumber,
+        jazzcashTitle,
         session.restaurantId,
       ]
     );

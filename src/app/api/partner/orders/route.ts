@@ -23,6 +23,9 @@ export interface PartnerOrder {
   discountPkr: number;
   promoCode: string | null;
   totalPkr: number;
+  paymentMethod?: "cod" | "easypaisa" | "jazzcash";
+  paymentTid?: string | null;
+  paymentProofUrl?: string | null;
   status: string;
   isSaved: boolean;
   createdAt: string;
@@ -56,6 +59,9 @@ interface OrderRow {
   discount_pkr: number;
   promo_code: string | null;
   total_pkr: number;
+  payment_method: string | null;
+  payment_tid: string | null;
+  payment_proof_url: string | null;
   status: string;
   is_saved: boolean;
   created_at: string;
@@ -95,6 +101,12 @@ function mapOrderRow(r: OrderRow): PartnerOrder {
     discountPkr: r.discount_pkr ?? 0,
     promoCode: r.promo_code,
     totalPkr: r.total_pkr,
+    paymentMethod:
+      r.payment_method === "easypaisa" || r.payment_method === "jazzcash"
+        ? r.payment_method
+        : "cod",
+    paymentTid: r.payment_tid ?? null,
+    paymentProofUrl: r.payment_proof_url ?? null,
     status: r.status,
     isSaved: Boolean(r.is_saved),
     createdAt: r.created_at,
@@ -145,6 +157,13 @@ export async function GET(request: Request) {
             o.discount_pkr,
             o.promo_code,
             o.total_pkr,
+            COALESCE(o.payment_method, 'cod') AS payment_method,
+            o.payment_tid,
+            CASE
+              WHEN o.payment_proof_url IS NULL OR o.payment_proof_url = '' THEN NULL
+              WHEN o.payment_proof_url LIKE 'data:%' THEN '/api/media/order-proof/' || o.id::text
+              ELSE o.payment_proof_url
+            END AS payment_proof_url,
             o.status,
             o.is_saved,
             o.created_at::text AS created_at,
@@ -226,6 +245,7 @@ export async function GET(request: Request) {
         OR o.customer_phone ILIKE ${p}
         OR o.delivery_address ILIKE ${p}
         OR COALESCE(o.notes, '') ILIKE ${p}
+        OR COALESCE(o.payment_tid, '') ILIKE ${p}
         OR EXISTS (
           SELECT 1 FROM order_items oi2
           WHERE oi2.order_id = o.id AND oi2.item_name ILIKE ${p}
@@ -252,6 +272,13 @@ export async function GET(request: Request) {
           o.discount_pkr,
           o.promo_code,
           o.total_pkr,
+          COALESCE(o.payment_method, 'cod') AS payment_method,
+          o.payment_tid,
+          CASE
+            WHEN o.payment_proof_url IS NULL OR o.payment_proof_url = '' THEN NULL
+            WHEN o.payment_proof_url LIKE 'data:%' THEN '/api/media/order-proof/' || o.id::text
+            ELSE o.payment_proof_url
+          END AS payment_proof_url,
           o.status,
           o.is_saved,
           o.created_at::text AS created_at,

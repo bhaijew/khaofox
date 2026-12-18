@@ -13,6 +13,8 @@ export interface AdminRestaurant {
   isActive: boolean;
   isSponsored: boolean;
   sponsorExpiresAt: string | null;
+  onlinePaymentAllowed: boolean;
+  onlinePaymentEnabled: boolean;
   createdAt: string;
   menuCount: number;
   orderCount: number;
@@ -105,6 +107,8 @@ export async function GET() {
           is_active: boolean;
           is_sponsored: boolean;
           sponsor_expires_at: string | null;
+          online_payment_allowed: boolean | null;
+          online_payment_enabled: boolean | null;
           created_at: string;
           menu_count: number;
           order_count: number;
@@ -120,6 +124,8 @@ export async function GET() {
             r.is_active,
             (r.is_sponsored AND r.sponsor_expires_at > NOW()) AS is_sponsored,
             r.sponsor_expires_at::text AS sponsor_expires_at,
+            COALESCE(r.online_payment_allowed, FALSE) AS online_payment_allowed,
+            COALESCE(r.online_payment_enabled, FALSE) AS online_payment_enabled,
             r.created_at::text AS created_at,
             COUNT(DISTINCT m.id)::int AS menu_count,
             COUNT(DISTINCT o.id)::int AS order_count
@@ -321,6 +327,8 @@ export async function GET() {
           isActive: r.is_active,
           isSponsored: r.is_sponsored,
           sponsorExpiresAt: r.sponsor_expires_at,
+          onlinePaymentAllowed: Boolean(r.online_payment_allowed),
+          onlinePaymentEnabled: Boolean(r.online_payment_enabled),
           createdAt: r.created_at,
           menuCount: r.menu_count,
           orderCount: r.order_count,

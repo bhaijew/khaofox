@@ -7,6 +7,8 @@ export interface RestaurantReview {
   customerName: string;
   rating: number;
   comment: string | null;
+  partnerReply: string | null;
+  partnerRepliedAt: string | null;
   createdAt: string;
 }
 
@@ -21,15 +23,27 @@ const reviewsGlobal = globalThis as unknown as {
   zeelemaReviewsInFlight?: Map<string, Promise<RestaurantReview[]>>;
 };
 
+export function invalidateReviewsCache(slug?: string) {
+  if (slug) {
+    reviewsGlobal.zeelemaReviewsCache?.delete(slug.trim().toLowerCase());
+  } else {
+    reviewsGlobal.zeelemaReviewsCache?.clear();
+  }
+}
+
 async function fetchReviewsFromDb(slug: string): Promise<RestaurantReview[]> {
   const result = await query<{
     id: string;
     customer_name: string;
     rating: number;
     comment: string | null;
+    partner_reply: string | null;
+    partner_replied_at: string | null;
     created_at: string;
   }>(
-    `SELECT rv.id, rv.customer_name, rv.rating, rv.comment, rv.created_at::text AS created_at
+    `SELECT rv.id, rv.customer_name, rv.rating, rv.comment,
+            rv.partner_reply, rv.partner_replied_at::text AS partner_replied_at,
+            rv.created_at::text AS created_at
      FROM reviews rv
      INNER JOIN restaurants r ON r.id = rv.restaurant_id
      WHERE r.slug = $1 AND r.is_active = TRUE
@@ -43,6 +57,8 @@ async function fetchReviewsFromDb(slug: string): Promise<RestaurantReview[]> {
     customerName: r.customer_name,
     rating: r.rating,
     comment: r.comment,
+    partnerReply: r.partner_reply ?? null,
+    partnerRepliedAt: r.partner_replied_at ?? null,
     createdAt: r.created_at,
   }));
 }
@@ -208,6 +224,8 @@ export async function POST(request: Request) {
           customerName: row.customer_name,
           rating: row.rating,
           comment: row.comment,
+          partnerReply: null,
+          partnerRepliedAt: null,
           createdAt: row.created_at,
         },
         newRating,

@@ -48,8 +48,15 @@ interface CreateOrderBody {
   customerLat?: unknown;
   customerLng?: unknown;
   scheduledFor?: unknown;
+  paymentMethod?: unknown;
+  paymentTid?: unknown;
+  paymentProofUrl?: unknown;
   items?: unknown;
 }
+
+const SAFE_PROOF_IMAGE_RE =
+  /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
+const MAX_PROOF_IMAGE_LEN = 1_100_000; // ~800KB binary
 
 function generateOrderCode(): string {
   const num = crypto.randomInt(1000, 9999);
@@ -93,6 +100,36 @@ export async function POST(request: Request) {
     typeof body.promoCode === "string"
       ? body.promoCode.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "")
       : "";
+
+  const paymentMethod: "cod" | "easypaisa" | "jazzcash" =
+    body.paymentMethod === "easypaisa"
+      ? "easypaisa"
+      : body.paymentMethod === "jazzcash"
+      ? "jazzcash"
+      : "cod";
+  const paymentTid =
+    typeof body.paymentTid === "string" && body.paymentTid.trim().length > 0
+      ? body.paymentTid.trim().slice(0, 80)
+      : null;
+  const rawPaymentProof =
+    typeof body.paymentProofUrl === "string" &&
+    body.paymentProofUrl.trim().length > 0
+      ? body.paymentProofUrl.trim()
+      : null;
+
+  if (
+    rawPaymentProof &&
+    (rawPaymentProof.length > MAX_PROOF_IMAGE_LEN ||
+      !SAFE_PROOF_IMAGE_RE.test(rawPaymentProof))
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "Payment screenshot must be a valid PNG/JPG/WebP image under 800KB.",
+      },
+      { status: 400 }
+    );
+  }
 
   let scheduledForIso: string | null = null;
   if (typeof body.scheduledFor === "string" && body.scheduledFor.trim().length > 0) {
@@ -200,6 +237,10 @@ export async function POST(request: Request) {
       opening_time: string | null;
       closing_time: string | null;
       enforce_schedule: boolean | null;
+      online_payment_allowed: boolean | null;
+      online_payment_enabled: boolean | null;
+      easypaisa_number: string | null;
+      jazzcash_number: string | null;
     }>(
       `SELECT
          r.id,
@@ -221,7 +262,11 @@ export async function POST(request: Request) {
          r.is_open,
          r.opening_time,
          r.closing_time,
-         r.enforce_schedule
+         r.enforce_schedule,
+         COALESCE(r.online_payment_allowed, FALSE) AS online_payment_allowed,
+         COALESCE(r.online_payment_enabled, FALSE) AS online_payment_enabled,
+         r.easypaisa_number,
+         r.jazzcash_number
        FROM restaurants r
        INNER JOIN areas a ON a.id = r.area_id
        WHERE r.slug = $1 AND r.is_active = TRUE AND a.is_active = TRUE
@@ -271,6 +316,51 @@ export async function POST(request: Request) {
         { error: "Self-Pickup is currently unavailable for this restaurant. Please choose Delivery." },
         { status: 400 }
       );
+    }
+
+    // Validate EasyPaisa / JazzCash online transfer strictly against Super Admin + Partner settings
+    let finalPaymentTid: string | null = null;
+    let finalPaymentProof: string | null = null;
+    if (paymentMethod !== "cod") {
+      const onlineActive = Boolean(
+        restRow.online_payment_allowed && restRow.online_payment_enabled
+      );
+      if (!onlineActive) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          {
+            error:
+              "Online transfer is not enabled for this restaurant. Please choose Cash on Delivery.",
+          },
+          { status: 400 }
+        );
+      }
+      if (paymentMethod === "easypaisa" && !restRow.easypaisa_number?.trim()) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          { error: "EasyPaisa is not configured for this restaurant." },
+          { status: 400 }
+        );
+      }
+      if (paymentMethod === "jazzcash" && !restRow.jazzcash_number?.trim()) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          { error: "JazzCash is not configured for this restaurant." },
+          { status: 400 }
+        );
+      }
+      if (!paymentTid && !rawPaymentProof) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          {
+            error:
+              "Please enter the Transaction ID (TID) or upload a payment screenshot.",
+          },
+          { status: 400 }
+        );
+      }
+      finalPaymentTid = paymentTid;
+      finalPaymentProof = rawPaymentProof;
     }
 
     // Reject orders from blocked customers (indexed partial lookup)
@@ -484,8 +574,11 @@ export async function POST(request: Request) {
         promo_code,
         total_pkr,
         scheduled_for,
+        payment_method,
+        payment_tid,
+        payment_proof_url,
         status
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::timestamptz, 'pending')
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::timestamptz, $15, $16, $17, 'pending')
       RETURNING id`,
       [
         restaurant.id,
@@ -502,6 +595,9 @@ export async function POST(request: Request) {
         appliedPromoCode,
         totalPkr,
         scheduledForIso,
+        paymentMethod,
+        finalPaymentTid,
+        finalPaymentProof,
       ]
     );
 
@@ -624,7 +720,22 @@ export async function POST(request: Request) {
             `🏷️ *Promo${appliedPromoCode ? ` (${appliedPromoCode})` : ""}:* -Rs. ${discountPkr.toLocaleString()}`,
           ]
         : []),
-      `✅ *Total (COD): Rs. ${totalPkr.toLocaleString()}*`,
+      `✅ *Total (${
+        paymentMethod === "easypaisa"
+          ? "EasyPaisa"
+          : paymentMethod === "jazzcash"
+          ? "JazzCash"
+          : "COD"
+      }): Rs. ${totalPkr.toLocaleString()}*`,
+      ...(paymentMethod !== "cod"
+        ? [
+            `💳 *Payment Proof:* ${
+              finalPaymentTid ? `TID ${finalPaymentTid}` : ""
+            }${finalPaymentTid && finalPaymentProof ? " • " : ""}${
+              finalPaymentProof ? "Screenshot attached in Partner Dashboard" : ""
+            }`,
+          ]
+        : []),
       `━━━━━━━━━━━━━━━━━━`,
       `⚡ Accept / Manage Order: ${partnerUrl}`,
     ];
@@ -632,7 +743,14 @@ export async function POST(request: Request) {
     const customerMessage = [
       `Assalam-o-Alaikum ${customerName}!`,
       `Your Khaofox order *${orderCode}* from *${restaurant.name}* has been placed.`,
-      `Total (Cash on Delivery): *Rs. ${totalPkr.toLocaleString()}*`,
+      `Total (${
+        paymentMethod === "easypaisa"
+          ? "EasyPaisa Transfer"
+          : paymentMethod === "jazzcash"
+          ? "JazzCash Transfer"
+          : "Cash on Delivery"
+      }): *Rs. ${totalPkr.toLocaleString()}*`,
+      ...(finalPaymentTid ? [`TID: *${finalPaymentTid}*`] : []),
       ``,
       `📍 Track live status: ${trackUrl}`,
     ].join("\n");

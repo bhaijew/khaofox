@@ -176,6 +176,12 @@ export interface PublicRestaurant {
   isSponsored: boolean;
   minMenuPricePkr?: number | null;
   hasDeals?: boolean;
+  onlinePaymentAllowed?: boolean;
+  onlinePaymentEnabled?: boolean;
+  easypaisaNumber?: string | null;
+  easypaisaTitle?: string | null;
+  jazzcashNumber?: string | null;
+  jazzcashTitle?: string | null;
   categories: string[];
 }
 
@@ -253,6 +259,12 @@ interface RestaurantRow {
   is_sponsored_active: boolean;
   min_menu_price_pkr?: number | null;
   has_deals?: boolean;
+  online_payment_allowed?: boolean | null;
+  online_payment_enabled?: boolean | null;
+  easypaisa_number?: string | null;
+  easypaisa_title?: string | null;
+  jazzcash_number?: string | null;
+  jazzcash_title?: string | null;
   categories: string[] | null;
 }
 
@@ -548,6 +560,12 @@ export async function getRestaurantBySlugLive(
       END AS banner_url,
       r.rating::text AS rating,
       (r.is_sponsored AND r.sponsor_expires_at > NOW()) AS is_sponsored_active,
+      COALESCE(r.online_payment_allowed, FALSE) AS online_payment_allowed,
+      COALESCE(r.online_payment_enabled, FALSE) AS online_payment_enabled,
+      CASE WHEN COALESCE(r.online_payment_allowed, FALSE) AND COALESCE(r.online_payment_enabled, FALSE) THEN r.easypaisa_number ELSE NULL END AS easypaisa_number,
+      CASE WHEN COALESCE(r.online_payment_allowed, FALSE) AND COALESCE(r.online_payment_enabled, FALSE) THEN r.easypaisa_title ELSE NULL END AS easypaisa_title,
+      CASE WHEN COALESCE(r.online_payment_allowed, FALSE) AND COALESCE(r.online_payment_enabled, FALSE) THEN r.jazzcash_number ELSE NULL END AS jazzcash_number,
+      CASE WHEN COALESCE(r.online_payment_allowed, FALSE) AND COALESCE(r.online_payment_enabled, FALSE) THEN r.jazzcash_title ELSE NULL END AS jazzcash_title,
       COALESCE(
         (
           SELECT JSON_AGG(m_row ORDER BY m_row.is_deal DESC, m_row.category ASC, m_row.name ASC)
@@ -664,6 +682,26 @@ export async function getRestaurantBySlugLive(
     rating: Number(row.rating),
     reviewCount: 0,
     isSponsored: row.is_sponsored_active,
+    onlinePaymentAllowed: Boolean(row.online_payment_allowed),
+    onlinePaymentEnabled: Boolean(
+      row.online_payment_allowed && row.online_payment_enabled
+    ),
+    easypaisaNumber:
+      row.online_payment_allowed && row.online_payment_enabled
+        ? row.easypaisa_number ?? null
+        : null,
+    easypaisaTitle:
+      row.online_payment_allowed && row.online_payment_enabled
+        ? row.easypaisa_title ?? null
+        : null,
+    jazzcashNumber:
+      row.online_payment_allowed && row.online_payment_enabled
+        ? row.jazzcash_number ?? null
+        : null,
+    jazzcashTitle:
+      row.online_payment_allowed && row.online_payment_enabled
+        ? row.jazzcash_title ?? null
+        : null,
     categories,
     menuItems,
   };

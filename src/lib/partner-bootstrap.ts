@@ -49,6 +49,12 @@ export interface PartnerBootstrapProfile {
   longitude: number | null;
   areaName: string;
   areaSlug: string;
+  onlinePaymentAllowed: boolean;
+  onlinePaymentEnabled: boolean;
+  easypaisaNumber: string;
+  easypaisaTitle: string;
+  jazzcashNumber: string;
+  jazzcashTitle: string;
 }
 
 export interface PartnerBootstrapData {
@@ -98,6 +104,12 @@ export async function loadPartnerBootstrapData(
     longitude: number | null;
     area_name: string;
     area_slug: string;
+    online_payment_allowed: boolean | null;
+    online_payment_enabled: boolean | null;
+    easypaisa_number: string | null;
+    easypaisa_title: string | null;
+    jazzcash_number: string | null;
+    jazzcash_title: string | null;
     updated_at: string;
   }>(
     `SELECT
@@ -138,6 +150,12 @@ export async function loadPartnerBootstrapData(
       r.longitude,
       a.name AS area_name,
       a.slug AS area_slug,
+      COALESCE(r.online_payment_allowed, FALSE) AS online_payment_allowed,
+      COALESCE(r.online_payment_enabled, FALSE) AS online_payment_enabled,
+      r.easypaisa_number,
+      r.easypaisa_title,
+      r.jazzcash_number,
+      r.jazzcash_title,
       r.updated_at::text AS updated_at
     FROM restaurants r
     INNER JOIN areas a ON a.id = r.area_id
@@ -189,6 +207,14 @@ export async function loadPartnerBootstrapData(
           longitude: row.longitude ?? null,
           areaName: row.area_name,
           areaSlug: row.area_slug,
+          onlinePaymentAllowed: Boolean(row.online_payment_allowed),
+          onlinePaymentEnabled: Boolean(
+            row.online_payment_allowed && row.online_payment_enabled
+          ),
+          easypaisaNumber: row.easypaisa_number ?? "",
+          easypaisaTitle: row.easypaisa_title ?? "",
+          jazzcashNumber: row.jazzcash_number ?? "",
+          jazzcashTitle: row.jazzcash_title ?? "",
         };
       })()
     : null;
@@ -219,6 +245,9 @@ export async function loadPartnerBootstrapData(
       discount_pkr: number;
       promo_code: string | null;
       total_pkr: number;
+      payment_method: string | null;
+      payment_tid: string | null;
+      payment_proof_url: string | null;
       status: string;
       is_saved: boolean;
       created_at: string;
@@ -239,6 +268,13 @@ export async function loadPartnerBootstrapData(
         o.discount_pkr,
         o.promo_code,
         o.total_pkr,
+        COALESCE(o.payment_method, 'cod') AS payment_method,
+        o.payment_tid,
+        CASE
+          WHEN o.payment_proof_url IS NULL OR o.payment_proof_url = '' THEN NULL
+          WHEN o.payment_proof_url LIKE 'data:%' THEN '/api/media/order-proof/' || o.id::text
+          ELSE o.payment_proof_url
+        END AS payment_proof_url,
         o.status,
         o.is_saved,
         o.created_at::text AS created_at,
@@ -389,6 +425,12 @@ export async function loadPartnerBootstrapData(
       discountPkr: r.discount_pkr ?? 0,
       promoCode: r.promo_code,
       totalPkr: r.total_pkr,
+      paymentMethod:
+        r.payment_method === "easypaisa" || r.payment_method === "jazzcash"
+          ? r.payment_method
+          : "cod",
+      paymentTid: r.payment_tid ?? null,
+      paymentProofUrl: r.payment_proof_url ?? null,
       status: r.status,
       isSaved: Boolean(r.is_saved),
       createdAt: r.created_at,
