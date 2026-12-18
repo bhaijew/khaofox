@@ -19,6 +19,16 @@ interface ProfileRow {
   delivery_time_mins: number;
   delivery_fee_pkr: number;
   min_order_pkr: number;
+  free_delivery_min_pkr: number | null;
+  distance_pricing_enabled: boolean | null;
+  base_delivery_km: string | number | null;
+  per_km_fee_pkr: number | null;
+  max_delivery_km: string | number | null;
+  delivery_enabled: boolean | null;
+  pickup_enabled: boolean | null;
+  packaging_fee_pkr: number | null;
+  busy_mode: boolean | null;
+  busy_extra_mins: number | null;
   is_open: boolean;
   opening_time: string | null;
   closing_time: string | null;
@@ -55,9 +65,13 @@ async function broadcastCurrentStatus(restaurantId: string, fallbackSlug: string
     opening_time: string | null;
     closing_time: string | null;
     enforce_schedule: boolean | null;
+    busy_mode: boolean | null;
+    busy_extra_mins: number | null;
+    delivery_enabled: boolean | null;
+    pickup_enabled: boolean | null;
     updated_at: string;
   }>(
-    `SELECT id, slug, is_open, opening_time, closing_time, enforce_schedule, updated_at::text AS updated_at
+    `SELECT id, slug, is_open, opening_time, closing_time, enforce_schedule, busy_mode, busy_extra_mins, delivery_enabled, pickup_enabled, updated_at::text AS updated_at
      FROM restaurants
      WHERE id = $1
      LIMIT 1`,
@@ -70,6 +84,10 @@ async function broadcastCurrentStatus(restaurantId: string, fallbackSlug: string
   const closingTime = normalizeTimeHHMM(row.closing_time, DEFAULT_CLOSING_TIME);
   const manualIsOpen = row.is_open ?? true;
   const enforceSchedule = Boolean(row.enforce_schedule);
+  const busyMode = Boolean(row.busy_mode);
+  const busyExtraMins = row.busy_extra_mins ?? 15;
+  const deliveryEnabled = row.delivery_enabled ?? true;
+  const pickupEnabled = row.pickup_enabled ?? true;
   const isOpen = computeEffectiveIsOpen({
     manualIsOpen,
     openingTime,
@@ -86,10 +104,24 @@ async function broadcastCurrentStatus(restaurantId: string, fallbackSlug: string
     openingTime,
     closingTime,
     enforceSchedule,
+    busyMode,
+    busyExtraMins,
+    deliveryEnabled,
+    pickupEnabled,
     updatedAt: row.updated_at,
   });
 
-  return { manualIsOpen, isOpen, openingTime, closingTime, enforceSchedule };
+  return {
+    manualIsOpen,
+    isOpen,
+    openingTime,
+    closingTime,
+    enforceSchedule,
+    busyMode,
+    busyExtraMins,
+    deliveryEnabled,
+    pickupEnabled,
+  };
 }
 
 export async function GET() {
@@ -108,6 +140,16 @@ export async function GET() {
         r.delivery_time_mins,
         r.delivery_fee_pkr,
         r.min_order_pkr,
+        r.free_delivery_min_pkr,
+        r.distance_pricing_enabled,
+        r.base_delivery_km,
+        r.per_km_fee_pkr,
+        r.max_delivery_km,
+        r.delivery_enabled,
+        r.pickup_enabled,
+        r.packaging_fee_pkr,
+        r.busy_mode,
+        r.busy_extra_mins,
         r.is_open,
         r.opening_time,
         r.closing_time,
@@ -145,6 +187,16 @@ export async function GET() {
         deliveryTimeMins: row.delivery_time_mins,
         deliveryFeePkr: row.delivery_fee_pkr ?? 0,
         minOrderPkr: row.min_order_pkr ?? 0,
+        freeDeliveryMinPkr: row.free_delivery_min_pkr ?? 0,
+        distancePricingEnabled: Boolean(row.distance_pricing_enabled),
+        baseDeliveryKm: Number(row.base_delivery_km ?? 3),
+        perKmFeePkr: row.per_km_fee_pkr ?? 0,
+        maxDeliveryKm: Number(row.max_delivery_km ?? 0),
+        deliveryEnabled: row.delivery_enabled ?? true,
+        pickupEnabled: row.pickup_enabled ?? true,
+        packagingFeePkr: row.packaging_fee_pkr ?? 0,
+        busyMode: Boolean(row.busy_mode),
+        busyExtraMins: row.busy_extra_mins ?? 15,
         isOpen: manualIsOpen,
         effectiveIsOpen: computeEffectiveIsOpen({
           manualIsOpen,
@@ -185,6 +237,16 @@ export async function PATCH(request: Request) {
     deliveryTimeMins?: unknown;
     deliveryFeePkr?: unknown;
     minOrderPkr?: unknown;
+    freeDeliveryMinPkr?: unknown;
+    distancePricingEnabled?: unknown;
+    baseDeliveryKm?: unknown;
+    perKmFeePkr?: unknown;
+    maxDeliveryKm?: unknown;
+    deliveryEnabled?: unknown;
+    pickupEnabled?: unknown;
+    packagingFeePkr?: unknown;
+    busyMode?: unknown;
+    busyExtraMins?: unknown;
     isOpen?: unknown;
     openingTime?: unknown;
     closingTime?: unknown;
@@ -208,7 +270,8 @@ export async function PATCH(request: Request) {
     body.phone === undefined &&
     body.logoUrl === undefined &&
     body.openingTime === undefined &&
-    body.closingTime === undefined
+    body.closingTime === undefined &&
+    body.busyMode === undefined
   ) {
     await query(
       `UPDATE restaurants SET is_open = $1, updated_at = NOW() WHERE id = $2`,
@@ -223,6 +286,47 @@ export async function PATCH(request: Request) {
       isOpen: body.isOpen,
       effectiveIsOpen: status?.isOpen ?? body.isOpen,
     });
+  }
+
+  // Fast path 1B: Instant Busy Mode toggle (+15 / +30 / +45 mins)
+  if (
+    body.phone === undefined &&
+    body.logoUrl === undefined &&
+    body.openingTime === undefined &&
+    body.closingTime === undefined &&
+    (typeof body.busyMode === "boolean" || body.busyExtraMins !== undefined)
+  ) {
+    const busyMode = typeof body.busyMode === "boolean" ? body.busyMode : undefined;
+    const busyExtraMins =
+      typeof body.busyExtraMins === "number" &&
+      Number.isInteger(body.busyExtraMins) &&
+      body.busyExtraMins >= 0 &&
+      body.busyExtraMins <= 90
+        ? body.busyExtraMins
+        : undefined;
+
+    const updates: string[] = [];
+    const values: unknown[] = [];
+    if (busyMode !== undefined) {
+      values.push(busyMode);
+      updates.push(`busy_mode = $${values.length}`);
+    }
+    if (busyExtraMins !== undefined) {
+      values.push(busyExtraMins);
+      updates.push(`busy_extra_mins = $${values.length}`);
+    }
+    if (updates.length > 0) {
+      values.push(session.restaurantId);
+      await query(
+        `UPDATE restaurants SET ${updates.join(", ")}, updated_at = NOW() WHERE id = $${values.length}`,
+        values
+      );
+    }
+    const status = await broadcastCurrentStatus(
+      session.restaurantId,
+      session.restaurantSlug
+    );
+    return NextResponse.json({ ok: true, status });
   }
 
   // Fast path 2: Quick Store Timings update (openingTime / closingTime / enforceSchedule)
@@ -302,6 +406,60 @@ export async function PATCH(request: Request) {
     body.minOrderPkr <= 20000
       ? body.minOrderPkr
       : 0;
+  const freeDeliveryMinPkr =
+    typeof body.freeDeliveryMinPkr === "number" &&
+    Number.isInteger(body.freeDeliveryMinPkr) &&
+    body.freeDeliveryMinPkr >= 0 &&
+    body.freeDeliveryMinPkr <= 50000
+      ? body.freeDeliveryMinPkr
+      : 0;
+  const distancePricingEnabled = Boolean(body.distancePricingEnabled);
+  const baseDeliveryKm =
+    typeof body.baseDeliveryKm === "number" &&
+    Number.isFinite(body.baseDeliveryKm) &&
+    body.baseDeliveryKm >= 0 &&
+    body.baseDeliveryKm <= 50
+      ? Number(body.baseDeliveryKm.toFixed(1))
+      : 3;
+  const perKmFeePkr =
+    typeof body.perKmFeePkr === "number" &&
+    Number.isInteger(body.perKmFeePkr) &&
+    body.perKmFeePkr >= 0 &&
+    body.perKmFeePkr <= 500
+      ? body.perKmFeePkr
+      : 0;
+  const maxDeliveryKm =
+    typeof body.maxDeliveryKm === "number" &&
+    Number.isFinite(body.maxDeliveryKm) &&
+    body.maxDeliveryKm >= 0 &&
+    body.maxDeliveryKm <= 100
+      ? Number(body.maxDeliveryKm.toFixed(1))
+      : 0;
+  const deliveryEnabled =
+    typeof body.deliveryEnabled === "boolean" ? body.deliveryEnabled : true;
+  const pickupEnabled =
+    typeof body.pickupEnabled === "boolean" ? body.pickupEnabled : true;
+  if (!deliveryEnabled && !pickupEnabled) {
+    return NextResponse.json(
+      { error: "At least one order mode (Delivery or Self-Pickup) must remain enabled." },
+      { status: 400 }
+    );
+  }
+  const packagingFeePkr =
+    typeof body.packagingFeePkr === "number" &&
+    Number.isInteger(body.packagingFeePkr) &&
+    body.packagingFeePkr >= 0 &&
+    body.packagingFeePkr <= 500
+      ? body.packagingFeePkr
+      : 0;
+  const busyMode = typeof body.busyMode === "boolean" ? body.busyMode : false;
+  const busyExtraMins =
+    typeof body.busyExtraMins === "number" &&
+    Number.isInteger(body.busyExtraMins) &&
+    body.busyExtraMins >= 0 &&
+    body.busyExtraMins <= 90
+      ? body.busyExtraMins
+      : 15;
   const isOpen = typeof body.isOpen === "boolean" ? body.isOpen : true;
   const openingTime = normalizeTimeHHMM(body.openingTime, DEFAULT_OPENING_TIME);
   const closingTime = normalizeTimeHHMM(body.closingTime, DEFAULT_CLOSING_TIME);
@@ -360,8 +518,18 @@ export async function PATCH(request: Request) {
            full_address = COALESCE($12, full_address),
            latitude = COALESCE($13, latitude),
            longitude = COALESCE($14, longitude),
+           free_delivery_min_pkr = $15,
+           distance_pricing_enabled = $16,
+           base_delivery_km = $17,
+           per_km_fee_pkr = $18,
+           max_delivery_km = $19,
+           delivery_enabled = $20,
+           pickup_enabled = $21,
+           packaging_fee_pkr = $22,
+           busy_mode = $23,
+           busy_extra_mins = $24,
            updated_at = NOW()
-       WHERE id = $15`,
+       WHERE id = $25`,
       [
         phone,
         deliveryTimeMins,
@@ -377,6 +545,16 @@ export async function PATCH(request: Request) {
         fullAddress,
         latitude,
         longitude,
+        freeDeliveryMinPkr,
+        distancePricingEnabled,
+        baseDeliveryKm,
+        perKmFeePkr,
+        maxDeliveryKm,
+        deliveryEnabled,
+        pickupEnabled,
+        packagingFeePkr,
+        busyMode,
+        busyExtraMins,
         session.restaurantId,
       ]
     );

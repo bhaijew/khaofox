@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
+  Flame,
   Info,
   LocateFixed,
   Minus,
@@ -19,6 +20,10 @@ import {
   Tag,
   X,
 } from "lucide-react";
+import {
+  calculateDeliveryPricing,
+  getEffectiveDeliveryTimeMins,
+} from "@/lib/delivery-pricing";
 import type { MenuItem, RestaurantDetail } from "@/lib/restaurants";
 import {
   computeEffectiveIsOpen,
@@ -56,6 +61,8 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [menuSearch, setMenuSearch] = useState<string>("");
   const [orderType, setOrderType] = useState<"delivery" | "pickup">(() => {
+    if (!restaurant.deliveryEnabled && restaurant.pickupEnabled) return "pickup";
+    if (restaurant.deliveryEnabled && !restaurant.pickupEnabled) return "delivery";
     if (typeof window === "undefined") return "delivery";
     const mode = new URLSearchParams(window.location.search).get("mode");
     return mode === "pickup" ? "pickup" : "delivery";
@@ -101,6 +108,8 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [customerLat, setCustomerLat] = useState<number | null>(null);
+  const [customerLng, setCustomerLng] = useState<number | null>(null);
   const [locatingAddress, setLocatingAddress] = useState(false);
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -125,6 +134,16 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     restaurant.enforceSchedule
   );
   const [liveIsOpen, setLiveIsOpen] = useState(restaurant.isOpen);
+  const [liveBusyMode, setLiveBusyMode] = useState(restaurant.busyMode);
+  const [liveBusyExtraMins, setLiveBusyExtraMins] = useState(
+    restaurant.busyExtraMins
+  );
+  const [liveDeliveryEnabled, setLiveDeliveryEnabled] = useState(
+    restaurant.deliveryEnabled
+  );
+  const [livePickupEnabled, setLivePickupEnabled] = useState(
+    restaurant.pickupEnabled
+  );
   const [liveMenuItems, setLiveMenuItems] = useState<MenuItem[]>(
     restaurant.menuItems
   );
@@ -164,13 +183,24 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
         if (rawLive) {
           const parsed = JSON.parse(rawLive) as {
             address?: string | null;
+            latitude?: number;
+            longitude?: number;
             updatedAt?: number;
           };
           const fresh =
             typeof parsed.updatedAt === "number" &&
             Date.now() - parsed.updatedAt < 1000 * 60 * 60 * 2;
-          if (fresh && parsed.address && parsed.address.trim().length >= 5) {
-            setDeliveryAddress((prev) => prev || parsed.address!.trim());
+          if (fresh) {
+            if (parsed.address && parsed.address.trim().length >= 5) {
+              setDeliveryAddress((prev) => prev || parsed.address!.trim());
+            }
+            if (
+              typeof parsed.latitude === "number" &&
+              typeof parsed.longitude === "number"
+            ) {
+              setCustomerLat(parsed.latitude);
+              setCustomerLng(parsed.longitude);
+            }
           }
         }
       } catch {
@@ -217,6 +247,10 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       openingTime?: string;
       closingTime?: string;
       enforceSchedule?: boolean;
+      busyMode?: boolean;
+      busyExtraMins?: number;
+      deliveryEnabled?: boolean;
+      pickupEnabled?: boolean;
     }) => {
       if (!active) return;
       const nextManual =
@@ -237,6 +271,24 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       if (payload.closingTime) setLiveClosingTime(payload.closingTime);
       if (typeof payload.enforceSchedule === "boolean") {
         setLiveEnforceSchedule(payload.enforceSchedule);
+      }
+      if (typeof payload.busyMode === "boolean") {
+        setLiveBusyMode(payload.busyMode);
+      }
+      if (typeof payload.busyExtraMins === "number") {
+        setLiveBusyExtraMins(payload.busyExtraMins);
+      }
+      if (typeof payload.deliveryEnabled === "boolean") {
+        setLiveDeliveryEnabled(payload.deliveryEnabled);
+        if (!payload.deliveryEnabled && (payload.pickupEnabled ?? livePickupEnabled)) {
+          setOrderType("pickup");
+        }
+      }
+      if (typeof payload.pickupEnabled === "boolean") {
+        setLivePickupEnabled(payload.pickupEnabled);
+        if (!payload.pickupEnabled && (payload.deliveryEnabled ?? liveDeliveryEnabled)) {
+          setOrderType("delivery");
+        }
       }
       setLiveIsOpen(
         computeEffectiveIsOpen({
@@ -414,14 +466,41 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
         item.quantity,
     0
   );
+  const pricing = useMemo(
+    () =>
+      calculateDeliveryPricing({
+        orderType,
+        subtotalPkr,
+        deliveryFeePkr: restaurant.deliveryFeePkr,
+        freeDeliveryMinPkr: restaurant.freeDeliveryMinPkr,
+        distancePricingEnabled: restaurant.distancePricingEnabled,
+        baseDeliveryKm: restaurant.baseDeliveryKm,
+        perKmFeePkr: restaurant.perKmFeePkr,
+        maxDeliveryKm: restaurant.maxDeliveryKm,
+        packagingFeePkr: restaurant.packagingFeePkr,
+        restaurantLat: restaurant.latitude,
+        restaurantLng: restaurant.longitude,
+        customerLat,
+        customerLng,
+      }),
+    [orderType, subtotalPkr, restaurant, customerLat, customerLng]
+  );
   const activeDeliveryFee =
-    orderType === "delivery" && cartItems.length > 0
-      ? restaurant.deliveryFeePkr
-      : 0;
+    cartItems.length > 0 ? pricing.finalDeliveryFeePkr : 0;
+  const activePackagingFee =
+    cartItems.length > 0 ? pricing.packagingFeePkr : 0;
   const discountPkr = appliedPromo
     ? Math.min(subtotalPkr, appliedPromo.discountPkr)
     : 0;
-  const totalPkr = Math.max(0, subtotalPkr + activeDeliveryFee - discountPkr);
+  const totalPkr = Math.max(
+    0,
+    subtotalPkr + activeDeliveryFee + activePackagingFee - discountPkr
+  );
+  const effectiveDeliveryTimeMins = getEffectiveDeliveryTimeMins(
+    restaurant.deliveryTimeMins,
+    liveBusyMode,
+    liveBusyExtraMins
+  );
 
   async function handleApplyPromo() {
     setPromoError(null);
@@ -532,6 +611,8 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     setLocatingAddress(true);
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
+        setCustomerLat(pos.coords.latitude);
+        setCustomerLng(pos.coords.longitude);
         try {
           const res = await fetch(
             `/api/geocode/reverse?lat=${encodeURIComponent(
@@ -595,6 +676,8 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
           customerPhone,
           deliveryAddress: finalAddress,
           orderType,
+          customerLat: orderType === "delivery" ? customerLat : null,
+          customerLng: orderType === "delivery" ? customerLng : null,
           promoCode: appliedPromo?.code ?? "",
           notes: [
             orderType === "pickup" ? "[Pick-up]" : "",
@@ -647,27 +730,86 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
         <div className="grid grid-cols-2 rounded-xl bg-zinc-100 p-1">
           <button
             type="button"
-            onClick={() => setOrderType("delivery")}
+            disabled={!liveDeliveryEnabled}
+            onClick={() => liveDeliveryEnabled && setOrderType("delivery")}
             className={`rounded-lg py-2 text-xs font-bold transition ${
               orderType === "delivery"
                 ? "bg-white text-zinc-900 shadow-xs"
+                : !liveDeliveryEnabled
+                ? "cursor-not-allowed text-zinc-400 line-through"
                 : "text-zinc-600 hover:text-zinc-900"
             }`}
           >
-            Delivery
+            {liveDeliveryEnabled ? "Delivery" : "Delivery Off"}
           </button>
           <button
             type="button"
-            onClick={() => setOrderType("pickup")}
+            disabled={!livePickupEnabled}
+            onClick={() => livePickupEnabled && setOrderType("pickup")}
             className={`rounded-lg py-2 text-xs font-bold transition ${
               orderType === "pickup"
                 ? "bg-white text-zinc-900 shadow-xs"
+                : !livePickupEnabled
+                ? "cursor-not-allowed text-zinc-400 line-through"
                 : "text-zinc-600 hover:text-zinc-900"
             }`}
           >
-            Pick-up
+            {livePickupEnabled ? "Pick-up" : "Pick-up Off"}
           </button>
         </div>
+
+        {/* Live Free Delivery Progress Bar */}
+        {orderType === "delivery" &&
+          liveDeliveryEnabled &&
+          restaurant.freeDeliveryMinPkr > 0 && (
+            <div
+              className={`mt-3 rounded-xl border p-2.5 ${
+                pricing.freeDeliveryUnlocked
+                  ? "border-emerald-200 bg-emerald-50/90"
+                  : "border-rose-100 bg-rose-50/60"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                {pricing.freeDeliveryUnlocked ? (
+                  <span className="text-emerald-700">
+                    FREE Delivery unlocked on your order!
+                  </span>
+                ) : (
+                  <span className="text-zinc-800">
+                    Add{" "}
+                    <span className="text-[#E11D48]">
+                      Rs. {pricing.amountToFreeDeliveryPkr.toLocaleString()}
+                    </span>{" "}
+                    more for <strong className="text-emerald-700">FREE Delivery</strong>
+                  </span>
+                )}
+                <span className="shrink-0 text-[10px] font-extrabold text-zinc-500">
+                  {pricing.freeDeliveryProgressPct}%
+                </span>
+              </div>
+              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/90">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    pricing.freeDeliveryUnlocked
+                      ? "bg-emerald-500"
+                      : "bg-gradient-to-r from-[#E11D48] to-amber-500"
+                  }`}
+                  style={{ width: `${pricing.freeDeliveryProgressPct}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+        {/* Out-of-Range Warning when Distance Exceeds Max Delivery Radius */}
+        {pricing.outOfRange && (
+          <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">
+            Your GPS pin is ~{pricing.distanceKm} km away, outside this kitchen&apos;s{" "}
+            {restaurant.maxDeliveryKm} km delivery limit.
+            {livePickupEnabled
+              ? " Switch to Self-Pickup or update your GPS pin."
+              : " Please update your delivery address/GPS pin."}
+          </div>
+        )}
 
         {confirmedOrder ? (
           <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
@@ -807,12 +949,38 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               </div>
               {orderType === "delivery" && (
                 <div className="flex justify-between">
-                  <span>Delivery Fee</span>
                   <span>
-                    {activeDeliveryFee > 0
-                      ? `Rs. ${activeDeliveryFee.toLocaleString()}`
-                      : "Free"}
+                    Delivery Fee
+                    {pricing.distanceKm !== null &&
+                      (restaurant.distancePricingEnabled ||
+                        restaurant.maxDeliveryKm > 0) && (
+                        <span className="ml-1 text-[10px] font-semibold text-zinc-400">
+                          (~{pricing.distanceKm} km)
+                        </span>
+                      )}
                   </span>
+                  <span className="flex items-center gap-1.5">
+                    {pricing.freeDeliveryUnlocked && pricing.rawDeliveryFeePkr > 0 && (
+                      <span className="text-zinc-400 line-through">
+                        Rs. {pricing.rawDeliveryFeePkr.toLocaleString()}
+                      </span>
+                    )}
+                    <span
+                      className={
+                        activeDeliveryFee === 0 ? "font-bold text-emerald-700" : ""
+                      }
+                    >
+                      {activeDeliveryFee > 0
+                        ? `Rs. ${activeDeliveryFee.toLocaleString()}`
+                        : "Free"}
+                    </span>
+                  </span>
+                </div>
+              )}
+              {activePackagingFee > 0 && (
+                <div className="flex justify-between">
+                  <span>Packaging / Box Fee</span>
+                  <span>Rs. {activePackagingFee.toLocaleString()}</span>
                 </div>
               )}
               {discountPkr > 0 && (
@@ -953,6 +1121,9 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                 disabled={
                   submitting ||
                   !liveIsOpen ||
+                  pricing.outOfRange ||
+                  (orderType === "delivery" && !liveDeliveryEnabled) ||
+                  (orderType === "pickup" && !livePickupEnabled) ||
                   (orderType === "delivery" &&
                     restaurant.minOrderPkr > 0 &&
                     subtotalPkr < restaurant.minOrderPkr)
@@ -961,6 +1132,8 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               >
                 {!liveIsOpen
                   ? "Restaurant Currently Closed"
+                  : pricing.outOfRange
+                  ? `Outside ${restaurant.maxDeliveryKm} km Delivery Area`
                   : submitting
                   ? "Placing Order..."
                   : "Place Order (Cash on Delivery)"}
@@ -1071,15 +1244,32 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                   <span className="text-zinc-300">•</span>
                   <span className="inline-flex items-center gap-1 text-zinc-600">
                     <Clock className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
-                    {restaurant.deliveryTimeMins} mins
+                    {effectiveDeliveryTimeMins} mins
                   </span>
+                  {liveBusyMode && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-800">
+                      <Flame className="h-3.5 w-3.5 text-amber-600" />
+                      Busy (+{liveBusyExtraMins}m)
+                    </span>
+                  )}
                   <span className="text-zinc-300">•</span>
                   <span className="inline-flex items-center gap-1 font-semibold text-[#E11D48]">
                     <Bike className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
-                    {restaurant.deliveryFeePkr > 0
-                      ? `Rs. ${restaurant.deliveryFeePkr}`
+                    {!liveDeliveryEnabled
+                      ? "Self-Pickup Only"
+                      : restaurant.deliveryFeePkr > 0
+                      ? `Rs. ${restaurant.deliveryFeePkr}${
+                          restaurant.distancePricingEnabled && restaurant.perKmFeePkr > 0
+                            ? ` (+Rs. ${restaurant.perKmFeePkr}/km)`
+                            : ""
+                        }`
                       : "Free Delivery"}
                   </span>
+                  {restaurant.freeDeliveryMinPkr > 0 && liveDeliveryEnabled && (
+                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">
+                      Free Delivery Rs. {restaurant.freeDeliveryMinPkr.toLocaleString()}+
+                    </span>
+                  )}
                   {restaurant.minOrderPkr > 0 && (
                     <span className="text-zinc-500">
                       • Min Rs. {restaurant.minOrderPkr.toLocaleString()}
@@ -1163,27 +1353,86 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
         <div className="mx-auto grid max-w-6xl grid-cols-2 rounded-xl bg-zinc-100 p-1">
           <button
             type="button"
-            onClick={() => setOrderType("delivery")}
+            disabled={!liveDeliveryEnabled}
+            onClick={() => liveDeliveryEnabled && setOrderType("delivery")}
             className={`rounded-lg py-2 text-xs font-bold transition ${
               orderType === "delivery"
                 ? "bg-white text-zinc-900 shadow-xs"
+                : !liveDeliveryEnabled
+                ? "cursor-not-allowed text-zinc-400 line-through"
                 : "text-zinc-600 hover:text-zinc-900"
             }`}
           >
-            Delivery
+            {liveDeliveryEnabled ? "Delivery" : "Delivery Off"}
           </button>
           <button
             type="button"
-            onClick={() => setOrderType("pickup")}
+            disabled={!livePickupEnabled}
+            onClick={() => livePickupEnabled && setOrderType("pickup")}
             className={`rounded-lg py-2 text-xs font-bold transition ${
               orderType === "pickup"
                 ? "bg-white text-zinc-900 shadow-xs"
+                : !livePickupEnabled
+                ? "cursor-not-allowed text-zinc-400 line-through"
                 : "text-zinc-600 hover:text-zinc-900"
             }`}
           >
-            Pick-up
+            {livePickupEnabled ? "Pick-up" : "Pick-up Off"}
           </button>
         </div>
+
+        {/* Live Free Delivery Progress Bar */}
+        {orderType === "delivery" &&
+          liveDeliveryEnabled &&
+          restaurant.freeDeliveryMinPkr > 0 && (
+            <div
+              className={`mt-3 rounded-xl border p-2.5 ${
+                pricing.freeDeliveryUnlocked
+                  ? "border-emerald-200 bg-emerald-50/90"
+                  : "border-rose-100 bg-rose-50/60"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                {pricing.freeDeliveryUnlocked ? (
+                  <span className="text-emerald-700">
+                    FREE Delivery unlocked on your order!
+                  </span>
+                ) : (
+                  <span className="text-zinc-800">
+                    Add{" "}
+                    <span className="text-[#E11D48]">
+                      Rs. {pricing.amountToFreeDeliveryPkr.toLocaleString()}
+                    </span>{" "}
+                    more for <strong className="text-emerald-700">FREE Delivery</strong>
+                  </span>
+                )}
+                <span className="shrink-0 text-[10px] font-extrabold text-zinc-500">
+                  {pricing.freeDeliveryProgressPct}%
+                </span>
+              </div>
+              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/90">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    pricing.freeDeliveryUnlocked
+                      ? "bg-emerald-500"
+                      : "bg-gradient-to-r from-[#E11D48] to-amber-500"
+                  }`}
+                  style={{ width: `${pricing.freeDeliveryProgressPct}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+        {/* Out-of-Range Warning when Distance Exceeds Max Delivery Radius */}
+        {pricing.outOfRange && (
+          <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">
+            Your GPS pin is ~{pricing.distanceKm} km away, outside this kitchen&apos;s{" "}
+            {restaurant.maxDeliveryKm} km delivery limit.
+            {livePickupEnabled
+              ? " Switch to Self-Pickup or update your GPS pin."
+              : " Please update your delivery address/GPS pin."}
+          </div>
+        )}
       </div>
 
       {/* Sticky Search in Menu + Category Tabs */}

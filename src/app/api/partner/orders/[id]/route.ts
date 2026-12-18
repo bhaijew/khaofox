@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { getPartnerSession } from "@/lib/auth";
 import { query } from "@/lib/db";
+import { sendWhatsAppMessage } from "@/lib/whatsapp";
 
 const ALLOWED_STATUSES = new Set([
   "pending",
@@ -21,23 +22,40 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
-  let body: { status?: unknown; isSaved?: unknown };
+  let body: { status?: unknown; isSaved?: unknown; cancelReason?: unknown };
   try {
-    body = (await request.json()) as { status?: unknown; isSaved?: unknown };
+    body = (await request.json()) as {
+      status?: unknown;
+      isSaved?: unknown;
+      cancelReason?: unknown;
+    };
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
 
   const updates: string[] = [];
   const params: unknown[] = [];
+  let nextStatus = "";
+  let cleanCancelReason: string | null = null;
 
   if (body.status !== undefined) {
-    const nextStatus = typeof body.status === "string" ? body.status.trim() : "";
+    nextStatus = typeof body.status === "string" ? body.status.trim() : "";
     if (!ALLOWED_STATUSES.has(nextStatus)) {
       return NextResponse.json({ error: "Invalid order status." }, { status: 400 });
     }
     params.push(nextStatus);
     updates.push(`status = $${params.length}`);
+
+    if (nextStatus === "cancelled") {
+      cleanCancelReason =
+        typeof body.cancelReason === "string" && body.cancelReason.trim().length > 0
+          ? body.cancelReason.trim().slice(0, 200)
+          : null;
+      params.push(cleanCancelReason);
+      updates.push(`cancel_reason = $${params.length}`);
+    } else {
+      updates.push(`cancel_reason = NULL`);
+    }
   }
 
   if (typeof body.isSaved === "boolean") {
@@ -57,11 +75,19 @@ export async function PATCH(
   const restIdx = params.length;
 
   try {
-    const result = await query<{ id: string; status: string; is_saved: boolean }>(
+    const result = await query<{
+      id: string;
+      order_code: string;
+      customer_name: string;
+      customer_phone: string;
+      status: string;
+      is_saved: boolean;
+      cancel_reason: string | null;
+    }>(
       `UPDATE orders
        SET ${updates.join(", ")}, updated_at = NOW()
        WHERE id = $${idIdx} AND restaurant_id = $${restIdx}
-       RETURNING id, status, is_saved`,
+       RETURNING id, order_code, customer_name, customer_phone, status, is_saved, cancel_reason`,
       params
     );
 
@@ -70,11 +96,30 @@ export async function PATCH(
     }
 
     const row = result.rows[0];
+
+    // Notify customer via WhatsApp if the restaurant cancelled the order
+    if (nextStatus === "cancelled" && row.customer_phone) {
+      const msg = [
+        `Assalam-o-Alaikum ${row.customer_name},`,
+        `Your Khaofox order *${row.order_code}* from *${session.restaurantName}* was cancelled.`,
+        ...(row.cancel_reason ? [`*Reason:* ${row.cancel_reason}`] : []),
+        ``,
+        `We apologize for the inconvenience.`,
+      ].join("\n");
+
+      after(async () => {
+        await sendWhatsAppMessage(row.customer_phone, msg).catch((err) => {
+          console.error("[WhatsApp] Cancel notification failed:", err);
+        });
+      });
+    }
+
     return NextResponse.json({
       ok: true,
       id: row.id,
       status: row.status,
       isSaved: row.is_saved,
+      cancelReason: row.cancel_reason,
     });
   } catch {
     return NextResponse.json(

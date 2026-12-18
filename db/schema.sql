@@ -275,3 +275,21 @@ CREATE TABLE IF NOT EXISTS deletion_requests (
 
 CREATE INDEX IF NOT EXISTS idx_deletion_requests_restaurant
   ON deletion_requests (restaurant_id, created_at DESC);
+
+-- 14. Smart Delivery Rules, Packaging Fee, Delivery/Pickup Toggles, Busy Mode & Cancel Reason
+ALTER TABLE restaurants
+  ADD COLUMN IF NOT EXISTS free_delivery_min_pkr INTEGER NOT NULL DEFAULT 0 CHECK (free_delivery_min_pkr >= 0),
+  ADD COLUMN IF NOT EXISTS distance_pricing_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS base_delivery_km NUMERIC(4,1) NOT NULL DEFAULT 3.0 CHECK (base_delivery_km >= 0),
+  ADD COLUMN IF NOT EXISTS per_km_fee_pkr INTEGER NOT NULL DEFAULT 0 CHECK (per_km_fee_pkr >= 0),
+  ADD COLUMN IF NOT EXISTS max_delivery_km NUMERIC(4,1) NOT NULL DEFAULT 0 CHECK (max_delivery_km >= 0),
+  ADD COLUMN IF NOT EXISTS delivery_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  ADD COLUMN IF NOT EXISTS pickup_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  ADD COLUMN IF NOT EXISTS packaging_fee_pkr INTEGER NOT NULL DEFAULT 0 CHECK (packaging_fee_pkr >= 0),
+  ADD COLUMN IF NOT EXISTS busy_mode BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS busy_extra_mins SMALLINT NOT NULL DEFAULT 15 CHECK (busy_extra_mins >= 0 AND busy_extra_mins <= 90);
+
+ALTER TABLE orders
+  ADD COLUMN IF NOT EXISTS packaging_fee_pkr INTEGER NOT NULL DEFAULT 0 CHECK (packaging_fee_pkr >= 0),
+  ADD COLUMN IF NOT EXISTS distance_km NUMERIC(5,1),
+  ADD COLUMN IF NOT EXISTS cancel_reason VARCHAR(200);

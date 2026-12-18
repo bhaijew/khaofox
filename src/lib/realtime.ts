@@ -12,6 +12,10 @@ export interface RestaurantStatusEvent {
   openingTime: string;
   closingTime: string;
   enforceSchedule: boolean;
+  busyMode?: boolean;
+  busyExtraMins?: number;
+  deliveryEnabled?: boolean;
+  pickupEnabled?: boolean;
   updatedAt: string;
 }
 
@@ -44,7 +48,7 @@ function getState(): RealtimeGlobalState {
 
 function emitDeduplicated(event: RestaurantStatusEvent): void {
   const state = getState();
-  const key = `${event.id}:${event.updatedAt}:${event.isOpen}:${event.openingTime}:${event.closingTime}`;
+  const key = `${event.id}:${event.updatedAt}:${event.isOpen}:${event.openingTime}:${event.closingTime}:${event.busyMode ?? false}:${event.busyExtraMins ?? 0}`;
   const now = Date.now();
   const recent = state.recentEvents ?? new Map<string, number>();
   state.recentEvents = recent;

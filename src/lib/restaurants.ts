@@ -46,6 +46,18 @@ export interface PublicRestaurant {
   deliveryTimeMins: number;
   deliveryFeePkr: number;
   minOrderPkr: number;
+  freeDeliveryMinPkr: number;
+  distancePricingEnabled: boolean;
+  baseDeliveryKm: number;
+  perKmFeePkr: number;
+  maxDeliveryKm: number;
+  deliveryEnabled: boolean;
+  pickupEnabled: boolean;
+  packagingFeePkr: number;
+  busyMode: boolean;
+  busyExtraMins: number;
+  latitude: number | null;
+  longitude: number | null;
   isOpen: boolean;
   manualIsOpen: boolean;
   openingTime: string;
@@ -102,6 +114,18 @@ interface RestaurantRow {
   delivery_time_mins: number;
   delivery_fee_pkr: number;
   min_order_pkr: number;
+  free_delivery_min_pkr: number | null;
+  distance_pricing_enabled: boolean | null;
+  base_delivery_km: string | number | null;
+  per_km_fee_pkr: number | null;
+  max_delivery_km: string | number | null;
+  delivery_enabled: boolean | null;
+  pickup_enabled: boolean | null;
+  packaging_fee_pkr: number | null;
+  busy_mode: boolean | null;
+  busy_extra_mins: number | null;
+  latitude: number | null;
+  longitude: number | null;
   is_open: boolean;
   opening_time: string | null;
   closing_time: string | null;
@@ -133,6 +157,18 @@ async function fetchPublicRestaurantsFromDb(): Promise<{
         r.delivery_time_mins,
         r.delivery_fee_pkr,
         r.min_order_pkr,
+        r.free_delivery_min_pkr,
+        r.distance_pricing_enabled,
+        r.base_delivery_km,
+        r.per_km_fee_pkr,
+        r.max_delivery_km,
+        r.delivery_enabled,
+        r.pickup_enabled,
+        r.packaging_fee_pkr,
+        r.busy_mode,
+        r.busy_extra_mins,
+        r.latitude,
+        r.longitude,
         r.is_open,
         r.opening_time,
         r.closing_time,
@@ -180,6 +216,18 @@ async function fetchPublicRestaurantsFromDb(): Promise<{
         deliveryTimeMins: row.delivery_time_mins,
         deliveryFeePkr: row.delivery_fee_pkr ?? 0,
         minOrderPkr: row.min_order_pkr ?? 0,
+        freeDeliveryMinPkr: row.free_delivery_min_pkr ?? 0,
+        distancePricingEnabled: Boolean(row.distance_pricing_enabled),
+        baseDeliveryKm: Number(row.base_delivery_km ?? 3),
+        perKmFeePkr: row.per_km_fee_pkr ?? 0,
+        maxDeliveryKm: Number(row.max_delivery_km ?? 0),
+        deliveryEnabled: row.delivery_enabled ?? true,
+        pickupEnabled: row.pickup_enabled ?? true,
+        packagingFeePkr: row.packaging_fee_pkr ?? 0,
+        busyMode: Boolean(row.busy_mode),
+        busyExtraMins: row.busy_extra_mins ?? 15,
+        latitude: row.latitude ?? null,
+        longitude: row.longitude ?? null,
         manualIsOpen,
         openingTime,
         closingTime,
@@ -300,6 +348,18 @@ export async function getRestaurantBySlugLive(
       r.delivery_time_mins,
       r.delivery_fee_pkr,
       r.min_order_pkr,
+      r.free_delivery_min_pkr,
+      r.distance_pricing_enabled,
+      r.base_delivery_km,
+      r.per_km_fee_pkr,
+      r.max_delivery_km,
+      r.delivery_enabled,
+      r.pickup_enabled,
+      r.packaging_fee_pkr,
+      r.busy_mode,
+      r.busy_extra_mins,
+      r.latitude,
+      r.longitude,
       r.is_open,
       r.opening_time,
       r.closing_time,
@@ -381,6 +441,18 @@ export async function getRestaurantBySlugLive(
     deliveryTimeMins: row.delivery_time_mins,
     deliveryFeePkr: row.delivery_fee_pkr ?? 0,
     minOrderPkr: row.min_order_pkr ?? 0,
+    freeDeliveryMinPkr: row.free_delivery_min_pkr ?? 0,
+    distancePricingEnabled: Boolean(row.distance_pricing_enabled),
+    baseDeliveryKm: Number(row.base_delivery_km ?? 3),
+    perKmFeePkr: row.per_km_fee_pkr ?? 0,
+    maxDeliveryKm: Number(row.max_delivery_km ?? 0),
+    deliveryEnabled: row.delivery_enabled ?? true,
+    pickupEnabled: row.pickup_enabled ?? true,
+    packagingFeePkr: row.packaging_fee_pkr ?? 0,
+    busyMode: Boolean(row.busy_mode),
+    busyExtraMins: row.busy_extra_mins ?? 15,
+    latitude: row.latitude ?? null,
+    longitude: row.longitude ?? null,
     manualIsOpen,
     openingTime,
     closingTime,
@@ -410,6 +482,10 @@ export interface RestaurantStatusSnapshot {
   openingTime: string;
   closingTime: string;
   enforceSchedule: boolean;
+  busyMode: boolean;
+  busyExtraMins: number;
+  deliveryEnabled: boolean;
+  pickupEnabled: boolean;
   updatedAt: string;
 }
 
@@ -425,14 +501,18 @@ export async function getRestaurantsStatusSnapshot(
     opening_time: string | null;
     closing_time: string | null;
     enforce_schedule: boolean | null;
+    busy_mode: boolean | null;
+    busy_extra_mins: number | null;
+    delivery_enabled: boolean | null;
+    pickup_enabled: boolean | null;
     updated_at: string;
   }>(
     hasSlug
-      ? `SELECT id, slug, is_open, opening_time, closing_time, enforce_schedule, updated_at::text AS updated_at
+      ? `SELECT id, slug, is_open, opening_time, closing_time, enforce_schedule, busy_mode, busy_extra_mins, delivery_enabled, pickup_enabled, updated_at::text AS updated_at
          FROM restaurants
          WHERE slug = $1 AND is_active = TRUE
          LIMIT 1`
-      : `SELECT id, slug, is_open, opening_time, closing_time, enforce_schedule, updated_at::text AS updated_at
+      : `SELECT id, slug, is_open, opening_time, closing_time, enforce_schedule, busy_mode, busy_extra_mins, delivery_enabled, pickup_enabled, updated_at::text AS updated_at
          FROM restaurants
          WHERE is_active = TRUE`,
     hasSlug ? [safeSlug] : []
@@ -450,6 +530,10 @@ export async function getRestaurantsStatusSnapshot(
       openingTime,
       closingTime,
       enforceSchedule,
+      busyMode: Boolean(row.busy_mode),
+      busyExtraMins: row.busy_extra_mins ?? 15,
+      deliveryEnabled: row.delivery_enabled ?? true,
+      pickupEnabled: row.pickup_enabled ?? true,
       isOpen: computeEffectiveIsOpen({
         manualIsOpen,
         openingTime,

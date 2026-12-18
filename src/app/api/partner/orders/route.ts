@@ -16,6 +16,9 @@ export interface PartnerOrder {
   deliveryAddress: string;
   notes: string | null;
   deliveryFeePkr: number;
+  packagingFeePkr: number;
+  distanceKm: number | null;
+  cancelReason: string | null;
   discountPkr: number;
   promoCode: string | null;
   totalPkr: number;
@@ -45,6 +48,9 @@ interface OrderRow {
   delivery_address: string;
   notes: string | null;
   delivery_fee_pkr: number;
+  packaging_fee_pkr: number | null;
+  distance_km: string | number | null;
+  cancel_reason: string | null;
   discount_pkr: number;
   promo_code: string | null;
   total_pkr: number;
@@ -77,6 +83,12 @@ function mapOrderRow(r: OrderRow): PartnerOrder {
     deliveryAddress: r.delivery_address,
     notes: r.notes,
     deliveryFeePkr: r.delivery_fee_pkr ?? 0,
+    packagingFeePkr: r.packaging_fee_pkr ?? 0,
+    distanceKm:
+      r.distance_km !== null && r.distance_km !== undefined
+        ? Number(r.distance_km)
+        : null,
+    cancelReason: r.cancel_reason ?? null,
     discountPkr: r.discount_pkr ?? 0,
     promoCode: r.promo_code,
     totalPkr: r.total_pkr,
@@ -123,6 +135,9 @@ export async function GET(request: Request) {
             o.delivery_address,
             o.notes,
             o.delivery_fee_pkr,
+            o.packaging_fee_pkr,
+            o.distance_km,
+            o.cancel_reason,
             o.discount_pkr,
             o.promo_code,
             o.total_pkr,
@@ -226,6 +241,9 @@ export async function GET(request: Request) {
           o.delivery_address,
           o.notes,
           o.delivery_fee_pkr,
+          o.packaging_fee_pkr,
+          o.distance_km,
+          o.cancel_reason,
           o.discount_pkr,
           o.promo_code,
           o.total_pkr,

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { after, NextResponse } from "next/server";
 import { getCustomerSession } from "@/lib/customer-auth";
 import { getPool } from "@/lib/db";
+import { calculateDeliveryPricing } from "@/lib/delivery-pricing";
 import { getRestaurantBySlugLive } from "@/lib/restaurants";
 import { formatStoreHours } from "@/lib/store-hours";
 import { sendWhatsAppMessage } from "@/lib/whatsapp";
@@ -32,6 +33,8 @@ interface CreateOrderBody {
   notes?: unknown;
   orderType?: unknown;
   promoCode?: unknown;
+  customerLat?: unknown;
+  customerLng?: unknown;
   items?: unknown;
 }
 
@@ -59,6 +62,20 @@ export async function POST(request: Request) {
   const notes =
     typeof body.notes === "string" ? body.notes.trim().slice(0, 300) : null;
   const orderType = body.orderType === "pickup" ? "pickup" : "delivery";
+  const customerLat =
+    typeof body.customerLat === "number" &&
+    Number.isFinite(body.customerLat) &&
+    body.customerLat >= -90 &&
+    body.customerLat <= 90
+      ? body.customerLat
+      : null;
+  const customerLng =
+    typeof body.customerLng === "number" &&
+    Number.isFinite(body.customerLng) &&
+    body.customerLng >= -180 &&
+    body.customerLng <= 180
+      ? body.customerLng
+      : null;
   const promoCode =
     typeof body.promoCode === "string"
       ? body.promoCode.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "")
@@ -151,6 +168,19 @@ export async function POST(request: Request) {
     });
   }
 
+  if (orderType === "delivery" && !restaurant.deliveryEnabled) {
+    return NextResponse.json(
+      { error: "Delivery is currently turned off by this restaurant. Please choose Self-Pickup." },
+      { status: 400 }
+    );
+  }
+  if (orderType === "pickup" && !restaurant.pickupEnabled) {
+    return NextResponse.json(
+      { error: "Self-Pickup is currently unavailable for this restaurant. Please choose Delivery." },
+      { status: 400 }
+    );
+  }
+
   if (orderType === "delivery" && restaurant.minOrderPkr > 0 && subtotalPkr < restaurant.minOrderPkr) {
     return NextResponse.json(
       { error: `Minimum order for delivery is Rs. ${restaurant.minOrderPkr.toLocaleString()}.` },
@@ -158,7 +188,34 @@ export async function POST(request: Request) {
     );
   }
 
-  const deliveryFeePkr = orderType === "delivery" ? restaurant.deliveryFeePkr : 0;
+  const pricing = calculateDeliveryPricing({
+    orderType,
+    subtotalPkr,
+    deliveryFeePkr: restaurant.deliveryFeePkr,
+    freeDeliveryMinPkr: restaurant.freeDeliveryMinPkr,
+    distancePricingEnabled: restaurant.distancePricingEnabled,
+    baseDeliveryKm: restaurant.baseDeliveryKm,
+    perKmFeePkr: restaurant.perKmFeePkr,
+    maxDeliveryKm: restaurant.maxDeliveryKm,
+    packagingFeePkr: restaurant.packagingFeePkr,
+    restaurantLat: restaurant.latitude,
+    restaurantLng: restaurant.longitude,
+    customerLat,
+    customerLng,
+  });
+
+  if (pricing.outOfRange) {
+    return NextResponse.json(
+      {
+        error: `Your location is ~${pricing.distanceKm} km away, which exceeds this restaurant's ${restaurant.maxDeliveryKm} km delivery radius.`,
+      },
+      { status: 400 }
+    );
+  }
+
+  const deliveryFeePkr = pricing.finalDeliveryFeePkr;
+  const packagingFeePkr = pricing.packagingFeePkr;
+  const distanceKm = pricing.distanceKm;
   const pool = getPool();
   const client = await pool.connect();
 
@@ -192,7 +249,10 @@ export async function POST(request: Request) {
     }
   }
 
-  const totalPkr = Math.max(0, subtotalPkr + deliveryFeePkr - discountPkr);
+  const totalPkr = Math.max(
+    0,
+    subtotalPkr + deliveryFeePkr + packagingFeePkr - discountPkr
+  );
   const orderCode = generateOrderCode();
   const customerSession = await getCustomerSession();
 
@@ -229,11 +289,13 @@ export async function POST(request: Request) {
         delivery_address,
         notes,
         delivery_fee_pkr,
+        packaging_fee_pkr,
+        distance_km,
         discount_pkr,
         promo_code,
         total_pkr,
         status
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'pending')
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'pending')
       RETURNING id`,
       [
         restaurant.id,
@@ -244,6 +306,8 @@ export async function POST(request: Request) {
         deliveryAddress,
         notes,
         deliveryFeePkr,
+        packagingFeePkr,
+        distanceKm,
         discountPkr,
         appliedPromoCode,
         totalPkr,
@@ -296,7 +360,9 @@ export async function POST(request: Request) {
       ``,
       `👤 *Customer:* ${customerName}`,
       `📞 *Phone:* ${customerPhone}`,
-      `📍 *Address:* ${deliveryAddress}`,
+      `📍 *Address:* ${deliveryAddress}${
+        distanceKm !== null ? ` (~${distanceKm} km away)` : ""
+      }`,
       ...(notes ? [`📝 *Notes:* ${notes}`] : []),
       ``,
       `🍽️ *Items:*`,
@@ -308,9 +374,14 @@ export async function POST(request: Request) {
             `🛵 *Delivery Fee:* ${
               deliveryFeePkr > 0
                 ? `Rs. ${deliveryFeePkr.toLocaleString()}`
+                : pricing.freeDeliveryUnlocked
+                ? "FREE (Order Target Met)"
                 : "Free"
             }`,
           ]
+        : []),
+      ...(packagingFeePkr > 0
+        ? [`📦 *Packaging Fee:* Rs. ${packagingFeePkr.toLocaleString()}`]
         : []),
       ...(discountPkr > 0
         ? [

@@ -18,12 +18,16 @@ import { CircleLoader } from "@/components/CircleLoader";
 interface TrackedOrder {
   orderCode: string;
   status: string;
+  cancelReason?: string | null;
+  deliveryFeePkr?: number;
+  packagingFeePkr?: number;
   totalPkr: number;
   createdAt: string;
   updatedAt: string;
   restaurantName: string;
   restaurantSlug: string;
   deliveryTimeMins: number;
+  busyMode?: boolean;
   items: Array<{ itemName: string; quantity: number; unitPricePkr: number }>;
 }
 
@@ -225,36 +229,51 @@ function TrackOrderContent() {
               </div>
 
               {order.status === "cancelled" ? (
-                <div className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-bold text-rose-700">
-                  This order was cancelled by the restaurant.
+                <div className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+                  <p className="font-bold">
+                    This order was cancelled by the restaurant.
+                  </p>
+                  {order.cancelReason && (
+                    <p className="mt-1 text-xs font-semibold text-rose-800">
+                      Reason: {order.cancelReason}
+                    </p>
+                  )}
                 </div>
               ) : (
-                <div className="mt-6 grid grid-cols-5 gap-2">
-                  {STEPS.map((step, index) => {
-                    const Icon = step.icon;
-                    const done = index <= currentStepIndex;
-                    return (
-                      <div key={step.key} className="text-center">
-                        <div
-                          className={`mx-auto flex h-10 w-10 items-center justify-center rounded-full border-2 transition ${
-                            done
-                              ? "border-[#E11D48] bg-[#E11D48] text-white"
-                              : "border-zinc-200 bg-zinc-50 text-zinc-400"
-                          }`}
-                        >
-                          <Icon className="h-4 w-4" />
+                <>
+                  {order.busyMode && order.status !== "delivered" && (
+                    <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800">
+                      Kitchen is currently busy — estimated delivery time is around{" "}
+                      <strong>{order.deliveryTimeMins} mins</strong>.
+                    </div>
+                  )}
+                  <div className="mt-6 grid grid-cols-5 gap-2">
+                    {STEPS.map((step, index) => {
+                      const Icon = step.icon;
+                      const done = index <= currentStepIndex;
+                      return (
+                        <div key={step.key} className="text-center">
+                          <div
+                            className={`mx-auto flex h-10 w-10 items-center justify-center rounded-full border-2 transition ${
+                              done
+                                ? "border-[#E11D48] bg-[#E11D48] text-white"
+                                : "border-zinc-200 bg-zinc-50 text-zinc-400"
+                            }`}
+                          >
+                            <Icon className="h-4 w-4" />
+                          </div>
+                          <p
+                            className={`mt-2 text-[11px] font-bold ${
+                              done ? "text-zinc-900" : "text-zinc-400"
+                            }`}
+                          >
+                            {step.label}
+                          </p>
                         </div>
-                        <p
-                          className={`mt-2 text-[11px] font-bold ${
-                            done ? "text-zinc-900" : "text-zinc-400"
-                          }`}
-                        >
-                          {step.label}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
+                      );
+                    })}
+                  </div>
+                </>
               )}
 
               <ul className="mt-6 divide-y divide-zinc-100 rounded-2xl border border-zinc-100 bg-zinc-50/70 px-4 py-2 text-xs text-zinc-700">

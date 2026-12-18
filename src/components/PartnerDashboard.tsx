@@ -15,6 +15,7 @@ import {
   CreditCard,
   Download,
   ExternalLink,
+  Flame,
   FolderPlus,
   History,
   ImagePlus,
@@ -23,6 +24,7 @@ import {
   MapPin,
   Megaphone,
   Menu,
+  Package,
   Pencil,
   Phone,
   Plus,
@@ -49,6 +51,7 @@ import type { PromotionRequestItem } from "@/app/api/partner/promotions/route";
 import type { SubscriptionRequestItem } from "@/app/api/partner/subscription/route";
 import { LocationPickerMap } from "@/components/LocationPickerMap";
 import type { PartnerSession } from "@/lib/auth";
+import { PRESET_CANCEL_REASONS } from "@/lib/delivery-pricing";
 import type { ProductAddonOption, ProductAddonsConfig } from "@/lib/restaurants";
 import {
   DEFAULT_CLOSING_TIME,
@@ -226,6 +229,16 @@ interface RestaurantProfile {
   deliveryTimeMins: number;
   deliveryFeePkr: number;
   minOrderPkr: number;
+  freeDeliveryMinPkr?: number;
+  distancePricingEnabled?: boolean;
+  baseDeliveryKm?: number;
+  perKmFeePkr?: number;
+  maxDeliveryKm?: number;
+  deliveryEnabled?: boolean;
+  pickupEnabled?: boolean;
+  packagingFeePkr?: number;
+  busyMode?: boolean;
+  busyExtraMins?: number;
   isOpen: boolean;
   effectiveIsOpen?: boolean;
   openingTime: string;
@@ -384,6 +397,20 @@ export function PartnerDashboard({
   const [deliveryTimeMins, setDeliveryTimeMins] = useState(30);
   const [deliveryFeePkr, setDeliveryFeePkr] = useState(0);
   const [minOrderPkr, setMinOrderPkr] = useState(0);
+  const [freeDeliveryMinPkr, setFreeDeliveryMinPkr] = useState(0);
+  const [distancePricingEnabled, setDistancePricingEnabled] = useState(false);
+  const [baseDeliveryKm, setBaseDeliveryKm] = useState(3);
+  const [perKmFeePkr, setPerKmFeePkr] = useState(0);
+  const [maxDeliveryKm, setMaxDeliveryKm] = useState(0);
+  const [deliveryEnabled, setDeliveryEnabled] = useState(true);
+  const [pickupEnabled, setPickupEnabled] = useState(true);
+  const [packagingFeePkr, setPackagingFeePkr] = useState(0);
+  const [busyMode, setBusyMode] = useState(false);
+  const [busyExtraMins, setBusyExtraMins] = useState(15);
+  const [togglingBusy, setTogglingBusy] = useState(false);
+  const [cancelModalOrder, setCancelModalOrder] = useState<PartnerOrder | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [submittingCancel, setSubmittingCancel] = useState(false);
   const [isOpen, setIsOpen] = useState(true);
   const [openingTime, setOpeningTime] = useState(DEFAULT_OPENING_TIME);
   const [closingTime, setClosingTime] = useState(DEFAULT_CLOSING_TIME);
@@ -558,6 +585,16 @@ export function PartnerDashboard({
           setDeliveryTimeMins(data.profile.deliveryTimeMins);
           setDeliveryFeePkr(data.profile.deliveryFeePkr);
           setMinOrderPkr(data.profile.minOrderPkr);
+          setFreeDeliveryMinPkr(data.profile.freeDeliveryMinPkr ?? 0);
+          setDistancePricingEnabled(Boolean(data.profile.distancePricingEnabled));
+          setBaseDeliveryKm(data.profile.baseDeliveryKm ?? 3);
+          setPerKmFeePkr(data.profile.perKmFeePkr ?? 0);
+          setMaxDeliveryKm(data.profile.maxDeliveryKm ?? 0);
+          setDeliveryEnabled(data.profile.deliveryEnabled ?? true);
+          setPickupEnabled(data.profile.pickupEnabled ?? true);
+          setPackagingFeePkr(data.profile.packagingFeePkr ?? 0);
+          setBusyMode(Boolean(data.profile.busyMode));
+          setBusyExtraMins(data.profile.busyExtraMins ?? 15);
           setIsOpen(data.profile.isOpen);
           setOpeningTime(data.profile.openingTime || DEFAULT_OPENING_TIME);
           setClosingTime(data.profile.closingTime || DEFAULT_CLOSING_TIME);
@@ -831,21 +868,82 @@ export function PartnerDashboard({
     }
   }
 
-  async function handleStatusChange(orderId: string, nextStatus: string) {
+  async function handleToggleBusyMode(
+    nextBusy?: boolean,
+    nextExtra?: number
+  ) {
+    const targetBusy = typeof nextBusy === "boolean" ? nextBusy : !busyMode;
+    const targetExtra = typeof nextExtra === "number" ? nextExtra : busyExtraMins;
+    setTogglingBusy(true);
+    try {
+      const res = await fetch("/api/partner/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          busyMode: targetBusy,
+          busyExtraMins: targetExtra,
+        }),
+      });
+      if (res.ok) {
+        setBusyMode(targetBusy);
+        setBusyExtraMins(targetExtra);
+      }
+    } finally {
+      setTogglingBusy(false);
+    }
+  }
+
+  async function handleStatusChange(
+    orderId: string,
+    nextStatus: string,
+    reason?: string
+  ) {
     setUpdatingOrderId(orderId);
     try {
       const response = await fetch(`/api/partner/orders/${orderId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: nextStatus }),
+        body: JSON.stringify({
+          status: nextStatus,
+          ...(nextStatus === "cancelled" && reason ? { cancelReason: reason } : {}),
+        }),
       });
       if (response.ok) {
+        const data = (await response.json()) as { cancelReason?: string | null };
         setOrders((prev) =>
-          prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o))
+          prev.map((o) =>
+            o.id === orderId
+              ? {
+                  ...o,
+                  status: nextStatus,
+                  cancelReason:
+                    nextStatus === "cancelled"
+                      ? data.cancelReason ?? reason ?? null
+                      : null,
+                }
+              : o
+          )
         );
       }
     } finally {
       setUpdatingOrderId(null);
+    }
+  }
+
+  async function handleConfirmCancelOrder(e: React.FormEvent) {
+    e.preventDefault();
+    if (!cancelModalOrder) return;
+    setSubmittingCancel(true);
+    try {
+      await handleStatusChange(
+        cancelModalOrder.id,
+        "cancelled",
+        cancelReason.trim() || "Cancelled by restaurant"
+      );
+      setCancelModalOrder(null);
+      setCancelReason("");
+    } finally {
+      setSubmittingCancel(false);
     }
   }
 
@@ -887,6 +985,16 @@ export function PartnerDashboard({
           deliveryTimeMins,
           deliveryFeePkr,
           minOrderPkr,
+          freeDeliveryMinPkr,
+          distancePricingEnabled,
+          baseDeliveryKm,
+          perKmFeePkr,
+          maxDeliveryKm,
+          deliveryEnabled,
+          pickupEnabled,
+          packagingFeePkr,
+          busyMode,
+          busyExtraMins,
           isOpen,
           openingTime,
           closingTime,
@@ -1633,6 +1741,25 @@ export function PartnerDashboard({
 
             <button
               type="button"
+              disabled={togglingBusy}
+              onClick={() => void handleToggleBusyMode()}
+              title="Toggle Busy Mode to add temporary extra prep time"
+              className={`inline-flex items-center gap-1.5 rounded-[5px] border px-2.5 py-1.5 text-xs font-bold transition disabled:opacity-50 ${
+                busyMode
+                  ? "border-amber-300 bg-amber-100 text-amber-900 hover:bg-amber-200"
+                  : "border-zinc-200 bg-white text-zinc-700 hover:border-amber-200 hover:bg-amber-50"
+              }`}
+            >
+              <Flame
+                className={`h-3.5 w-3.5 ${
+                  busyMode ? "text-amber-600" : "text-zinc-400"
+                }`}
+              />
+              <span>{busyMode ? `Busy (+${busyExtraMins}m)` : "Busy Mode"}</span>
+            </button>
+
+            <button
+              type="button"
               disabled={togglingOpen}
               onClick={() => void handleToggleStoreOpen()}
               className={`inline-flex items-center gap-1.5 rounded-[5px] border px-3 py-1.5 text-xs font-bold transition disabled:opacity-50 ${
@@ -1945,9 +2072,28 @@ export function PartnerDashboard({
                               {order.deliveryAddress}
                             </span>
                           </p>
+                          {(order.distanceKm !== null || order.packagingFeePkr > 0) && (
+                            <div className="flex flex-wrap gap-1.5 pt-0.5">
+                              {order.distanceKm !== null && (
+                                <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-700">
+                                  ~{order.distanceKm} km away
+                                </span>
+                              )}
+                              {order.packagingFeePkr > 0 && (
+                                <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                                  Packing Rs. {order.packagingFeePkr}
+                                </span>
+                              )}
+                            </div>
+                          )}
                           {order.notes && (
                             <p className="line-clamp-2 text-[11px] text-zinc-500">
                               Note: <em>{order.notes}</em>
+                            </p>
+                          )}
+                          {order.status === "cancelled" && order.cancelReason && (
+                            <p className="rounded bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-700">
+                              Cancel Reason: {order.cancelReason}
                             </p>
                           )}
                         </div>
@@ -2026,10 +2172,11 @@ export function PartnerDashboard({
                               <button
                                 type="button"
                                 disabled={updatingOrderId === order.id}
-                                onClick={() =>
-                                  handleStatusChange(order.id, "cancelled")
-                                }
-                                className="rounded-[5px] border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 disabled:opacity-50"
+                                onClick={() => {
+                                  setCancelModalOrder(order);
+                                  setCancelReason("");
+                                }}
+                                className="rounded-[5px] border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-600 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 disabled:opacity-50"
                               >
                                 Cancel
                               </button>
@@ -2344,9 +2491,28 @@ export function PartnerDashboard({
                               {order.deliveryAddress}
                             </span>
                           </p>
+                          {(order.distanceKm !== null || order.packagingFeePkr > 0) && (
+                            <div className="flex flex-wrap gap-1.5 pt-0.5">
+                              {order.distanceKm !== null && (
+                                <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-700">
+                                  ~{order.distanceKm} km away
+                                </span>
+                              )}
+                              {order.packagingFeePkr > 0 && (
+                                <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                                  Packing Rs. {order.packagingFeePkr}
+                                </span>
+                              )}
+                            </div>
+                          )}
                           {order.notes && (
                             <p className="line-clamp-2 text-[11px] text-zinc-500">
                               Note: <em>{order.notes}</em>
+                            </p>
+                          )}
+                          {order.status === "cancelled" && order.cancelReason && (
+                            <p className="rounded bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-700">
+                              Cancel Reason: {order.cancelReason}
                             </p>
                           )}
                         </div>
@@ -2675,6 +2841,264 @@ export function PartnerDashboard({
                   }
                   className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
                 />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="prof-free-delivery-min"
+                  className="block text-xs font-semibold text-zinc-700"
+                >
+                  Free Delivery Above (Rs. — 0 = Off)
+                </label>
+                <input
+                  id="prof-free-delivery-min"
+                  type="number"
+                  min={0}
+                  max={50000}
+                  value={freeDeliveryMinPkr}
+                  onChange={(e) =>
+                    setFreeDeliveryMinPkr(Math.max(0, Number(e.target.value) || 0))
+                  }
+                  placeholder="e.g. 1500"
+                  className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                />
+                <p className="mt-1 text-[11px] text-zinc-500">
+                  Customers see a live progress bar at checkout when set.
+                </p>
+              </div>
+            </div>
+
+            {/* Smart Delivery Rules: Modes, Packaging, Distance-Based KM Pricing & Busy Mode */}
+            <div className="space-y-4 rounded-[5px] border border-zinc-200 bg-zinc-50/70 p-4">
+              <div>
+                <h3 className="flex items-center gap-2 text-sm font-extrabold text-zinc-900">
+                  <Package className="h-4 w-4 text-[#E11D48]" />
+                  <span>Delivery Modes, Packaging, KM Rates &amp; Busy Mode</span>
+                </h3>
+                <p className="mt-0.5 text-xs text-zinc-500">
+                  Control Delivery/Self-Pickup availability, box packaging charges, distance-based delivery fees, and rush-hour prep time.
+                </p>
+              </div>
+
+              {/* Delivery / Pickup Toggles + Packaging Fee */}
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="flex cursor-pointer items-center justify-between gap-2 rounded-[5px] border border-zinc-200 bg-white px-3 py-2.5">
+                  <div>
+                    <span className="block text-xs font-bold text-zinc-900">
+                      Home Delivery
+                    </span>
+                    <span className="text-[11px] text-zinc-500">
+                      {deliveryEnabled ? "Accepting delivery" : "Paused"}
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={deliveryEnabled}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      if (!next && !pickupEnabled) {
+                        setProfileError("Keep at least Delivery or Self-Pickup enabled.");
+                        return;
+                      }
+                      setDeliveryEnabled(next);
+                    }}
+                    className="h-4 w-4 accent-[#E11D48]"
+                  />
+                </label>
+
+                <label className="flex cursor-pointer items-center justify-between gap-2 rounded-[5px] border border-zinc-200 bg-white px-3 py-2.5">
+                  <div>
+                    <span className="block text-xs font-bold text-zinc-900">
+                      Self-Pickup
+                    </span>
+                    <span className="text-[11px] text-zinc-500">
+                      {pickupEnabled ? "Counter pickup ON" : "Disabled"}
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={pickupEnabled}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      if (!next && !deliveryEnabled) {
+                        setProfileError("Keep at least Delivery or Self-Pickup enabled.");
+                        return;
+                      }
+                      setPickupEnabled(next);
+                    }}
+                    className="h-4 w-4 accent-[#E11D48]"
+                  />
+                </label>
+
+                <div className="rounded-[5px] border border-zinc-200 bg-white px-3 py-2">
+                  <label
+                    htmlFor="prof-packaging"
+                    className="block text-[11px] font-bold text-zinc-700"
+                  >
+                    Packaging / Box Fee (Rs.)
+                  </label>
+                  <input
+                    id="prof-packaging"
+                    type="number"
+                    min={0}
+                    max={500}
+                    value={packagingFeePkr}
+                    onChange={(e) =>
+                      setPackagingFeePkr(Math.max(0, Number(e.target.value) || 0))
+                    }
+                    className="mt-1 w-full rounded border border-zinc-200 px-2.5 py-1 text-sm outline-none focus:border-[#E11D48]"
+                  />
+                </div>
+              </div>
+
+              {/* Distance-Based KM Pricing + Max Radius */}
+              <div className="rounded-[5px] border border-zinc-200 bg-white p-3.5">
+                <label className="flex cursor-pointer items-center justify-between gap-3">
+                  <div>
+                    <span className="block text-xs font-extrabold text-zinc-900">
+                      Distance-Based KM Delivery Fee &amp; Max Radius
+                    </span>
+                    <span className="text-[11px] text-zinc-500">
+                      Auto-calculates extra delivery charges for farther villages/areas using your GPS pin below.
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={distancePricingEnabled}
+                    onChange={(e) => setDistancePricingEnabled(e.target.checked)}
+                    className="h-4 w-4 accent-[#E11D48]"
+                  />
+                </label>
+
+                {distancePricingEnabled && (latitude === null || longitude === null) && (
+                  <p className="mt-2 rounded bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800">
+                    Tip: Please tap &quot;Fetch Live Location&quot; on the map below so your restaurant GPS pin is saved for KM calculation.
+                  </p>
+                )}
+
+                <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <label
+                      htmlFor="prof-base-km"
+                      className="block text-[11px] font-bold text-zinc-700"
+                    >
+                      Base Distance Included (km)
+                    </label>
+                    <input
+                      id="prof-base-km"
+                      type="number"
+                      step="0.5"
+                      min={0}
+                      max={50}
+                      value={baseDeliveryKm}
+                      onChange={(e) =>
+                        setBaseDeliveryKm(Math.max(0, Number(e.target.value) || 0))
+                      }
+                      className="mt-1 w-full rounded border border-zinc-200 px-2.5 py-1.5 text-sm outline-none focus:border-[#E11D48]"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="prof-per-km"
+                      className="block text-[11px] font-bold text-zinc-700"
+                    >
+                      Extra Fee per KM (Rs.)
+                    </label>
+                    <input
+                      id="prof-per-km"
+                      type="number"
+                      min={0}
+                      max={500}
+                      value={perKmFeePkr}
+                      onChange={(e) =>
+                        setPerKmFeePkr(Math.max(0, Number(e.target.value) || 0))
+                      }
+                      className="mt-1 w-full rounded border border-zinc-200 px-2.5 py-1.5 text-sm outline-none focus:border-[#E11D48]"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="prof-max-km"
+                      className="block text-[11px] font-bold text-zinc-700"
+                    >
+                      Max Delivery Radius (km — 0 = No limit)
+                    </label>
+                    <input
+                      id="prof-max-km"
+                      type="number"
+                      step="0.5"
+                      min={0}
+                      max={100}
+                      value={maxDeliveryKm}
+                      onChange={(e) =>
+                        setMaxDeliveryKm(Math.max(0, Number(e.target.value) || 0))
+                      }
+                      className="mt-1 w-full rounded border border-zinc-200 px-2.5 py-1.5 text-sm outline-none focus:border-[#E11D48]"
+                    />
+                  </div>
+                </div>
+
+                {(distancePricingEnabled || maxDeliveryKm > 0) && (
+                  <p className="mt-2.5 rounded bg-zinc-50 px-2.5 py-1.5 text-[11px] font-medium text-zinc-600">
+                    Preview:{" "}
+                    {distancePricingEnabled && perKmFeePkr > 0 ? (
+                      <>
+                        Up to <strong>{baseDeliveryKm} km</strong> = Rs. {deliveryFeePkr} •{" "}
+                        <strong>{(baseDeliveryKm + 2).toFixed(1)} km</strong> = Rs.{" "}
+                        {deliveryFeePkr + perKmFeePkr * 2}
+                      </>
+                    ) : (
+                      <>Fixed delivery fee Rs. {deliveryFeePkr}</>
+                    )}
+                    {maxDeliveryKm > 0 && (
+                      <> • Orders beyond <strong>{maxDeliveryKm} km</strong> blocked</>
+                    )}
+                    {freeDeliveryMinPkr > 0 && (
+                      <> • <strong>FREE</strong> on Rs. {freeDeliveryMinPkr.toLocaleString()}+</>
+                    )}
+                  </p>
+                )}
+              </div>
+
+              {/* Busy Mode Controls */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-amber-200 bg-amber-50/70 p-3.5">
+                <div>
+                  <span className="flex items-center gap-1.5 text-xs font-extrabold text-amber-950">
+                    <Flame className="h-3.5 w-3.5 text-amber-600" />
+                    <span>Busy Mode (Rush Hour Extra Time)</span>
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-amber-800">
+                    Adds temporary extra prep time without closing your store (live for customers).
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {[15, 30, 45, 60].map((mins) => (
+                    <button
+                      key={mins}
+                      type="button"
+                      onClick={() => setBusyExtraMins(mins)}
+                      className={`rounded px-2.5 py-1 text-xs font-bold transition ${
+                        busyExtraMins === mins
+                          ? "bg-amber-600 text-white"
+                          : "border border-amber-200 bg-white text-amber-900 hover:bg-amber-100"
+                      }`}
+                    >
+                      +{mins}m
+                    </button>
+                  ))}
+                  <label className="ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded border border-amber-300 bg-white px-2.5 py-1 text-xs font-bold text-amber-950">
+                    <input
+                      type="checkbox"
+                      checked={busyMode}
+                      onChange={(e) => setBusyMode(e.target.checked)}
+                      className="h-3.5 w-3.5 accent-amber-600"
+                    />
+                    <span>{busyMode ? "ON" : "OFF"}</span>
+                  </label>
+                </div>
               </div>
             </div>
 
@@ -4635,6 +5059,90 @@ export function PartnerDashboard({
         )}
       </main>
       </div>
+
+      {/* Cancel Order Reason Modal */}
+      {cancelModalOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]">
+          <form
+            onSubmit={handleConfirmCancelOrder}
+            className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-base font-extrabold text-zinc-900">
+                  Cancel Order {cancelModalOrder.orderCode}?
+                </h3>
+                <p className="mt-0.5 text-xs text-zinc-500">
+                  Select or write a reason — the customer will see it on Track Order &amp; WhatsApp.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCancelModalOrder(null)}
+                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-1.5">
+              {PRESET_CANCEL_REASONS.map((preset) => {
+                const active = cancelReason === preset;
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setCancelReason(preset)}
+                    className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                      active
+                        ? "border-[#E11D48] bg-rose-50 text-[#E11D48]"
+                        : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-rose-200"
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-3">
+              <label
+                htmlFor="partner-cancel-reason"
+                className="block text-xs font-bold text-zinc-700"
+              >
+                Reason for Customer
+              </label>
+              <textarea
+                id="partner-cancel-reason"
+                rows={2}
+                maxLength={200}
+                required
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="e.g. Chicken Biryani is finished right now..."
+                className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+              />
+            </div>
+
+            <div className="mt-4 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCancelModalOrder(null)}
+                className="rounded-xl border border-zinc-200 px-4 py-2 text-xs font-bold text-zinc-700 hover:bg-zinc-50"
+              >
+                Keep Order
+              </button>
+              <button
+                type="submit"
+                disabled={submittingCancel || !cancelReason.trim()}
+                className="rounded-xl bg-[#E11D48] px-4 py-2 text-xs font-bold text-white hover:bg-[#BE123C] disabled:opacity-50"
+              >
+                {submittingCancel ? "Cancelling..." : "Confirm Cancel"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

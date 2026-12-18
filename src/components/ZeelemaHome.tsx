@@ -29,6 +29,7 @@ import {
 import type { CustomerPastOrder } from "@/app/api/customer/me/route";
 import { FooterInstallAppButton } from "@/components/PwaInstallPrompt";
 import type { AreaOption, PublicRestaurant } from "@/lib/restaurants";
+import { getEffectiveDeliveryTimeMins } from "@/lib/delivery-pricing";
 import {
   computeEffectiveIsOpen,
   formatStoreHours,
@@ -247,9 +248,13 @@ function RestaurantCard({
 
         {/* Row 2: Time • Area • Category */}
         <p className="mt-0.5 truncate text-[11px] font-medium text-zinc-500">
-          {fulfillmentMode === "pickup"
+          {fulfillmentMode === "pickup" || !restaurant.deliveryEnabled
             ? `Pick-up 15 min • ${restaurant.areaName}`
-            : `From ${restaurant.deliveryTimeMins} ${minsLabel} • ${restaurant.areaName}`}
+            : `From ${getEffectiveDeliveryTimeMins(
+                restaurant.deliveryTimeMins,
+                restaurant.busyMode,
+                restaurant.busyExtraMins
+              )} ${minsLabel}${restaurant.busyMode ? " (Busy)" : ""} • ${restaurant.areaName}`}
           {restaurant.categories.length > 0 &&
             ` • ${restaurant.categories.slice(0, 2).join(", ")}`}
         </p>
@@ -258,10 +263,20 @@ function RestaurantCard({
         <p className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] font-semibold text-[#E11D48]">
           <Bike className="h-3 w-3 text-zinc-500" />
           <span>
-            {restaurant.deliveryFeePkr > 0
+            {!restaurant.deliveryEnabled
+              ? "Pickup Only"
+              : restaurant.deliveryFeePkr > 0
               ? `Rs. ${restaurant.deliveryFeePkr} Delivery`
               : "Free Delivery"}
           </span>
+          {restaurant.freeDeliveryMinPkr > 0 && restaurant.deliveryEnabled && (
+            <>
+              <span className="text-zinc-300">•</span>
+              <span className="text-emerald-700">
+                Free Rs. {restaurant.freeDeliveryMinPkr.toLocaleString()}+
+              </span>
+            </>
+          )}
           <span className="text-zinc-300">•</span>
           <span className="text-zinc-600">{codLabel}</span>
           {restaurant.minOrderPkr > 0 && (
@@ -799,6 +814,10 @@ export function ZeelemaHome({
       openingTime: string;
       closingTime: string;
       enforceSchedule: boolean;
+      busyMode?: boolean;
+      busyExtraMins?: number;
+      deliveryEnabled?: boolean;
+      pickupEnabled?: boolean;
     };
 
     const applyUpdates = (items: StatusItem[]) => {
@@ -814,6 +833,20 @@ export function ZeelemaHome({
             openingTime: upd.openingTime,
             closingTime: upd.closingTime,
             enforceSchedule: upd.enforceSchedule,
+            busyMode:
+              typeof upd.busyMode === "boolean" ? upd.busyMode : r.busyMode,
+            busyExtraMins:
+              typeof upd.busyExtraMins === "number"
+                ? upd.busyExtraMins
+                : r.busyExtraMins,
+            deliveryEnabled:
+              typeof upd.deliveryEnabled === "boolean"
+                ? upd.deliveryEnabled
+                : r.deliveryEnabled,
+            pickupEnabled:
+              typeof upd.pickupEnabled === "boolean"
+                ? upd.pickupEnabled
+                : r.pickupEnabled,
             isOpen: computeEffectiveIsOpen({
               manualIsOpen: upd.manualIsOpen,
               openingTime: upd.openingTime,
