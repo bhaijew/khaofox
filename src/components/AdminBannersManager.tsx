@@ -1,7 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
-import { Plus, Sparkles, Trash2 } from "lucide-react";
+import { ImagePlus, Plus, Sparkles, Trash2 } from "lucide-react";
 
 interface AdminBannerItem {
   id: string;
@@ -11,10 +12,19 @@ interface AdminBannerItem {
   ctaText: string;
   ctaHref: string;
   bgGradient: string;
+  imageUrl: string | null;
   areaSlug: string | null;
   isActive: boolean;
   sortOrder: number;
 }
+
+const PRESET_BANNER_IMAGES = [
+  { label: "Biryani", url: "/categories/biryani.jpg" },
+  { label: "Pizza", url: "/categories/pizza.jpg" },
+  { label: "Karahi", url: "/categories/karahi.jpg" },
+  { label: "BBQ", url: "/categories/bbq.jpg" },
+  { label: "Zinger", url: "/categories/zinger.jpg" },
+];
 
 const GRADIENT_OPTIONS = [
   { id: "crimson", label: "Khaofox Crimson", preview: "from-[#E11D48] to-[#9F1239]" },
@@ -33,6 +43,7 @@ export function AdminBannersManager() {
   const [ctaText, setCtaText] = useState("Order Now");
   const [ctaHref, setCtaHref] = useState("#restaurants-list");
   const [bgGradient, setBgGradient] = useState("crimson");
+  const [imageUrl, setImageUrl] = useState("/categories/biryani.jpg");
   const [areaSlug, setAreaSlug] = useState("all");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +63,27 @@ export function AdminBannersManager() {
     };
   }, []);
 
+  function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      setError("Please upload a PNG, JPG, or WebP image.");
+      return;
+    }
+    if (file.size > 750 * 1024) {
+      setError("Banner image must be smaller than 750 KB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setImageUrl(reader.result);
+        setError(null);
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -67,6 +99,7 @@ export function AdminBannersManager() {
           ctaText,
           ctaHref,
           bgGradient,
+          imageUrl,
           areaSlug,
           sortOrder: banners.length + 1,
         }),
@@ -140,7 +173,38 @@ export function AdminBannersManager() {
               placeholder="e.g. Weekend Pizza Deal — Free Delivery in Dhok Amb!"
               className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
             />
+            <div className="sm:col-span-2">
+            <label className="block text-xs font-bold text-zinc-700">
+              Banner Background Image (Pick Preset or Upload Custom Photo)
+            </label>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              {PRESET_BANNER_IMAGES.map((img) => (
+                <button
+                  key={img.url}
+                  type="button"
+                  onClick={() => setImageUrl(img.url)}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                    imageUrl === img.url
+                      ? "border-[#E11D48] bg-rose-50 text-[#E11D48]"
+                      : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                  }`}
+                >
+                  {img.label}
+                </button>
+              ))}
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs font-bold text-zinc-700 hover:border-[#E11D48] hover:text-[#E11D48]">
+                <ImagePlus className="h-3.5 w-3.5" />
+                <span>Upload Image</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleImageUpload}
+                  className="sr-only"
+                />
+              </label>
+            </div>
           </div>
+        </div>
           <div>
             <label className="block text-xs font-bold text-zinc-700">
               Badge Text
@@ -153,7 +217,38 @@ export function AdminBannersManager() {
               placeholder="FLASH DEAL"
               className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
             />
+            <div className="sm:col-span-2">
+            <label className="block text-xs font-bold text-zinc-700">
+              Banner Background Image (Pick Preset or Upload Custom Photo)
+            </label>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              {PRESET_BANNER_IMAGES.map((img) => (
+                <button
+                  key={img.url}
+                  type="button"
+                  onClick={() => setImageUrl(img.url)}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                    imageUrl === img.url
+                      ? "border-[#E11D48] bg-rose-50 text-[#E11D48]"
+                      : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                  }`}
+                >
+                  {img.label}
+                </button>
+              ))}
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs font-bold text-zinc-700 hover:border-[#E11D48] hover:text-[#E11D48]">
+                <ImagePlus className="h-3.5 w-3.5" />
+                <span>Upload Image</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleImageUpload}
+                  className="sr-only"
+                />
+              </label>
+            </div>
           </div>
+        </div>
           <div className="sm:col-span-2">
             <label className="block text-xs font-bold text-zinc-700">
               Subtitle (Optional)
@@ -166,7 +261,38 @@ export function AdminBannersManager() {
               placeholder="Order from local kitchens and pay Cash on Delivery."
               className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
             />
+            <div className="sm:col-span-2">
+            <label className="block text-xs font-bold text-zinc-700">
+              Banner Background Image (Pick Preset or Upload Custom Photo)
+            </label>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              {PRESET_BANNER_IMAGES.map((img) => (
+                <button
+                  key={img.url}
+                  type="button"
+                  onClick={() => setImageUrl(img.url)}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                    imageUrl === img.url
+                      ? "border-[#E11D48] bg-rose-50 text-[#E11D48]"
+                      : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                  }`}
+                >
+                  {img.label}
+                </button>
+              ))}
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs font-bold text-zinc-700 hover:border-[#E11D48] hover:text-[#E11D48]">
+                <ImagePlus className="h-3.5 w-3.5" />
+                <span>Upload Image</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleImageUpload}
+                  className="sr-only"
+                />
+              </label>
+            </div>
           </div>
+        </div>
           <div>
             <label className="block text-xs font-bold text-zinc-700">
               Button Text
@@ -178,7 +304,38 @@ export function AdminBannersManager() {
               onChange={(e) => setCtaText(e.target.value)}
               className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
             />
+            <div className="sm:col-span-2">
+            <label className="block text-xs font-bold text-zinc-700">
+              Banner Background Image (Pick Preset or Upload Custom Photo)
+            </label>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              {PRESET_BANNER_IMAGES.map((img) => (
+                <button
+                  key={img.url}
+                  type="button"
+                  onClick={() => setImageUrl(img.url)}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                    imageUrl === img.url
+                      ? "border-[#E11D48] bg-rose-50 text-[#E11D48]"
+                      : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                  }`}
+                >
+                  {img.label}
+                </button>
+              ))}
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs font-bold text-zinc-700 hover:border-[#E11D48] hover:text-[#E11D48]">
+                <ImagePlus className="h-3.5 w-3.5" />
+                <span>Upload Image</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleImageUpload}
+                  className="sr-only"
+                />
+              </label>
+            </div>
           </div>
+        </div>
           <div>
             <label className="block text-xs font-bold text-zinc-700">
               Target Area
@@ -193,7 +350,38 @@ export function AdminBannersManager() {
               <option value="gujar-khan">Gujar Khan Only</option>
               <option value="dhok-amb">Dhok Amb Only</option>
             </select>
+            <div className="sm:col-span-2">
+            <label className="block text-xs font-bold text-zinc-700">
+              Banner Background Image (Pick Preset or Upload Custom Photo)
+            </label>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              {PRESET_BANNER_IMAGES.map((img) => (
+                <button
+                  key={img.url}
+                  type="button"
+                  onClick={() => setImageUrl(img.url)}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                    imageUrl === img.url
+                      ? "border-[#E11D48] bg-rose-50 text-[#E11D48]"
+                      : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                  }`}
+                >
+                  {img.label}
+                </button>
+              ))}
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs font-bold text-zinc-700 hover:border-[#E11D48] hover:text-[#E11D48]">
+                <ImagePlus className="h-3.5 w-3.5" />
+                <span>Upload Image</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleImageUpload}
+                  className="sr-only"
+                />
+              </label>
+            </div>
           </div>
+        </div>
           <div>
             <label className="block text-xs font-bold text-zinc-700">
               Color Theme
@@ -209,7 +397,38 @@ export function AdminBannersManager() {
                 </option>
               ))}
             </select>
+            <div className="sm:col-span-2">
+            <label className="block text-xs font-bold text-zinc-700">
+              Banner Background Image (Pick Preset or Upload Custom Photo)
+            </label>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              {PRESET_BANNER_IMAGES.map((img) => (
+                <button
+                  key={img.url}
+                  type="button"
+                  onClick={() => setImageUrl(img.url)}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                    imageUrl === img.url
+                      ? "border-[#E11D48] bg-rose-50 text-[#E11D48]"
+                      : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                  }`}
+                >
+                  {img.label}
+                </button>
+              ))}
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs font-bold text-zinc-700 hover:border-[#E11D48] hover:text-[#E11D48]">
+                <ImagePlus className="h-3.5 w-3.5" />
+                <span>Upload Image</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleImageUpload}
+                  className="sr-only"
+                />
+              </label>
+            </div>
           </div>
+        </div>
           <div>
             <label className="block text-xs font-bold text-zinc-700">
               Link URL (Optional)
@@ -221,6 +440,68 @@ export function AdminBannersManager() {
               onChange={(e) => setCtaHref(e.target.value)}
               className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
             />
+            <div className="sm:col-span-2">
+            <label className="block text-xs font-bold text-zinc-700">
+              Banner Background Image (Pick Preset or Upload Custom Photo)
+            </label>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              {PRESET_BANNER_IMAGES.map((img) => (
+                <button
+                  key={img.url}
+                  type="button"
+                  onClick={() => setImageUrl(img.url)}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                    imageUrl === img.url
+                      ? "border-[#E11D48] bg-rose-50 text-[#E11D48]"
+                      : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                  }`}
+                >
+                  {img.label}
+                </button>
+              ))}
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs font-bold text-zinc-700 hover:border-[#E11D48] hover:text-[#E11D48]">
+                <ImagePlus className="h-3.5 w-3.5" />
+                <span>Upload Image</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleImageUpload}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-bold text-zinc-700">
+              Banner Background Image (Pick Preset or Upload Custom Photo)
+            </label>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              {PRESET_BANNER_IMAGES.map((img) => (
+                <button
+                  key={img.url}
+                  type="button"
+                  onClick={() => setImageUrl(img.url)}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                    imageUrl === img.url
+                      ? "border-[#E11D48] bg-rose-50 text-[#E11D48]"
+                      : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                  }`}
+                >
+                  {img.label}
+                </button>
+              ))}
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs font-bold text-zinc-700 hover:border-[#E11D48] hover:text-[#E11D48]">
+                <ImagePlus className="h-3.5 w-3.5" />
+                <span>Upload Image</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleImageUpload}
+                  className="sr-only"
+                />
+              </label>
+            </div>
           </div>
         </div>
 
@@ -258,9 +539,19 @@ export function AdminBannersManager() {
                 className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xs"
               >
                 <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <span
-                    className={`h-10 w-10 shrink-0 rounded-xl bg-gradient-to-br ${grad}`}
-                  />
+                  <div
+                    className={`relative h-12 w-16 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br ${grad}`}
+                  >
+                    {banner.imageUrl && (
+                      <Image
+                        src={banner.imageUrl}
+                        alt={banner.title}
+                        fill
+                        unoptimized
+                        className="object-cover opacity-85"
+                      />
+                    )}
+                  </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {banner.badgeText && (
@@ -271,7 +562,38 @@ export function AdminBannersManager() {
                       <span className="text-xs font-bold text-zinc-400">
                         {banner.areaSlug ? `Area: ${banner.areaSlug}` : "All Areas"}
                       </span>
-                    </div>
+                      <div className="sm:col-span-2">
+            <label className="block text-xs font-bold text-zinc-700">
+              Banner Background Image (Pick Preset or Upload Custom Photo)
+            </label>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              {PRESET_BANNER_IMAGES.map((img) => (
+                <button
+                  key={img.url}
+                  type="button"
+                  onClick={() => setImageUrl(img.url)}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                    imageUrl === img.url
+                      ? "border-[#E11D48] bg-rose-50 text-[#E11D48]"
+                      : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                  }`}
+                >
+                  {img.label}
+                </button>
+              ))}
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs font-bold text-zinc-700 hover:border-[#E11D48] hover:text-[#E11D48]">
+                <ImagePlus className="h-3.5 w-3.5" />
+                <span>Upload Image</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleImageUpload}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+          </div>
+        </div>
                     <p className="truncate text-sm font-extrabold text-zinc-900">
                       {banner.title}
                     </p>
@@ -280,8 +602,70 @@ export function AdminBannersManager() {
                         {banner.subtitle}
                       </p>
                     )}
-                  </div>
-                </div>
+                    <div className="sm:col-span-2">
+            <label className="block text-xs font-bold text-zinc-700">
+              Banner Background Image (Pick Preset or Upload Custom Photo)
+            </label>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              {PRESET_BANNER_IMAGES.map((img) => (
+                <button
+                  key={img.url}
+                  type="button"
+                  onClick={() => setImageUrl(img.url)}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                    imageUrl === img.url
+                      ? "border-[#E11D48] bg-rose-50 text-[#E11D48]"
+                      : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                  }`}
+                >
+                  {img.label}
+                </button>
+              ))}
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs font-bold text-zinc-700 hover:border-[#E11D48] hover:text-[#E11D48]">
+                <ImagePlus className="h-3.5 w-3.5" />
+                <span>Upload Image</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleImageUpload}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+                  <div className="sm:col-span-2">
+            <label className="block text-xs font-bold text-zinc-700">
+              Banner Background Image (Pick Preset or Upload Custom Photo)
+            </label>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              {PRESET_BANNER_IMAGES.map((img) => (
+                <button
+                  key={img.url}
+                  type="button"
+                  onClick={() => setImageUrl(img.url)}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                    imageUrl === img.url
+                      ? "border-[#E11D48] bg-rose-50 text-[#E11D48]"
+                      : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                  }`}
+                >
+                  {img.label}
+                </button>
+              ))}
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs font-bold text-zinc-700 hover:border-[#E11D48] hover:text-[#E11D48]">
+                <ImagePlus className="h-3.5 w-3.5" />
+                <span>Upload Image</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleImageUpload}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+          </div>
+        </div>
 
                 <div className="flex items-center gap-2">
                   <button
@@ -303,8 +687,70 @@ export function AdminBannersManager() {
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
-                </div>
-              </div>
+                  <div className="sm:col-span-2">
+            <label className="block text-xs font-bold text-zinc-700">
+              Banner Background Image (Pick Preset or Upload Custom Photo)
+            </label>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              {PRESET_BANNER_IMAGES.map((img) => (
+                <button
+                  key={img.url}
+                  type="button"
+                  onClick={() => setImageUrl(img.url)}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                    imageUrl === img.url
+                      ? "border-[#E11D48] bg-rose-50 text-[#E11D48]"
+                      : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                  }`}
+                >
+                  {img.label}
+                </button>
+              ))}
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs font-bold text-zinc-700 hover:border-[#E11D48] hover:text-[#E11D48]">
+                <ImagePlus className="h-3.5 w-3.5" />
+                <span>Upload Image</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleImageUpload}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+                <div className="sm:col-span-2">
+            <label className="block text-xs font-bold text-zinc-700">
+              Banner Background Image (Pick Preset or Upload Custom Photo)
+            </label>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              {PRESET_BANNER_IMAGES.map((img) => (
+                <button
+                  key={img.url}
+                  type="button"
+                  onClick={() => setImageUrl(img.url)}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                    imageUrl === img.url
+                      ? "border-[#E11D48] bg-rose-50 text-[#E11D48]"
+                      : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                  }`}
+                >
+                  {img.label}
+                </button>
+              ))}
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs font-bold text-zinc-700 hover:border-[#E11D48] hover:text-[#E11D48]">
+                <ImagePlus className="h-3.5 w-3.5" />
+                <span>Upload Image</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleImageUpload}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+          </div>
+        </div>
             );
           })
         )}

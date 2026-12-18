@@ -28,6 +28,7 @@ export interface HomeBanner {
   ctaText: string;
   ctaHref: string;
   bgGradient: string;
+  imageUrl: string | null;
   areaSlug: string | null;
   sortOrder: number;
 }
@@ -71,10 +72,25 @@ export async function getActiveHomeBanners(): Promise<HomeBanner[]> {
         cta_text: string | null;
         cta_href: string | null;
         bg_gradient: string;
+        image_url: string | null;
         area_slug: string | null;
         sort_order: number;
       }>(
-        `SELECT id, title, subtitle, badge_text, cta_text, cta_href, bg_gradient, area_slug, sort_order
+        `SELECT
+          id,
+          title,
+          subtitle,
+          badge_text,
+          cta_text,
+          cta_href,
+          bg_gradient,
+          CASE
+            WHEN image_url IS NULL OR image_url = '' THEN NULL
+            WHEN image_url LIKE 'data:%' THEN '/api/media/banner/' || id::text
+            ELSE image_url
+          END AS image_url,
+          area_slug,
+          sort_order
          FROM home_banners
          WHERE is_active = TRUE
          ORDER BY sort_order ASC, created_at DESC
@@ -89,6 +105,7 @@ export async function getActiveHomeBanners(): Promise<HomeBanner[]> {
             ctaText: r.cta_text ?? "Order Now",
             ctaHref: r.cta_href ?? "#restaurants-list",
             bgGradient: r.bg_gradient,
+            imageUrl: r.image_url,
             areaSlug: r.area_slug,
             sortOrder: r.sort_order,
           }));

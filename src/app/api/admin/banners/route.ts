@@ -4,6 +4,18 @@ import { query } from "@/lib/db";
 import { invalidateHomeBannersCache } from "@/lib/restaurants";
 
 const ALLOWED_GRADIENTS = new Set(["crimson", "amber", "emerald", "indigo", "dark"]);
+const SAFE_IMG_DATA_RE = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
+const MAX_IMG_LEN = 1_100_000;
+
+function isValidBannerImage(val: unknown): val is string | null {
+  if (val === null || val === "" || val === undefined) return true;
+  if (typeof val !== "string") return false;
+  if (val.startsWith("/")) return val.length <= 300;
+  if (val.startsWith("data:image/")) {
+    return val.length <= MAX_IMG_LEN && SAFE_IMG_DATA_RE.test(val);
+  }
+  return false;
+}
 
 export async function GET() {
   const session = await getAdminSession();
@@ -20,12 +32,29 @@ export async function GET() {
       cta_text: string | null;
       cta_href: string | null;
       bg_gradient: string;
+      image_url: string | null;
       area_slug: string | null;
       is_active: boolean;
       sort_order: number;
       created_at: string;
     }>(
-      `SELECT id, title, subtitle, badge_text, cta_text, cta_href, bg_gradient, area_slug, is_active, sort_order, created_at::text AS created_at
+      `SELECT
+        id,
+        title,
+        subtitle,
+        badge_text,
+        cta_text,
+        cta_href,
+        bg_gradient,
+        CASE
+          WHEN image_url IS NULL OR image_url = '' THEN NULL
+          WHEN image_url LIKE 'data:%' THEN '/api/media/banner/' || id::text
+          ELSE image_url
+        END AS image_url,
+        area_slug,
+        is_active,
+        sort_order,
+        created_at::text AS created_at
        FROM home_banners
        ORDER BY sort_order ASC, created_at DESC`
     );
@@ -39,6 +68,7 @@ export async function GET() {
         ctaText: r.cta_text ?? "Order Now",
         ctaHref: r.cta_href ?? "#restaurants-list",
         bgGradient: r.bg_gradient,
+        imageUrl: r.image_url,
         areaSlug: r.area_slug,
         isActive: r.is_active,
         sortOrder: r.sort_order,
@@ -66,6 +96,7 @@ export async function POST(request: Request) {
     ctaText?: unknown;
     ctaHref?: unknown;
     bgGradient?: unknown;
+    imageUrl?: unknown;
     areaSlug?: unknown;
     sortOrder?: unknown;
   };
@@ -107,6 +138,17 @@ export async function POST(request: Request) {
       ? Math.max(0, Math.min(999, Math.round(body.sortOrder)))
       : 0;
 
+  if (!isValidBannerImage(body.imageUrl)) {
+    return NextResponse.json(
+      { error: "Banner image must be PNG/JPG/WebP under 750KB." },
+      { status: 400 }
+    );
+  }
+  const imageUrl =
+    typeof body.imageUrl === "string" && body.imageUrl.trim()
+      ? body.imageUrl.trim()
+      : "/categories/biryani.jpg";
+
   if (title.length < 3) {
     return NextResponse.json(
       { error: "Banner title must be at least 3 characters." },
@@ -123,15 +165,32 @@ export async function POST(request: Request) {
       cta_text: string | null;
       cta_href: string | null;
       bg_gradient: string;
+      image_url: string | null;
       area_slug: string | null;
       is_active: boolean;
       sort_order: number;
       created_at: string;
     }>(
-      `INSERT INTO home_banners (title, subtitle, badge_text, cta_text, cta_href, bg_gradient, area_slug, sort_order)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-       RETURNING id, title, subtitle, badge_text, cta_text, cta_href, bg_gradient, area_slug, is_active, sort_order, created_at::text AS created_at`,
-      [title, subtitle, badgeText, ctaText, ctaHref, bgGradient, areaSlug, sortOrder]
+      `INSERT INTO home_banners (title, subtitle, badge_text, cta_text, cta_href, bg_gradient, image_url, area_slug, sort_order)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING
+         id,
+         title,
+         subtitle,
+         badge_text,
+         cta_text,
+         cta_href,
+         bg_gradient,
+         CASE
+           WHEN image_url IS NULL OR image_url = '' THEN NULL
+           WHEN image_url LIKE 'data:%' THEN '/api/media/banner/' || id::text
+           ELSE image_url
+         END AS image_url,
+         area_slug,
+         is_active,
+         sort_order,
+         created_at::text AS created_at`,
+      [title, subtitle, badgeText, ctaText, ctaHref, bgGradient, imageUrl, areaSlug, sortOrder]
     );
     invalidateHomeBannersCache();
     const r = res.rows[0];
@@ -146,6 +205,7 @@ export async function POST(request: Request) {
           ctaText: r.cta_text ?? "Order Now",
           ctaHref: r.cta_href ?? "#restaurants-list",
           bgGradient: r.bg_gradient,
+          imageUrl: r.image_url,
           areaSlug: r.area_slug,
           isActive: r.is_active,
           sortOrder: r.sort_order,

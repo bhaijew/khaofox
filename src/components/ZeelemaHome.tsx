@@ -22,6 +22,7 @@ import {
   Phone,
   Search,
   ShoppingBag,
+  SlidersHorizontal,
   Star,
   Store,
   User,
@@ -338,6 +339,7 @@ export function ZeelemaHome({
   const [smartFilter, setSmartFilter] = useState<
     "all" | "open" | "free_delivery" | "fastest" | "top_rated" | "under_500" | "deals"
   >("all");
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [areaMenuOpen, setAreaMenuOpen] = useState(false);
   const [mobileLocationSheetOpen, setMobileLocationSheetOpen] = useState(false);
   const [detectingLocation, setDetectingLocation] = useState(false);
@@ -720,6 +722,7 @@ export function ZeelemaHome({
         setUserMenuOpen(false);
         setAuthModalOpen(false);
         setOrdersModalOpen(false);
+        setFilterDrawerOpen(false);
       }
     }
     document.addEventListener("mousedown", handleOutsideClick);
@@ -1581,51 +1584,73 @@ export function ZeelemaHome({
 
       {/* Main Restaurants Section */}
       <main id="restaurants-list" className="mx-auto max-w-6xl px-4 py-6">
-        {/* Foodpanda-Style 1-Tap Smart Filter & Sort Chips */}
-        <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
-          {(
-            [
-              { id: "all", label: "All Kitchens" },
-              { id: "open", label: "Open Now" },
-              { id: "free_delivery", label: "Free Delivery" },
-              { id: "fastest", label: "Fastest Delivery" },
-              { id: "top_rated", label: "Top Rated 4.5+" },
-              { id: "under_500", label: "Under Rs. 500" },
-              { id: "deals", label: "Deals Only" },
-            ] as const
-          ).map((chip) => {
-            const active = smartFilter === chip.id;
-            return (
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <h2 className="truncate text-xl font-bold tracking-tight text-zinc-900 sm:text-2xl">
+              {t.allRestaurantsTitle}
+            </h2>
+            <span className="shrink-0 rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-600">
+              {filteredRestaurants.length}
+            </span>
+            {smartFilter !== "all" && (
               <button
-                key={chip.id}
                 type="button"
-                onClick={() => setSmartFilter(chip.id)}
-                className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
-                  active
-                    ? "border-[#E11D48] bg-[#E11D48] text-white shadow-xs"
-                    : "border-zinc-200 bg-white text-zinc-700 hover:border-rose-200 hover:bg-rose-50/50"
-                }`}
+                onClick={() => setSmartFilter("all")}
+                className="hidden items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-[#E11D48] hover:bg-rose-100 sm:inline-flex"
               >
-                {chip.label}
+                <span>
+                  {smartFilter === "open"
+                    ? "Open Now"
+                    : smartFilter === "free_delivery"
+                    ? "Free Delivery"
+                    : smartFilter === "fastest"
+                    ? "Fastest"
+                    : smartFilter === "top_rated"
+                    ? "Top Rated 4.5+"
+                    : smartFilter === "under_500"
+                    ? "Under Rs. 500"
+                    : "Deals Only"}
+                </span>
+                <X className="h-3 w-3" />
               </button>
-            );
-          })}
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setFilterDrawerOpen(true)}
+            aria-label="Open restaurant filters"
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold shadow-2xs transition active:scale-95 ${
+              smartFilter !== "all"
+                ? "border-[#E11D48] bg-rose-50 text-[#E11D48]"
+                : "border-zinc-200 bg-white text-zinc-800 hover:border-rose-200 hover:bg-rose-50/50"
+            }`}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#E11D48]" />
+            <span>Filter</span>
+            {smartFilter !== "all" && (
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#E11D48] text-[10px] font-extrabold text-white">
+                1
+              </span>
+            )}
+          </button>
         </div>
 
         {filteredRestaurants.length === 0 ? (
           <div className="rounded-xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500">
-            {t.noResults}
+            <p>{t.noResults}</p>
+            {smartFilter !== "all" && (
+              <button
+                type="button"
+                onClick={() => setSmartFilter("all")}
+                className="mt-3 rounded-xl bg-[#E11D48] px-4 py-2 text-xs font-bold text-white hover:bg-[#BE123C]"
+              >
+                Clear Filter
+              </button>
+            )}
           </div>
         ) : (
           <section>
-            <div className="mb-4 flex items-center gap-2">
-              <h2 className="text-xl font-bold tracking-tight text-zinc-900 sm:text-2xl">
-                {t.allRestaurantsTitle}
-              </h2>
-              <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-600">
-                {filteredRestaurants.length}
-              </span>
-            </div>
             <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
               {filteredRestaurants.map((restaurant) => (
                 <RestaurantCard
@@ -2870,6 +2895,145 @@ export function ZeelemaHome({
           </div>
         </div>
       )}
+
+      {/* Slide-Over Restaurant Filter Drawer */}
+      <div
+        aria-hidden={!filterDrawerOpen}
+        className={`fixed inset-0 z-50 flex justify-end transition-opacity duration-200 ${
+          filterDrawerOpen
+            ? "pointer-events-auto bg-black/45 opacity-100 backdrop-blur-[2px]"
+            : "pointer-events-none bg-black/0 opacity-0"
+        }`}
+        onClick={() => setFilterDrawerOpen(false)}
+      >
+        <div
+          className={`flex h-full w-[86vw] max-w-sm flex-col bg-white shadow-2xl transition-transform duration-300 ease-out ${
+            filterDrawerOpen ? "translate-x-0" : "translate-x-full"
+          }`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-50 text-[#E11D48]">
+                <SlidersHorizontal className="h-4 w-4" />
+              </span>
+              <div>
+                <h2 className="text-base font-extrabold text-zinc-900">
+                  Filter &amp; Sort Kitchens
+                </h2>
+                <p className="text-[11px] text-zinc-500">
+                  Find exactly what you&apos;re craving
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setFilterDrawerOpen(false)}
+              aria-label="Close filters"
+              className="rounded-full p-1.5 text-zinc-500 hover:bg-zinc-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="flex-1 space-y-2 overflow-y-auto p-5">
+            {(
+              [
+                {
+                  id: "all",
+                  label: "All Kitchens",
+                  desc: "Show every restaurant in your area",
+                },
+                {
+                  id: "open",
+                  label: "Open Now",
+                  desc: "Currently accepting live orders",
+                },
+                {
+                  id: "free_delivery",
+                  label: "Free Delivery",
+                  desc: "Free delivery or free above target order",
+                },
+                {
+                  id: "fastest",
+                  label: "Fastest Delivery",
+                  desc: "Sorted by quickest delivery time",
+                },
+                {
+                  id: "top_rated",
+                  label: "Top Rated (4.5+)",
+                  desc: "Highest customer ratings first",
+                },
+                {
+                  id: "under_500",
+                  label: "Under Rs. 500",
+                  desc: "Budget-friendly meals & snacks",
+                },
+                {
+                  id: "deals",
+                  label: "Deals Only",
+                  desc: "Kitchens offering active combo deals",
+                },
+              ] as const
+            ).map((opt) => {
+              const active = smartFilter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setSmartFilter(opt.id);
+                    setFilterDrawerOpen(false);
+                  }}
+                  className={`flex w-full items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition ${
+                    active
+                      ? "border-[#E11D48] bg-rose-50/70"
+                      : "border-zinc-200 bg-white hover:bg-zinc-50"
+                  }`}
+                >
+                  <div>
+                    <p className="text-sm font-bold text-zinc-900">
+                      {opt.label}
+                    </p>
+                    <p className="text-[11px] text-zinc-500">{opt.desc}</p>
+                  </div>
+                  <span
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                      active
+                        ? "border-[#E11D48] bg-[#E11D48] text-white"
+                        : "border-zinc-300 bg-white"
+                    }`}
+                  >
+                    {active && <Check className="h-3 w-3" strokeWidth={3} />}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-2 border-t border-zinc-100 px-5 py-4">
+            <button
+              type="button"
+              onClick={() => {
+                setSmartFilter("all");
+                setSelectedCategory("All");
+                setFilterDrawerOpen(false);
+              }}
+              className="rounded-xl border border-zinc-200 px-4 py-2.5 text-xs font-bold text-zinc-700 hover:bg-zinc-50"
+            >
+              Reset
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilterDrawerOpen(false)}
+              className="flex-1 rounded-xl bg-[#E11D48] py-2.5 text-xs font-bold text-white hover:bg-[#BE123C]"
+            >
+              Show {filteredRestaurants.length}{" "}
+              {filteredRestaurants.length === 1 ? "Kitchen" : "Kitchens"}
+            </button>
+          </div>
+        </div>
+      </div>
 
       {/* Mobile Delivery Location Bottom Sheet */}
       {mobileLocationSheetOpen && (

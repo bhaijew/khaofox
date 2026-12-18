@@ -36,7 +36,7 @@ const CHUNK_SIZE = 48_000;
 
 export async function fetchMediaFromDb(
   cacheKey: string,
-  table: "restaurants" | "menu_items",
+  table: "restaurants" | "menu_items" | "home_banners",
   column: "logo_url" | "banner_url" | "image_url",
   whereCol: "slug" | "id",
   whereVal: string

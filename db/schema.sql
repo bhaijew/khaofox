@@ -405,6 +405,7 @@ CREATE TABLE IF NOT EXISTS home_banners (
   cta_text VARCHAR(40) DEFAULT 'Order Now',
   cta_href VARCHAR(250) DEFAULT '#restaurants-list',
   bg_gradient VARCHAR(60) NOT NULL DEFAULT 'crimson',
+  image_url TEXT,
   area_slug VARCHAR(60),
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   sort_order SMALLINT NOT NULL DEFAULT 0,
