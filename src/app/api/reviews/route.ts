@@ -360,13 +360,13 @@ export async function PATCH(request: Request) {
     }>(
       `UPDATE reviews rv
        SET customer_reply = $1,
-           customer_replied_at = CASE WHEN $1::text IS NULL THEN NULL ELSE NOW() END
+           customer_replied_at = CASE WHEN $2::boolean THEN NOW() ELSE NULL END
        FROM restaurants r
-       WHERE rv.id = $2
+       WHERE rv.id = $3
          AND rv.restaurant_id = r.id
-         AND rv.customer_id = $3
+         AND rv.customer_id = $4
        RETURNING rv.id, rv.customer_reply, rv.customer_replied_at::text AS customer_replied_at, r.slug AS restaurant_slug`,
-      [replyText, reviewId, customerSession.customerId]
+      [replyText, Boolean(replyText), reviewId, customerSession.customerId]
     );
 
     const row = res.rows[0];
