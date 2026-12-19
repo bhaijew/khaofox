@@ -1784,26 +1784,26 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     <div className="min-h-screen bg-white text-zinc-900">
       {/* Top White Header */}
       <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-          <Link href="/" className="flex items-center">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-4 sm:py-3">
+          <Link href="/" className="flex shrink-0 items-center">
             <Image
               src="/khaofox-logo.png"
               alt="Khaofox"
               width={160}
               height={50}
               priority
-              className="h-10 w-auto object-contain sm:h-11"
+              className="h-8 w-auto object-contain sm:h-11"
             />
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {loggedInCustomer ? (
               <Link
                 href="/profile"
-                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-bold text-zinc-800 transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E11D48]"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold text-zinc-800 transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E11D48] sm:px-3"
               >
-                <User className="h-3.5 w-3.5 text-[#E11D48]" />
-                <span className="max-w-[96px] truncate">
+                <User className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
+                <span className="max-w-[68px] truncate sm:max-w-[110px]">
                   {loggedInCustomer.name.split(" ")[0]}
                 </span>
               </Link>
@@ -1811,9 +1811,9 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               <button
                 type="button"
                 onClick={() => setLoginModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#E11D48] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#BE123C]"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#E11D48] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#BE123C]"
               >
-                <Lock className="h-3.5 w-3.5" />
+                <Lock className="h-3.5 w-3.5 shrink-0" />
                 <span>Login</span>
               </button>
             )}
@@ -1821,10 +1821,10 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
             <button
               type="button"
               onClick={() => setIsMobileCartOpen(true)}
-              className="flex items-center gap-2 rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-bold text-zinc-800 transition hover:bg-zinc-200 lg:pointer-events-none"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-200/80 bg-zinc-100 px-3 py-1.5 text-xs font-bold text-zinc-900 transition hover:bg-zinc-200 lg:pointer-events-none"
             >
-              <ShoppingBag className="h-4 w-4 text-[#E11D48]" />
-              <span>
+              <ShoppingBag className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
+              <span className="whitespace-nowrap">
                 {totalCount} {totalCount === 1 ? "item" : "items"} • Rs.{" "}
                 {totalPkr.toLocaleString()}
               </span>
@@ -1852,10 +1852,11 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
             <span className="text-zinc-800">{restaurant.name}</span>
           </nav>
 
-          {/* Logo + Restaurant Details */}
-          <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3 sm:gap-4">
-              <div className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-zinc-200 bg-[#F7F7F7] p-1 sm:h-24 sm:w-24">
+          {/* Structured Restaurant Profile Card */}
+          <div className="mt-4">
+            {/* Top Row: Logo + Name + Live Status + Rating */}
+            <div className="flex items-center gap-3.5 sm:gap-5">
+              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-1 shadow-xs sm:h-24 sm:w-24">
                 <Image
                   src={restaurant.logoUrl ?? getRestaurantLogoImage(restaurant.categories)}
                   alt={restaurant.name}
@@ -1871,91 +1872,120 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
 
               <div className="min-w-0 flex-1">
                 <h1
-                  className={`font-extrabold leading-tight tracking-tight text-zinc-900 ${
+                  className={`truncate font-extrabold leading-tight tracking-tight text-zinc-900 ${
                     restaurant.name.length > 26
                       ? "text-lg sm:text-2xl"
                       : restaurant.name.length > 16
-                      ? "text-2xl sm:text-3xl"
-                      : "text-3xl sm:text-4xl"
+                      ? "text-xl sm:text-3xl"
+                      : "text-2xl sm:text-4xl"
                   }`}
                 >
                   {restaurant.name}
                 </h1>
 
-                {/* Row 1: Live Open/Closed + Rating + Time + Delivery Fee */}
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-zinc-700 sm:text-sm">
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 sm:gap-2">
                   {liveIsOpen ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-extrabold text-emerald-700">
-                      <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-700 ring-1 ring-emerald-200/70 sm:text-xs">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                       Open Now
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-extrabold text-[#E11D48]">
-                      <span className="h-2 w-2 rounded-full bg-[#E11D48]" />
-                      Currently Closed
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-extrabold text-[#E11D48] ring-1 ring-rose-200/80 sm:text-xs">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#E11D48]" />
+                      Closed
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-1 font-bold text-zinc-900">
-                    <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-400 sm:h-4 sm:w-4" />
-                    {liveRating.toFixed(1)}/5
+
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-800 ring-1 ring-amber-200/70 sm:text-xs">
+                    <Star className="h-3 w-3 fill-amber-400 text-amber-400 sm:h-3.5 sm:w-3.5" />
+                    {liveRating.toFixed(1)}
                   </span>
-                  <span className="text-zinc-300">•</span>
-                  <span className="inline-flex items-center gap-1 text-zinc-600">
-                    <Clock className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
-                    {effectiveDeliveryTimeMins} mins
-                  </span>
+
                   {liveBusyMode && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-800">
-                      <Flame className="h-3.5 w-3.5 text-amber-600" />
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-800 sm:text-xs">
+                      <Flame className="h-3 w-3 text-amber-600" />
                       Busy (+{liveBusyExtraMins}m)
-                    </span>
-                  )}
-                  <span className="text-zinc-300">•</span>
-                  <span className="inline-flex items-center gap-1 font-semibold text-[#E11D48]">
-                    <Bike className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
-                    {!liveDeliveryEnabled
-                      ? "Self-Pickup Only"
-                      : restaurant.deliveryFeePkr > 0
-                      ? `Rs. ${restaurant.deliveryFeePkr}${
-                          restaurant.distancePricingEnabled && restaurant.perKmFeePkr > 0
-                            ? ` (+Rs. ${restaurant.perKmFeePkr}/km)`
-                            : ""
-                        }`
-                      : "Free Delivery"}
-                  </span>
-                  {restaurant.freeDeliveryMinPkr > 0 && liveDeliveryEnabled && (
-                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">
-                      Free Delivery Rs. {restaurant.freeDeliveryMinPkr.toLocaleString()}+
-                    </span>
-                  )}
-                  {restaurant.minOrderPkr > 0 && (
-                    <span className="text-zinc-500">
-                      • Min Rs. {restaurant.minOrderPkr.toLocaleString()}
-                    </span>
-                  )}
-                  {restaurant.offerText && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-xs font-bold text-[#E11D48]">
-                      {restaurant.offerText}
                     </span>
                   )}
                 </div>
 
-                {/* Row 2: Store Timings + Self-delivery + Cash on Delivery */}
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-semibold text-zinc-800 sm:text-xs">
-                    <Clock className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
-                    <span>
-                      Timings:{" "}
-                      {formatStoreHours(liveOpeningTime, liveClosingTime)}
-                    </span>
+                <p className="mt-1.5 flex items-center gap-1.5 truncate text-[11px] font-medium text-zinc-500 sm:text-xs">
+                  <MapPin className="h-3 w-3 shrink-0 text-zinc-400" />
+                  <span className="truncate">
+                    {restaurant.areaName} • Self-delivery • Cash on Delivery
                   </span>
-                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-zinc-100 px-2.5 py-1 text-[11px] font-medium text-zinc-600 sm:text-xs">
-                    <Info className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
-                    Self-delivery • Cash on Delivery
-                  </span>
-                </div>
+                </p>
               </div>
             </div>
+
+            {/* Structured 3-Column Store Highlights Strip */}
+            <div className="mt-4 grid grid-cols-3 divide-x divide-zinc-200/80 rounded-2xl border border-zinc-200/80 bg-zinc-50/80 py-2.5 text-center sm:max-w-2xl sm:text-left">
+              <div className="px-2.5 sm:px-4">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
+                  Delivery
+                </p>
+                <p className="mt-0.5 flex items-center justify-center gap-1 text-xs font-extrabold text-zinc-900 sm:justify-start sm:text-sm">
+                  <Clock className="hidden h-3.5 w-3.5 shrink-0 text-[#E11D48] sm:inline" />
+                  <span>{effectiveDeliveryTimeMins} mins</span>
+                </p>
+              </div>
+
+              <div className="px-2.5 sm:px-4">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
+                  Delivery Fee
+                </p>
+                <p className="mt-0.5 flex items-center justify-center gap-1 text-xs font-extrabold text-[#E11D48] sm:justify-start sm:text-sm">
+                  <Bike className="hidden h-3.5 w-3.5 shrink-0 sm:inline" />
+                  <span className="truncate">
+                    {!liveDeliveryEnabled
+                      ? "Pickup Only"
+                      : restaurant.deliveryFeePkr > 0
+                      ? `Rs. ${restaurant.deliveryFeePkr}${
+                          restaurant.distancePricingEnabled && restaurant.perKmFeePkr > 0
+                            ? ` +${restaurant.perKmFeePkr}/km`
+                            : ""
+                        }`
+                      : "Free"}
+                  </span>
+                </p>
+                {restaurant.minOrderPkr > 0 && (
+                  <p className="mt-0.5 truncate text-[10px] font-medium text-zinc-500">
+                    Min Rs. {restaurant.minOrderPkr.toLocaleString()}
+                  </p>
+                )}
+              </div>
+
+              <div className="px-2.5 sm:px-4">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
+                  Timings
+                </p>
+                <p className="mt-0.5 text-[11px] font-bold leading-snug text-zinc-800 sm:text-xs">
+                  {formatStoreHours(liveOpeningTime, liveClosingTime)}
+                </p>
+              </div>
+            </div>
+
+            {/* Clean Offer / Free Delivery Threshold Strip */}
+            {(restaurant.offerText ||
+              (restaurant.freeDeliveryMinPkr > 0 && liveDeliveryEnabled)) && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 sm:max-w-2xl">
+                {restaurant.offerText && (
+                  <div className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200/70 bg-rose-50/80 px-3 py-1.5 text-xs font-bold text-[#E11D48]">
+                    <Tag className="h-3.5 w-3.5 shrink-0" />
+                    <span>{restaurant.offerText}</span>
+                  </div>
+                )}
+                {restaurant.freeDeliveryMinPkr > 0 && liveDeliveryEnabled && (
+                  <div className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200/70 bg-emerald-50/80 px-3 py-1.5 text-xs font-bold text-emerald-700">
+                    <Bike className="h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      Free delivery above Rs.{" "}
+                      {restaurant.freeDeliveryMinPkr.toLocaleString()}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Real-Time Store Closed Alert Banner */}
@@ -2524,7 +2554,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               {/* Scrollable Review Cards */}
               <div
                 ref={reviewsScrollRef}
-                className="flex min-w-0 flex-1 gap-3 overflow-x-auto pb-2 scroll-smooth"
+                className="no-scrollbar flex min-w-0 flex-1 gap-3 overflow-x-auto pb-1 scroll-smooth"
               >
                 {reviews.length === 0 ? (
                   <div className="flex min-w-[240px] flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 bg-zinc-50/50 p-5 text-center">

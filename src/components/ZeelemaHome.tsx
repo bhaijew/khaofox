@@ -192,10 +192,10 @@ function RestaurantCard({
   return (
     <Link
       href={`/restaurants/${restaurant.areaSlug}/${restaurant.slug}?mode=${fulfillmentMode}`}
-      className="group block focus:outline-none"
+      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs transition duration-200 hover:border-rose-200 hover:shadow-md focus:outline-none"
     >
-      {/* Image Container with Top-Right Favorite Heart & Bottom-Right Ad Badge */}
-      <div className="relative h-32 w-full overflow-hidden rounded-xl bg-[#F7F7F7] sm:h-36">
+      {/* Image Container with Floating Rating, Open Badge & Favorite Heart */}
+      <div className="relative h-28 w-full overflow-hidden bg-[#F7F7F7] sm:h-40">
         <Image
           src={coverImage}
           alt={restaurant.name}
@@ -208,6 +208,15 @@ function RestaurantCard({
           className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
         />
 
+        {/* Top-Left Live Open Pill */}
+        {restaurant.isOpen && (
+          <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700 shadow-xs backdrop-blur-xs">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            Open
+          </span>
+        )}
+
+        {/* Top-Right Favorite Heart */}
         <button
           type="button"
           aria-label={`Favorite ${restaurant.name}`}
@@ -216,7 +225,7 @@ function RestaurantCard({
             e.stopPropagation();
             setLiked((prev) => !prev);
           }}
-          className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-white/95 text-zinc-700 shadow-sm transition hover:scale-105"
+          className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-white/95 text-zinc-700 shadow-xs transition hover:scale-105"
         >
           <Heart
             className={`h-3.5 w-3.5 ${
@@ -226,12 +235,23 @@ function RestaurantCard({
           />
         </button>
 
+        {/* Bottom-Left Rating Pill */}
+        <span className="absolute bottom-2 left-2 inline-flex items-center gap-0.5 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-extrabold text-zinc-900 shadow-xs backdrop-blur-xs sm:text-[11px]">
+          <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+          <span>{restaurant.rating.toFixed(1)}</span>
+          {restaurant.reviewCount > 0 && (
+            <span className="hidden font-medium text-zinc-500 sm:inline">
+              ({restaurant.reviewCount})
+            </span>
+          )}
+        </span>
+
         {!restaurant.isOpen && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/60 px-2 text-center">
-            <span className="rounded-full bg-white px-3 py-1 text-xs font-extrabold text-[#E11D48] shadow-sm">
+            <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-extrabold text-[#E11D48] shadow-sm sm:px-3 sm:py-1 sm:text-xs">
               Closed Now
             </span>
-            <span className="rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white">
+            <span className="rounded-full bg-black/65 px-2 py-0.5 text-[9px] font-semibold text-white sm:text-[10px]">
               {formatStoreHours(restaurant.openingTime, restaurant.closingTime)}
             </span>
           </div>
@@ -244,89 +264,59 @@ function RestaurantCard({
         )}
       </div>
 
-      {/* Real Info Below Image */}
-      <div className="pt-2">
-        {/* Row 1: Name + Star Rating (Review Count) */}
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="truncate text-sm font-bold text-zinc-900">
-            {restaurant.name}
-          </h3>
-          <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-bold text-zinc-900">
-            <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-            <span>{restaurant.rating.toFixed(1)}</span>
-            {restaurant.reviewCount > 0 && (
-              <span className="font-medium text-zinc-500">
-                ({restaurant.reviewCount})
-              </span>
-            )}
-          </span>
-        </div>
+      {/* Structured Compact Info Body */}
+      <div className="flex flex-1 flex-col p-2.5 sm:p-3.5">
+        {/* Row 1: Restaurant Name */}
+        <h3 className="truncate text-[13px] font-extrabold tracking-tight text-zinc-900 sm:text-[15px]">
+          {restaurant.name}
+        </h3>
 
-        {/* Row 2: Time • Area • Category */}
+        {/* Row 2: Time • Area */}
         <p className="mt-0.5 truncate text-[11px] font-medium text-zinc-500">
           {fulfillmentMode === "pickup" || !restaurant.deliveryEnabled
-            ? `Pick-up 15 min • ${restaurant.areaName}`
-            : `From ${getEffectiveDeliveryTimeMins(
+            ? `Pick-up 15m • ${restaurant.areaName}`
+            : `${getEffectiveDeliveryTimeMins(
                 restaurant.deliveryTimeMins,
                 restaurant.busyMode,
                 restaurant.busyExtraMins
-              )} ${minsLabel}${restaurant.busyMode ? " (Busy)" : ""} • ${restaurant.areaName}`}
-          {restaurant.categories.length > 0 &&
-            ` • ${restaurant.categories.slice(0, 2).join(", ")}`}
+              )} ${minsLabel}${restaurant.busyMode ? " • Busy" : ""} • ${restaurant.areaName}`}
         </p>
 
-        {/* Row 3: Bike + Delivery Fee / COD / Min Order */}
-        <p className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] font-semibold text-[#E11D48]">
-          <Bike className="h-3 w-3 text-zinc-500" />
-          <span>
-            {!restaurant.deliveryEnabled
-              ? "Pickup Only"
-              : restaurant.deliveryFeePkr > 0
-              ? `Rs. ${restaurant.deliveryFeePkr} Delivery`
-              : "Free Delivery"}
+        {/* Row 3: Delivery Fee + Min Order */}
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-bold">
+          <span className="inline-flex items-center gap-1 text-[#E11D48]">
+            <Bike className="h-3 w-3 shrink-0" />
+            <span>
+              {!restaurant.deliveryEnabled
+                ? "Pickup Only"
+                : restaurant.deliveryFeePkr > 0
+                ? `Rs. ${restaurant.deliveryFeePkr}`
+                : "Free Delivery"}
+            </span>
           </span>
-          {restaurant.freeDeliveryMinPkr > 0 && restaurant.deliveryEnabled && (
-            <>
-              <span className="text-zinc-300">•</span>
-              <span className="text-emerald-700">
-                Free Rs. {restaurant.freeDeliveryMinPkr.toLocaleString()}+
-              </span>
-            </>
-          )}
-          <span className="text-zinc-300">•</span>
-          <span className="text-zinc-600">{codLabel}</span>
           {restaurant.minOrderPkr > 0 && (
-            <>
-              <span className="text-zinc-300">•</span>
-              <span className="text-zinc-500">
-                Min Rs. {restaurant.minOrderPkr}
-              </span>
-            </>
+            <span className="text-[10px] font-medium text-zinc-500">
+              • Min Rs. {restaurant.minOrderPkr.toLocaleString()}
+            </span>
           )}
-        </p>
+        </div>
 
-        {/* Row 3b: Restaurant Opening & Closing Timings */}
-        <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-zinc-500">
+        {/* Row 4: Hours + COD (Clean compact footer) */}
+        <p className="mt-1 flex items-center gap-1 truncate text-[10px] font-medium text-zinc-400 sm:text-[11px]">
           <Clock className="h-3 w-3 shrink-0 text-zinc-400" />
           <span className="truncate">
             {formatStoreHours(restaurant.openingTime, restaurant.closingTime)}
           </span>
-          <span className="text-zinc-300">•</span>
-          <span
-            className={`shrink-0 font-bold ${
-              restaurant.isOpen ? "text-emerald-600" : "text-[#E11D48]"
-            }`}
-          >
-            {restaurant.isOpen ? "Open" : "Closed"}
-          </span>
+          <span className="hidden text-zinc-300 sm:inline">•</span>
+          <span className="hidden shrink-0 text-zinc-500 sm:inline">{codLabel}</span>
         </p>
 
-        {/* Row 4: Real Offer / Deal Pill */}
+        {/* Row 5: Offer Pill (Compact single-line) */}
         {restaurant.offerText && (
-          <div className="mt-1">
-            <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-[#E11D48]">
-              <BadgePercent className="h-3 w-3" />
-              <span>{restaurant.offerText}</span>
+          <div className="mt-2 pt-0.5">
+            <span className="inline-flex max-w-full items-center gap-1 rounded-lg bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-[#E11D48]">
+              <BadgePercent className="h-3 w-3 shrink-0" />
+              <span className="truncate">{restaurant.offerText}</span>
             </span>
           </div>
         )}
@@ -1682,7 +1672,7 @@ export function ZeelemaHome({
           </div>
         ) : (
           <section>
-            <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
               {filteredRestaurants.map((restaurant) => (
                 <RestaurantCard
                   key={`all-${restaurant.id}`}

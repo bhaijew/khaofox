@@ -17,27 +17,27 @@ body {
   font-family: var(--font-plus-jakarta), Arial, Helvetica, sans-serif;
 }
 
-/* Custom Zeelema Rose-Red Scrollbar */
-* {
+/* Custom Khaofox Rose-Red Scrollbar (excluded on .no-scrollbar strips) */
+*:not(.no-scrollbar) {
   scrollbar-width: thin;
   scrollbar-color: #e11d48 #f4f4f5;
 }
 
-::-webkit-scrollbar {
+*:not(.no-scrollbar)::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
-::-webkit-scrollbar-track {
+*:not(.no-scrollbar)::-webkit-scrollbar-track {
   background: #f4f4f5;
 }
 
-::-webkit-scrollbar-thumb {
+*:not(.no-scrollbar)::-webkit-scrollbar-thumb {
   background: #e11d48;
   border-radius: 9999px;
 }
 
-::-webkit-scrollbar-thumb:hover {
+*:not(.no-scrollbar)::-webkit-scrollbar-thumb:hover {
   background: #be123c;
 }
 
