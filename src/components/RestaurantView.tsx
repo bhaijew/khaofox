@@ -28,6 +28,7 @@ import {
   Plus,
   Search,
   ShoppingBag,
+  SlidersHorizontal,
   Star,
   Tag,
   UploadCloud,
@@ -281,6 +282,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     }
   }
   const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
+  const [isCategoryDrawerOpen, setIsCategoryDrawerOpen] = useState(false);
 
   // Real-time Store Status + Timings + Menu + Reviews state
   const [liveManualIsOpen, setLiveManualIsOpen] = useState(
@@ -614,15 +616,83 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   }, [liveManualIsOpen, liveOpeningTime, liveClosingTime, liveEnforceSchedule]);
 
   const categoryCounts = useMemo(() => {
-    const counts = new Map<string, number>();
+    const getPriorityRank = (catName: string, isDealCat: boolean): number => {
+      const c = catName.trim().toLowerCase();
+      if (c === "regular pizza" || c === "pizza") return 1;
+      if (c.includes("pizza") && !isDealCat) return 2;
+      if (c.includes("burger") || c.includes("zinger")) return 3;
+      if (
+        c === "regular deals" ||
+        c === "super deals" ||
+        c === "value deals" ||
+        c === "deals" ||
+        c.includes("popular")
+      ) {
+        return 4;
+      }
+      if (c.includes("biryani") || c.includes("karahi") || c.includes("bbq")) return 5;
+      if (c.includes("shawarma") || c.includes("paratha") || c.includes("roll")) return 6;
+      if (c.includes("pasta") || c.includes("fries") || c.includes("wing") || c.includes("snack")) return 7;
+      if (isDealCat || c.includes("deal")) return 8;
+      if (c.includes("beverage") || c.includes("drink") || c.includes("chai") || c.includes("dessert")) return 9;
+      return 7;
+    };
+
+    const map = new Map<
+      string,
+      {
+        name: string;
+        count: number;
+        totalOrders: number;
+        isDeal: boolean;
+        previewImage: string;
+      }
+    >();
+
     for (const item of liveMenuItems) {
-      counts.set(item.category, (counts.get(item.category) ?? 0) + 1);
+      const existing = map.get(item.category);
+      if (existing) {
+        existing.count += 1;
+        existing.totalOrders += item.orderCount ?? 0;
+        if (item.isDeal) existing.isDeal = true;
+      } else {
+        map.set(item.category, {
+          name: item.category,
+          count: 1,
+          totalOrders: item.orderCount ?? 0,
+          isDeal: Boolean(item.isDeal),
+          previewImage:
+            item.imageUrl ?? getCategoryImage(item.category, item.name, item.isDeal),
+        });
+      }
     }
-    return Array.from(counts.entries()).map(([name, count]) => ({
-      name,
-      count,
-    }));
+
+    return Array.from(map.values()).sort((a, b) => {
+      if (b.totalOrders !== a.totalOrders) return b.totalOrders - a.totalOrders;
+      const rankDiff =
+        getPriorityRank(a.name, a.isDeal) - getPriorityRank(b.name, b.isDeal);
+      if (rankDiff !== 0) return rankDiff;
+      return a.name.localeCompare(b.name);
+    });
   }, [liveMenuItems]);
+
+  const topFeaturedCategories = useMemo(() => {
+    const topThree = categoryCounts.slice(0, 3);
+    if (
+      selectedCategory !== "All" &&
+      !topThree.some((c) => c.name === selectedCategory)
+    ) {
+      const activeObj = categoryCounts.find((c) => c.name === selectedCategory);
+      if (activeObj) return [activeObj, ...topThree.slice(0, 2)];
+    }
+    return topThree;
+  }, [categoryCounts, selectedCategory]);
+
+  const categoryOrderMap = useMemo(() => {
+    const m = new Map<string, number>();
+    categoryCounts.forEach((c, idx) => m.set(c.name, idx));
+    return m;
+  }, [categoryCounts]);
 
   const groupedMenu = useMemo(() => {
     const q = menuSearch.trim().toLowerCase();
@@ -631,7 +701,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
         return false;
       }
       if (!q) return true;
-  return (
+      return (
         item.name.toLowerCase().includes(q) ||
         item.category.toLowerCase().includes(q) ||
         (item.description ?? "").toLowerCase().includes(q)
@@ -644,8 +714,12 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       list.push(item);
       groups.set(item.category, list);
     }
-    return Array.from(groups.entries());
-  }, [liveMenuItems, selectedCategory, menuSearch]);
+    return Array.from(groups.entries()).sort(
+      (a, b) =>
+        (categoryOrderMap.get(a[0]) ?? 999) -
+        (categoryOrderMap.get(b[0]) ?? 999)
+    );
+  }, [liveMenuItems, selectedCategory, menuSearch, categoryOrderMap]);
 
   const cartItems = useMemo(() => {
     return liveMenuItems
@@ -2153,9 +2227,9 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
         )}
       </div>
 
-      {/* Sticky Search in Menu + Category Tabs */}
-      <div className="sticky top-[64px] z-20 border-b border-zinc-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">
+      {/* Sticky Search in Menu + Top 3 Categories + Category Filter Slider Trigger */}
+      <div className="sticky top-[56px] z-20 border-b border-zinc-200 bg-white sm:top-[64px]">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
           <div className="relative w-full shrink-0 sm:w-72 md:w-80">
             <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
             <input
@@ -2164,22 +2238,11 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               onChange={(e) => setMenuSearch(e.target.value)}
               placeholder="Search pizza, deals, burger..."
               maxLength={60}
-              className="w-full rounded-full border border-zinc-200 bg-zinc-100/90 py-2 pr-4 pl-10 text-sm text-zinc-900 placeholder:text-zinc-500 outline-none transition focus:border-[#E11D48]/50 focus:bg-white focus:ring-2 focus:ring-[#E11D48]/20"
+              className="w-full rounded-[5px] border border-zinc-200 bg-zinc-100/90 py-2 pr-4 pl-10 text-sm text-zinc-900 placeholder:text-zinc-500 outline-none transition focus:border-[#E11D48]/50 focus:bg-white focus:ring-2 focus:ring-[#E11D48]/20"
             />
           </div>
 
-          <div className="relative flex min-w-0 flex-1 items-center gap-1">
-            <button
-              type="button"
-              aria-label="Scroll categories left"
-              onClick={() =>
-                categoryStripRef.current?.scrollBy({ left: -240, behavior: "smooth" })
-              }
-              className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900 sm:flex"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-
+          <div className="relative flex min-w-0 flex-1 items-center gap-2">
             <div
               ref={categoryStripRef}
               onWheel={(e) => {
@@ -2187,31 +2250,31 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                   categoryStripRef.current.scrollLeft += e.deltaY;
                 }
               }}
-              className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto scroll-smooth"
+              className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto scroll-smooth"
             >
               <button
                 type="button"
                 onClick={() => setSelectedCategory("All")}
-                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm ${
+                className={`shrink-0 rounded-[5px] border px-3 py-1.5 text-xs font-bold transition sm:text-[13px] ${
                   selectedCategory === "All"
-                    ? "bg-zinc-900 text-white"
-                    : "text-zinc-700 hover:bg-zinc-100"
+                    ? "border-zinc-900 bg-zinc-900 text-white"
+                    : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-300 hover:bg-zinc-100"
                 }`}
               >
                 All ({liveMenuItems.length})
               </button>
 
-              {categoryCounts.map((cat) => {
+              {topFeaturedCategories.map((cat) => {
                 const active = selectedCategory === cat.name;
                 return (
                   <button
                     key={cat.name}
                     type="button"
                     onClick={() => setSelectedCategory(cat.name)}
-                    className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm ${
+                    className={`shrink-0 rounded-[5px] border px-3 py-1.5 text-xs font-bold transition sm:text-[13px] ${
                       active
-                        ? "bg-zinc-900 text-white"
-                        : "text-zinc-700 hover:bg-zinc-100"
+                        ? "border-zinc-900 bg-zinc-900 text-white"
+                        : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-300 hover:bg-zinc-100"
                     }`}
                   >
                     {cat.name} ({cat.count})
@@ -2220,16 +2283,22 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               })}
             </div>
 
-            <button
-              type="button"
-              aria-label="Scroll categories right"
-              onClick={() =>
-                categoryStripRef.current?.scrollBy({ left: 240, behavior: "smooth" })
-              }
-              className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900 sm:flex"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
+            {categoryCounts.length > 3 && (
+              <button
+                type="button"
+                onClick={() => setIsCategoryDrawerOpen(true)}
+                className={`inline-flex shrink-0 items-center gap-1 rounded-[5px] border px-2.5 py-1.5 text-xs font-extrabold transition sm:px-3 sm:text-[13px] ${
+                  selectedCategory !== "All" &&
+                  !categoryCounts.slice(0, 3).some((c) => c.name === selectedCategory)
+                    ? "border-[#E11D48] bg-[#E11D48] text-white shadow-xs"
+                    : "border-rose-200 bg-rose-50 text-[#E11D48] hover:border-[#E11D48]/50 hover:bg-rose-100"
+                }`}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+                <span>All ({categoryCounts.length})</span>
+                <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -2862,6 +2931,185 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
           </button>
         </div>
       )}
+
+      {/* Category Filter Slider Drawer (5px border radius) */}
+      <div
+        aria-hidden={!isCategoryDrawerOpen}
+        className={`fixed inset-0 z-50 flex justify-end transition-opacity duration-200 ${
+          isCategoryDrawerOpen
+            ? "pointer-events-auto bg-black/50 opacity-100"
+            : "pointer-events-none bg-black/0 opacity-0"
+        }`}
+        onClick={() => setIsCategoryDrawerOpen(false)}
+      >
+        <div
+          className={`flex h-full w-[88vw] max-w-sm flex-col rounded-l-[5px] bg-white shadow-2xl transition-transform duration-300 ease-out ${
+            isCategoryDrawerOpen ? "translate-x-0" : "translate-x-full"
+          }`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3.5">
+            <div>
+              <h2 className="flex items-center gap-2 text-base font-extrabold text-zinc-900">
+                <SlidersHorizontal className="h-4 w-4 text-[#E11D48]" />
+                Menu Categories
+              </h2>
+              <p className="mt-0.5 text-[11px] font-medium text-zinc-500">
+                {categoryCounts.length} categories • {liveMenuItems.length} items
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsCategoryDrawerOpen(false)}
+              aria-label="Close categories slider"
+              className="flex h-8 w-8 items-center justify-center rounded-[5px] border border-zinc-200 text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto p-4">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedCategory("All");
+                setIsCategoryDrawerOpen(false);
+              }}
+              className={`flex w-full items-center justify-between rounded-[5px] border px-3.5 py-2.5 text-left text-xs font-extrabold transition ${
+                selectedCategory === "All"
+                  ? "border-zinc-900 bg-zinc-900 text-white"
+                  : "border-zinc-200 bg-zinc-50 text-zinc-800 hover:border-zinc-300 hover:bg-zinc-100"
+              }`}
+            >
+              <span>All Menu Items</span>
+              <span
+                className={`rounded-[5px] px-2 py-0.5 text-[11px] font-bold ${
+                  selectedCategory === "All"
+                    ? "bg-white/15 text-white"
+                    : "bg-white text-zinc-600"
+                }`}
+              >
+                {liveMenuItems.length}
+              </span>
+            </button>
+
+            {/* Main Menu Categories */}
+            {categoryCounts.some((c) => !c.isDeal) && (
+              <div>
+                <p className="mb-2 text-[11px] font-extrabold uppercase tracking-wide text-zinc-400">
+                  Popular &amp; Main Menu
+                </p>
+                <div className="space-y-1.5">
+                  {categoryCounts
+                    .filter((c) => !c.isDeal)
+                    .map((cat, idx) => {
+                      const active = selectedCategory === cat.name;
+                      return (
+                        <button
+                          key={cat.name}
+                          type="button"
+                          onClick={() => {
+                            setSelectedCategory(cat.name);
+                            setIsCategoryDrawerOpen(false);
+                          }}
+                          className={`flex w-full items-center gap-3 rounded-[5px] border p-2 text-left transition ${
+                            active
+                              ? "border-[#E11D48] bg-rose-50/80 text-[#E11D48]"
+                              : "border-zinc-200/80 bg-white text-zinc-800 hover:border-rose-200 hover:bg-rose-50/30"
+                          }`}
+                        >
+                          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-[5px] bg-zinc-100">
+                            <Image
+                              src={cat.previewImage}
+                              alt={cat.name}
+                              width={40}
+                              height={40}
+                              unoptimized
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate text-xs font-extrabold">
+                                {cat.name}
+                              </span>
+                              {idx < 3 && (
+                                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-[5px] bg-amber-100 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-800">
+                                  <Flame className="h-2.5 w-2.5" />
+                                  Top
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] font-medium text-zinc-500">
+                              {cat.count} {cat.count === 1 ? "item" : "items"}
+                            </p>
+                          </div>
+                          <ChevronRight className="h-4 w-4 shrink-0 text-zinc-400" />
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
+
+            {/* Deals & Combos */}
+            {categoryCounts.some((c) => c.isDeal) && (
+              <div>
+                <p className="mb-2 text-[11px] font-extrabold uppercase tracking-wide text-[#E11D48]">
+                  Deals &amp; Combos
+                </p>
+                <div className="space-y-1.5">
+                  {categoryCounts
+                    .filter((c) => c.isDeal)
+                    .map((cat) => {
+                      const active = selectedCategory === cat.name;
+                      return (
+                        <button
+                          key={cat.name}
+                          type="button"
+                          onClick={() => {
+                            setSelectedCategory(cat.name);
+                            setIsCategoryDrawerOpen(false);
+                          }}
+                          className={`flex w-full items-center gap-3 rounded-[5px] border p-2 text-left transition ${
+                            active
+                              ? "border-[#E11D48] bg-rose-50/80 text-[#E11D48]"
+                              : "border-zinc-200/80 bg-white text-zinc-800 hover:border-rose-200 hover:bg-rose-50/30"
+                          }`}
+                        >
+                          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-[5px] bg-zinc-100">
+                            <Image
+                              src={cat.previewImage}
+                              alt={cat.name}
+                              width={40}
+                              height={40}
+                              unoptimized
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate text-xs font-extrabold">
+                                {cat.name}
+                              </span>
+                              <span className="shrink-0 rounded-[5px] bg-rose-100 px-1.5 py-0.5 text-[9px] font-extrabold text-[#E11D48]">
+                                Deal
+                              </span>
+                            </div>
+                            <p className="text-[11px] font-medium text-zinc-500">
+                              {cat.count} {cat.count === 1 ? "deal" : "deals"}
+                            </p>
+                          </div>
+                          <ChevronRight className="h-4 w-4 shrink-0 text-zinc-400" />
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
 
       {/* Mobile Slider Cart Drawer */}
       <div
