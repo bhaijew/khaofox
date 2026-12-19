@@ -282,20 +282,26 @@ function RestaurantCard({
               )} ${minsLabel}${restaurant.busyMode ? " • Busy" : ""} • ${restaurant.areaName}`}
         </p>
 
-        {/* Row 3: Delivery Fee + Min Order */}
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-bold">
-          <span className="inline-flex items-center gap-1 text-[#E11D48]">
+        {/* Row 3: Delivery Fee + Min Order (Clean single line, zero stray dots) */}
+        <div className="mt-1.5 flex items-center gap-1 truncate text-[10.5px] font-bold sm:text-[11px]">
+          <span className="inline-flex shrink-0 items-center gap-1 text-[#E11D48]">
             <Bike className="h-3 w-3 shrink-0" />
             <span>
-              {!restaurant.deliveryEnabled
-                ? "Pickup Only"
-                : restaurant.deliveryFeePkr > 0
-                ? `Rs. ${restaurant.deliveryFeePkr}`
-                : "Free Delivery"}
+              {!restaurant.deliveryEnabled ? (
+                "Pickup Only"
+              ) : restaurant.deliveryFeePkr > 0 ? (
+                `Rs. ${restaurant.deliveryFeePkr}`
+              ) : restaurant.minOrderPkr > 0 ? (
+                <>
+                  Free<span className="hidden sm:inline"> Delivery</span>
+                </>
+              ) : (
+                "Free Delivery"
+              )}
             </span>
           </span>
           {restaurant.minOrderPkr > 0 && (
-            <span className="text-[10px] font-medium text-zinc-500">
+            <span className="truncate text-[10px] font-medium text-zinc-500 sm:text-[11px]">
               • Min Rs. {restaurant.minOrderPkr.toLocaleString()}
             </span>
           )}
@@ -311,12 +317,17 @@ function RestaurantCard({
           <span className="hidden shrink-0 text-zinc-500 sm:inline">{codLabel}</span>
         </p>
 
-        {/* Row 5: Offer Pill (Compact single-line) */}
+        {/* Row 5: Offer Pill (Readable concise highlight on mobile, full on desktop) */}
         {restaurant.offerText && (
-          <div className="mt-2 pt-0.5">
+          <div className="mt-auto pt-2">
             <span className="inline-flex max-w-full items-center gap-1 rounded-lg bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-[#E11D48]">
               <BadgePercent className="h-3 w-3 shrink-0" />
-              <span className="truncate">{restaurant.offerText}</span>
+              <span className="truncate sm:hidden">
+                {restaurant.offerText.split("•")[0].trim()}
+              </span>
+              <span className="hidden truncate sm:inline">
+                {restaurant.offerText}
+              </span>
             </span>
           </div>
         )}
