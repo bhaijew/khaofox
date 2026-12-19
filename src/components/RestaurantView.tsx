@@ -14,6 +14,7 @@ import {
   Bike,
   CalendarClock,
   CheckCircle2,
+  ChevronLeft,
   ChevronRight,
   Clock,
   Copy,
@@ -363,6 +364,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   }
   const [nowMs, setNowMs] = useState<number | null>(null);
   const reviewsScrollRef = useRef<HTMLDivElement | null>(null);
+  const categoryStripRef = useRef<HTMLDivElement | null>(null);
 
   function formatRelativeReviewDate(isoDate: string): string {
     if (nowMs === null) return new Date(isoDate).toLocaleDateString();
@@ -2120,48 +2122,80 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       {/* Sticky Search in Menu + Category Tabs */}
       <div className="sticky top-[64px] z-20 border-b border-zinc-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">
-          <div className="relative w-full sm:w-56">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+          <div className="relative w-full shrink-0 sm:w-72 md:w-80">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
             <input
               type="search"
               value={menuSearch}
               onChange={(e) => setMenuSearch(e.target.value)}
-              placeholder="Search in menu"
+              placeholder="Search pizza, deals, burger..."
               maxLength={60}
-              className="w-full rounded-full bg-zinc-100 py-1.5 pr-3 pl-9 text-sm text-zinc-900 placeholder:text-zinc-500 outline-none focus:ring-2 focus:ring-[#E11D48]/30"
+              className="w-full rounded-full border border-zinc-200 bg-zinc-100/90 py-2 pr-4 pl-10 text-sm text-zinc-900 placeholder:text-zinc-500 outline-none transition focus:border-[#E11D48]/50 focus:bg-white focus:ring-2 focus:ring-[#E11D48]/20"
             />
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+          <div className="relative flex min-w-0 flex-1 items-center gap-1">
             <button
               type="button"
-              onClick={() => setSelectedCategory("All")}
-              className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition sm:text-sm ${
-                selectedCategory === "All"
-                  ? "bg-zinc-900 text-white"
-                  : "text-zinc-700 hover:bg-zinc-100"
-              }`}
+              aria-label="Scroll categories left"
+              onClick={() =>
+                categoryStripRef.current?.scrollBy({ left: -240, behavior: "smooth" })
+              }
+              className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900 sm:flex"
             >
-              All ({liveMenuItems.length})
+              <ChevronLeft className="h-4 w-4" />
             </button>
 
-            {categoryCounts.map((cat) => {
-              const active = selectedCategory === cat.name;
-  return (
-                <button
-                  key={cat.name}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat.name)}
-                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition sm:text-sm ${
-                    active
-                      ? "bg-zinc-900 text-white"
-                      : "text-zinc-700 hover:bg-zinc-100"
-                  }`}
-                >
-                  {cat.name} ({cat.count})
-                </button>
-              );
-            })}
+            <div
+              ref={categoryStripRef}
+              onWheel={(e) => {
+                if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && categoryStripRef.current) {
+                  categoryStripRef.current.scrollLeft += e.deltaY;
+                }
+              }}
+              className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto scroll-smooth"
+            >
+              <button
+                type="button"
+                onClick={() => setSelectedCategory("All")}
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm ${
+                  selectedCategory === "All"
+                    ? "bg-zinc-900 text-white"
+                    : "text-zinc-700 hover:bg-zinc-100"
+                }`}
+              >
+                All ({liveMenuItems.length})
+              </button>
+
+              {categoryCounts.map((cat) => {
+                const active = selectedCategory === cat.name;
+                return (
+                  <button
+                    key={cat.name}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat.name)}
+                    className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm ${
+                      active
+                        ? "bg-zinc-900 text-white"
+                        : "text-zinc-700 hover:bg-zinc-100"
+                    }`}
+                  >
+                    {cat.name} ({cat.count})
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              aria-label="Scroll categories right"
+              onClick={() =>
+                categoryStripRef.current?.scrollBy({ left: 240, behavior: "smooth" })
+              }
+              className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900 sm:flex"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
           </div>
         </div>
       </div>
