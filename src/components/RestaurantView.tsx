@@ -1919,22 +1919,22 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
             </div>
 
             {/* Structured 3-Column Store Highlights Strip */}
-            <div className="mt-4 grid grid-cols-3 divide-x divide-zinc-200/80 rounded-2xl border border-zinc-200/80 bg-zinc-50/80 py-2.5 text-center sm:max-w-2xl sm:text-left">
-              <div className="px-2.5 sm:px-4">
+            <div className="mt-4 grid grid-cols-[minmax(0,0.85fr)_minmax(0,0.95fr)_minmax(0,1.45fr)] divide-x divide-zinc-200/80 rounded-2xl border border-zinc-200/80 bg-zinc-50/80 py-2.5 text-center sm:max-w-2xl sm:grid-cols-3 sm:text-left">
+              <div className="px-2 sm:px-4">
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
                   Delivery
                 </p>
-                <p className="mt-0.5 flex items-center justify-center gap-1 text-xs font-extrabold text-zinc-900 sm:justify-start sm:text-sm">
+                <p className="mt-0.5 flex items-center justify-center gap-1 whitespace-nowrap text-xs font-extrabold text-zinc-900 sm:justify-start sm:text-sm">
                   <Clock className="hidden h-3.5 w-3.5 shrink-0 text-[#E11D48] sm:inline" />
                   <span>{effectiveDeliveryTimeMins} mins</span>
                 </p>
               </div>
 
-              <div className="px-2.5 sm:px-4">
+              <div className="px-2 sm:px-4">
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
                   Delivery Fee
                 </p>
-                <p className="mt-0.5 flex items-center justify-center gap-1 text-xs font-extrabold text-[#E11D48] sm:justify-start sm:text-sm">
+                <p className="mt-0.5 flex items-center justify-center gap-1 whitespace-nowrap text-xs font-extrabold text-[#E11D48] sm:justify-start sm:text-sm">
                   <Bike className="hidden h-3.5 w-3.5 shrink-0 sm:inline" />
                   <span className="truncate">
                     {!liveDeliveryEnabled
@@ -1949,17 +1949,17 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                   </span>
                 </p>
                 {restaurant.minOrderPkr > 0 && (
-                  <p className="mt-0.5 truncate text-[10px] font-medium text-zinc-500">
+                  <p className="mt-0.5 whitespace-nowrap text-[10px] font-medium text-zinc-500">
                     Min Rs. {restaurant.minOrderPkr.toLocaleString()}
                   </p>
                 )}
               </div>
 
-              <div className="px-2.5 sm:px-4">
+              <div className="px-2 sm:px-4">
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
                   Timings
                 </p>
-                <p className="mt-0.5 text-[11px] font-bold leading-snug text-zinc-800 sm:text-xs">
+                <p className="mt-0.5 whitespace-nowrap text-[10.5px] font-extrabold tracking-tight text-zinc-800 sm:text-xs sm:tracking-normal">
                   {formatStoreHours(liveOpeningTime, liveClosingTime)}
                 </p>
               </div>
@@ -2309,10 +2309,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                             alt={item.name}
                             width={120}
                             height={120}
-                            unoptimized={Boolean(
-                              item.imageUrl?.startsWith("data:") ||
-                                item.imageUrl?.startsWith("/api/media/")
-                            )}
+                            unoptimized
                             className="h-full w-full object-cover"
                           />
 
@@ -2934,10 +2931,8 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                 }
                 alt={selectedProduct.name}
                 fill
-                unoptimized={Boolean(
-                  selectedProduct.imageUrl?.startsWith("data:") ||
-                    selectedProduct.imageUrl?.startsWith("/api/media/")
-                )}
+                unoptimized
+                priority
                 className="object-cover"
               />
               <button
