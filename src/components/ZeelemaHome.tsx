@@ -157,8 +157,16 @@ const RESTAURANT_IMAGE_MAP: Record<string, string> = {
 
 function getRestaurantCoverImage(categories: string[]): string {
   for (const cat of categories) {
-    const match = RESTAURANT_IMAGE_MAP[cat.trim().toLowerCase()];
-    if (match) return match;
+    const low = cat.trim().toLowerCase();
+    const direct = RESTAURANT_IMAGE_MAP[low];
+    if (direct) return direct;
+    if (low.includes("pizza")) return "/categories/pizza.jpg";
+    if (low.includes("zinger") || low.includes("burger")) return "/categories/zinger.jpg";
+    if (low.includes("karahi")) return "/categories/karahi.jpg";
+    if (low.includes("biryani")) return "/categories/biryani.jpg";
+    if (low.includes("bbq") || low.includes("tikka") || low.includes("kabab")) return "/categories/bbq.jpg";
+    if (low.includes("chai")) return "/categories/chai.jpg";
+    if (low.includes("dessert") || low.includes("sweet")) return "/categories/desserts.jpg";
   }
   return "/categories/all.jpg";
 }

@@ -37,6 +37,7 @@ import {
   calculateDeliveryPricing,
   getEffectiveDeliveryTimeMins,
 } from "@/lib/delivery-pricing";
+import { compressImageFile } from "@/lib/image-compress";
 import type { MenuItem, RestaurantDetail } from "@/lib/restaurants";
 import {
   computeEffectiveIsOpen,
@@ -51,16 +52,65 @@ interface RestaurantViewProps {
 const CATEGORY_IMAGE_MAP: Record<string, string> = {
   biryani: "/categories/biryani.jpg",
   zinger: "/categories/zinger.jpg",
-  burger: "/categories/zinger.jpg",
-  pizza: "/categories/pizza.jpg",
+  burger: "/menu/burger-zinger.jpg",
+  burgers: "/menu/burger-zinger.jpg",
+  pizza: "/menu/pizza-fajita.jpg",
+  "regular pizza": "/menu/pizza-fajita.jpg",
+  "special pizza": "/menu/pizza-crown.jpg",
+  shawarma: "/menu/shawarma.jpg",
+  "paratha roll": "/menu/paratha-roll.jpg",
+  pasta: "/menu/pasta.jpg",
+  "fries & snacks": "/menu/fries-loaded.jpg",
+  beverages: "/menu/beverages.jpg",
   karahi: "/categories/karahi.jpg",
   bbq: "/categories/bbq.jpg",
   chai: "/categories/chai.jpg",
   desserts: "/categories/desserts.jpg",
 };
 
-function getCategoryImage(category: string): string {
-  return CATEGORY_IMAGE_MAP[category.trim().toLowerCase()] ?? "/categories/all.jpg";
+function getCategoryImage(category: string, itemName = "", isDeal = false): string {
+  const cat = category.trim().toLowerCase();
+  const name = itemName.trim().toLowerCase();
+  const text = `${cat} ${name}`;
+
+  if (isDeal || cat.includes("deal")) {
+    if (cat.includes("birthday") || cat.includes("family")) {
+      return "/menu/deal-family-birthday.jpg";
+    }
+    if (
+      cat.includes("double") ||
+      cat.includes("triple") ||
+      cat.includes("bumper") ||
+      cat.includes("midnight")
+    ) {
+      return "/menu/deal-multi-pizza.jpg";
+    }
+    if (cat.includes("super") || text.includes("pizza")) {
+      return "/menu/deal-pizza-combo.jpg";
+    }
+    if (text.includes("shawarma")) {
+      return "/menu/deal-shawarma-combo.jpg";
+    }
+    return "/menu/deal-burger-combo.jpg";
+  }
+
+  if (text.includes("malai") && text.includes("pizza")) return "/menu/pizza-malai.jpg";
+  if (text.includes("crown") || text.includes("stuffed") || text.includes("kabab") || cat.includes("special pizza")) {
+    return "/menu/pizza-crown.jpg";
+  }
+  if (text.includes("cheese lover") || text.includes("creamy malai")) return "/menu/pizza-malai.jpg";
+  if (cat.includes("pizza") || name.includes("pizza")) return "/menu/pizza-fajita.jpg";
+  if (text.includes("shawarma")) return "/menu/shawarma.jpg";
+  if (text.includes("paratha") || text.includes("roll")) return "/menu/paratha-roll.jpg";
+  if (text.includes("pasta")) return "/menu/pasta.jpg";
+  if (text.includes("wing") || text.includes("nugget")) return "/menu/wings-nuggets.jpg";
+  if (text.includes("fries")) return "/menu/fries-loaded.jpg";
+  if (text.includes("drink") || text.includes("beverage") || text.includes("cola") || text.includes("litre")) {
+    return "/menu/beverages.jpg";
+  }
+  if (text.includes("zinger") || text.includes("burger")) return "/menu/burger-zinger.jpg";
+
+  return CATEGORY_IMAGE_MAP[cat] ?? "/categories/all.jpg";
 }
 
 function getRestaurantLogoImage(categories: string[]): string {
@@ -205,50 +255,19 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   );
   const hasOnlinePayment = hasEasypaisa || hasJazzcash;
 
-  function handlePaymentProofFile(file: File | null) {
+  async function handlePaymentProofFile(file: File | null) {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setErrorMessage("Please upload a valid PNG, JPG, or WebP screenshot.");
-      return;
-    }
     setErrorMessage(null);
-    const reader = new FileReader();
-    reader.onload = () => {
-      const rawUrl = typeof reader.result === "string" ? reader.result : "";
-      if (!rawUrl) return;
-      if (rawUrl.length <= 950_000) {
-        setPaymentProofUrl(rawUrl);
-        return;
-      }
-      // Compress large mobile screenshots cleanly via canvas
-      const img = new window.Image();
-      img.onload = () => {
-        const maxDim = 1080;
-        let w = img.width;
-        let h = img.height;
-        if (w > maxDim || h > maxDim) {
-          const ratio = Math.min(maxDim / w, maxDim / h);
-          w = Math.round(w * ratio);
-          h = Math.round(h * ratio);
-        }
-        const canvas = document.createElement("canvas");
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
-        ctx.drawImage(img, 0, 0, w, h);
-        const compressed = canvas.toDataURL("image/jpeg", 0.78);
-        if (compressed.length <= 1_050_000) {
-          setPaymentProofUrl(compressed);
-        } else {
-          setErrorMessage(
-            "Screenshot is too large even after compression. Please upload a smaller image or enter the TID."
-          );
-        }
-      };
-      img.src = rawUrl;
-    };
-    reader.readAsDataURL(file);
+    try {
+      const { dataUrl } = await compressImageFile(file, "proof");
+      setPaymentProofUrl(dataUrl);
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : "Please upload a valid PNG, JPG, or WebP screenshot."
+      );
+    }
   }
 
   function handleCopyAccount(num: string) {
@@ -394,14 +413,6 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       }
     }
 
-    fetch("/api/customer/addresses", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { addresses?: SavedCustomerAddress[] } | null) => {
-        if (!active || !data?.addresses) return;
-        setSavedAddresses(data.addresses);
-      })
-      .catch(() => {});
-
     fetch("/api/customer/me", { cache: "no-store" })
       .then((res) => res.json())
       .then((data: {
@@ -418,6 +429,15 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
         setCustomerPhone((prev) => prev || data.customer!.phone);
         setDeliveryAddress((prev) => prev || data.customer!.defaultAddress || "");
         setReviewName((prev) => prev || data.customer!.name);
+
+        // Fetch saved addresses only when the customer is actually logged in
+        fetch("/api/customer/addresses", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((addrData: { addresses?: SavedCustomerAddress[] } | null) => {
+            if (!active || !addrData?.addresses) return;
+            setSavedAddresses(addrData.addresses);
+          })
+          .catch(() => {});
       })
       .catch(() => {
         if (active) setAuthChecked(true);
@@ -2221,7 +2241,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                         {/* Top on mobile / Right on desktop: Item Photo + Floating + / Qty Button */}
                         <div className="relative h-28 w-full shrink-0 overflow-hidden rounded-xl bg-[#F7F7F7] sm:h-24 sm:w-24">
                           <Image
-                            src={item.imageUrl ?? getCategoryImage(item.category)}
+                            src={item.imageUrl ?? getCategoryImage(item.category, item.name, item.isDeal)}
                             alt={item.name}
                             width={120}
                             height={120}
@@ -2842,7 +2862,11 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               <Image
                 src={
                   selectedProduct.imageUrl ??
-                  getCategoryImage(selectedProduct.category)
+                  getCategoryImage(
+                    selectedProduct.category,
+                    selectedProduct.name,
+                    selectedProduct.isDeal
+                  )
                 }
                 alt={selectedProduct.name}
                 fill

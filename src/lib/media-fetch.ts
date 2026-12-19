@@ -32,8 +32,6 @@ function decodeDataUrl(dataUrl: string): CachedMedia | null {
   };
 }
 
-const CHUNK_SIZE = 48_000;
-
 export async function fetchMediaFromDb(
   cacheKey: string,
   table: "restaurants" | "menu_items" | "home_banners" | "orders",
@@ -47,51 +45,33 @@ export async function fetchMediaFromDb(
     return { media: cached };
   }
 
-  const lenRes = await query<{ len: number | null; prefix: string | null }>(
-    `SELECT length(${column})::int AS len, substr(${column}, 1, 200) AS prefix
+  // Single-roundtrip fetch (avoids 6x parallel chunk queries on cold serverless starts)
+  const res = await query<{ val: string | null }>(
+    `SELECT ${column} AS val
      FROM ${table}
      WHERE ${whereCol} = $1
      LIMIT 1`,
     [whereVal]
   );
 
-  const meta = lenRes.rows[0];
-  if (!meta || !meta.len || !meta.prefix) {
+  const val = res.rows[0]?.val;
+  if (!val) {
     return null;
   }
 
-  if (!meta.prefix.startsWith("data:")) {
-    return { redirectUrl: meta.prefix };
+  if (!val.startsWith("data:")) {
+    return { redirectUrl: val };
   }
 
-  let fullDataUrl = "";
-  if (meta.len <= CHUNK_SIZE) {
-    const res = await query<{ val: string | null }>(
-      `SELECT ${column} AS val FROM ${table} WHERE ${whereCol} = $1 LIMIT 1`,
-      [whereVal]
-    );
-    fullDataUrl = res.rows[0]?.val ?? "";
-  } else {
-    const offsets: number[] = [];
-    for (let pos = 1; pos <= meta.len; pos += CHUNK_SIZE) {
-      offsets.push(pos);
-    }
-    const chunks = await Promise.all(
-      offsets.map((pos) =>
-        query<{ chunk: string | null }>(
-          `SELECT substr(${column}, $2, $3) AS chunk FROM ${table} WHERE ${whereCol} = $1 LIMIT 1`,
-          [whereVal, pos, CHUNK_SIZE]
-        ).then((r) => r.rows[0]?.chunk ?? "")
-      )
-    );
-    fullDataUrl = chunks.join("");
-  }
-
-  const decoded = decodeDataUrl(fullDataUrl);
+  const decoded = decodeDataUrl(val);
   if (!decoded) {
     return null;
   }
 
+  if (cache.size >= 150) {
+    const firstKey = cache.keys().next().value;
+    if (firstKey) cache.delete(firstKey);
+  }
   cache.set(cacheKey, decoded);
   return { media: decoded };
 }

@@ -571,33 +571,32 @@ export async function getRestaurantBySlugLive(
           SELECT JSON_AGG(m_row ORDER BY m_row.is_deal DESC, m_row.category ASC, m_row.name ASC)
           FROM (
             SELECT
-              id,
-              name,
-              category,
-              price_pkr,
-              description,
+              mi.id,
+              mi.name,
+              mi.category,
+              mi.price_pkr,
+              mi.description,
               CASE
-                WHEN image_url IS NULL OR image_url = '' THEN NULL
-                WHEN image_url LIKE 'data:%' THEN '/api/media/menu/' || id::text
-                ELSE image_url
+                WHEN mi.image_url IS NULL OR mi.image_url = '' THEN NULL
+                WHEN mi.image_url LIKE 'data:%' THEN '/api/media/menu/' || mi.id::text
+                ELSE mi.image_url
               END AS image_url,
-              is_deal,
-              variants_config,
-              addons_config,
-              is_available,
-              COALESCE(
-                (
-                  SELECT SUM(oi.quantity)::int
-                  FROM order_items oi
-                  INNER JOIN orders o ON o.id = oi.order_id
-                  WHERE oi.menu_item_id = menu_items.id
-                    AND o.status <> 'cancelled'
-                    AND o.created_at >= NOW() - INTERVAL '60 days'
-                ),
-                0
-              ) AS order_count
-            FROM menu_items
-            WHERE restaurant_id = r.id AND is_available = TRUE
+              mi.is_deal,
+              mi.variants_config,
+              mi.addons_config,
+              mi.is_available,
+              COALESCE(oc.qty, 0)::int AS order_count
+            FROM menu_items mi
+            LEFT JOIN (
+              SELECT oi.menu_item_id, SUM(oi.quantity)::int AS qty
+              FROM order_items oi
+              INNER JOIN orders o ON o.id = oi.order_id
+              WHERE o.restaurant_id = r.id
+                AND o.status <> 'cancelled'
+                AND o.created_at >= NOW() - INTERVAL '60 days'
+              GROUP BY oi.menu_item_id
+            ) oc ON oc.menu_item_id = mi.id
+            WHERE mi.restaurant_id = r.id AND mi.is_available = TRUE
           ) AS m_row
         ),
         '[]'::json

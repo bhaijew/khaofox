@@ -53,7 +53,10 @@ function PresenceHeartbeat() {
       }
     };
 
-    void sendHeartbeat();
+    // Defer first heartbeat slightly so it never competes with critical initial page assets
+    const initialTimer = window.setTimeout(() => {
+      void sendHeartbeat();
+    }, 3_000);
 
     const handleVisible = () => {
       if (document.visibilityState === "visible") {
@@ -68,6 +71,7 @@ function PresenceHeartbeat() {
     }, 25_000);
 
     return () => {
+      window.clearTimeout(initialTimer);
       document.removeEventListener("visibilitychange", handleVisible);
       window.removeEventListener("focus", handleVisible);
       window.clearInterval(timer);

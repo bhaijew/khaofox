@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { ImagePlus, Plus, Sparkles, Trash2 } from "lucide-react";
+import { compressImageFile } from "@/lib/image-compress";
 
 interface AdminBannerItem {
   id: string;
@@ -63,25 +64,18 @@ export function AdminBannersManager() {
     };
   }, []);
 
-  function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-      setError("Please upload a PNG, JPG, or WebP image.");
-      return;
+    setError(null);
+    try {
+      const { dataUrl } = await compressImageFile(file, "banner");
+      setImageUrl(dataUrl);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not compress banner image."
+      );
     }
-    if (file.size > 750 * 1024) {
-      setError("Banner image must be smaller than 750 KB.");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setImageUrl(reader.result);
-        setError(null);
-      }
-    };
-    reader.readAsDataURL(file);
   }
 
   async function handleCreate(e: React.FormEvent) {

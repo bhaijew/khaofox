@@ -43,6 +43,11 @@ import {
 } from "lucide-react";
 import type { PartnerCategory } from "@/app/api/partner/categories/route";
 import type { PartnerCoupon } from "@/app/api/partner/coupons/route";
+import {
+  compressImageFile,
+  formatKbLabel,
+  type ImageCompressionPreset,
+} from "@/lib/image-compress";
 import type { PartnerDeletionRequest } from "@/app/api/partner/delete-request/route";
 import type { PartnerMenuItem } from "@/app/api/partner/menu/route";
 import type {
@@ -306,62 +311,16 @@ const PRESET_CATEGORIES = [
   "Deals",
 ] as const;
 
-function readImageAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-      reject(new Error("Please upload a PNG, JPG, or WebP image."));
-      return;
-    }
-    if (file.size > 6 * 1024 * 1024) {
-      reject(new Error("Image must be smaller than 6 MB."));
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const rawUrl = typeof reader.result === "string" ? reader.result : "";
-      if (!rawUrl) {
-        reject(new Error("Failed to read image."));
-        return;
-      }
-      // Fast-path small already-optimized images (<110 KB)
-      if (file.size <= 110 * 1024) {
-        resolve(rawUrl);
-        return;
-      }
-      // Auto-compress larger dish/logo/banner photos (~60-120 KB) for 8x faster saves!
-      const img = new window.Image();
-      img.onload = () => {
-        const maxDim = 900;
-        let w = img.width;
-        let h = img.height;
-        if (w > maxDim || h > maxDim) {
-          const ratio = Math.min(maxDim / w, maxDim / h);
-          w = Math.round(w * ratio);
-          h = Math.round(h * ratio);
-        }
-        const canvas = document.createElement("canvas");
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          resolve(rawUrl);
-          return;
-        }
-        ctx.drawImage(img, 0, 0, w, h);
-        const outMime = file.type === "image/png" ? "image/webp" : "image/jpeg";
-        const compressed = canvas.toDataURL(outMime, 0.78);
-        if (compressed.length <= 1_050_000) {
-          resolve(compressed);
-        } else {
-          resolve(canvas.toDataURL("image/jpeg", 0.65));
-        }
-      };
-      img.onerror = () => resolve(rawUrl);
-      img.src = rawUrl;
-    };
-    reader.onerror = () => reject(new Error("Failed to read image."));
-    reader.readAsDataURL(file);
-  });
+async function readImageAsDataUrl(
+  file: File,
+  preset: ImageCompressionPreset = "menu"
+): Promise<{ dataUrl: string; summary: string }> {
+  const result = await compressImageFile(file, preset);
+  const saved =
+    result.compressedBytes < result.originalBytes
+      ? `Auto-compressed: ${formatKbLabel(result.originalBytes)} → ${formatKbLabel(result.compressedBytes)}`
+      : `Optimized: ${formatKbLabel(result.compressedBytes)}`;
+  return { dataUrl: result.dataUrl, summary: saved };
 }
 
 function playNewOrderChime() {
@@ -1167,9 +1126,11 @@ export function PartnerDashboard({
     const file = e.target.files?.[0];
     if (!file) return;
     setProfileError(null);
+    setProfileNotice(null);
     try {
-      const url = await readImageAsDataUrl(file);
-      setLogoUrl(url);
+      const { dataUrl, summary } = await readImageAsDataUrl(file, "logo");
+      setLogoUrl(dataUrl);
+      setProfileNotice(`Logo ready (${summary}) — click Save Settings to publish.`);
     } catch (err) {
       setProfileError(err instanceof Error ? err.message : "Invalid image.");
     }
@@ -1179,9 +1140,11 @@ export function PartnerDashboard({
     const file = e.target.files?.[0];
     if (!file) return;
     setProfileError(null);
+    setProfileNotice(null);
     try {
-      const url = await readImageAsDataUrl(file);
-      setBannerUrl(url);
+      const { dataUrl, summary } = await readImageAsDataUrl(file, "banner");
+      setBannerUrl(dataUrl);
+      setProfileNotice(`Cover Banner ready (${summary}) — click Save Settings to publish.`);
     } catch (err) {
       setProfileError(err instanceof Error ? err.message : "Invalid image.");
     }
@@ -3160,7 +3123,7 @@ export function PartnerDashboard({
                         Click to upload Logo
                       </span>
                       <span className="mt-0.5 text-[11px] text-zinc-500">
-                        PNG, JPG or WebP (max 750KB)
+                        Auto-compressed • PNG, JPG, WebP (up to 15MB)
                       </span>
                     </>
                   )}
@@ -3204,7 +3167,7 @@ export function PartnerDashboard({
                         Click to upload Cover Banner
                       </span>
                       <span className="mt-0.5 text-[11px] text-zinc-500">
-                        PNG, JPG or WebP (max 750KB)
+                        Auto-compressed • PNG, JPG, WebP (up to 15MB)
                       </span>
                     </>
                   )}
@@ -4224,7 +4187,7 @@ export function PartnerDashboard({
                           {dishImageUrl ? "Change dish photo" : "Upload dish photo"}
                         </p>
                         <p className="text-[11px] text-zinc-400">
-                          PNG, JPG up to 750KB
+                          Auto-compressed • PNG, JPG, WebP
                         </p>
                       </div>
                       <input
@@ -4235,7 +4198,8 @@ export function PartnerDashboard({
                           if (!file) return;
                           setMenuError(null);
                           try {
-                            setDishImageUrl(await readImageAsDataUrl(file));
+                            const { dataUrl } = await readImageAsDataUrl(file, "menu");
+                            setDishImageUrl(dataUrl);
                           } catch (err) {
                             setMenuError(
                               err instanceof Error ? err.message : "Invalid photo."
@@ -4394,7 +4358,8 @@ export function PartnerDashboard({
                               const file = e.target.files?.[0];
                               if (!file) return;
                               try {
-                                setEditImageUrl(await readImageAsDataUrl(file));
+                                const { dataUrl } = await readImageAsDataUrl(file, "menu");
+                                setEditImageUrl(dataUrl);
                               } catch (err) {
                                 setMenuError(
                                   err instanceof Error
@@ -4679,7 +4644,7 @@ export function PartnerDashboard({
                           {dealImageUrl ? "Change deal photo" : "Upload deal photo"}
                         </p>
                         <p className="text-[11px] text-zinc-400">
-                          PNG, JPG up to 750KB
+                          Auto-compressed • PNG, JPG, WebP
                         </p>
                       </div>
                       <input
@@ -4690,7 +4655,8 @@ export function PartnerDashboard({
                           if (!file) return;
                           setDealError(null);
                           try {
-                            setDealImageUrl(await readImageAsDataUrl(file));
+                            const { dataUrl } = await readImageAsDataUrl(file, "menu");
+                            setDealImageUrl(dataUrl);
                           } catch (err) {
                             setDealError(
                               err instanceof Error ? err.message : "Invalid photo."
