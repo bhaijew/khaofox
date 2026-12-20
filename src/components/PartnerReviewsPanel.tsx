@@ -51,7 +51,10 @@ export function PartnerReviewsPanel({
   }, []);
 
   useEffect(() => {
-    void loadReviews();
+    const id = window.setTimeout(() => {
+      void loadReviews();
+    }, 0);
+    return () => window.clearTimeout(id);
   }, [loadReviews]);
 
   async function saveReply(reviewId: string, reply: string | null) {
@@ -154,29 +157,29 @@ export function PartnerReviewsPanel({
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4 text-center shadow-2xs">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        <div className="rounded-[5px] border border-zinc-200 bg-white p-2.5 text-center shadow-2xs sm:p-4">
+          <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-zinc-400 sm:text-[11px]">
             Avg Rating
           </p>
-          <p className="mt-1 flex items-center justify-center gap-1 text-2xl font-black text-zinc-900">
-            <Star className="h-5 w-5 fill-amber-400 text-amber-400" />
+          <p className="mt-1 flex items-center justify-center gap-1 text-lg font-black text-zinc-900 sm:text-2xl">
+            <Star className="h-4 w-4 fill-amber-400 text-amber-400 sm:h-5 sm:w-5" />
             {avgRating}
           </p>
         </div>
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4 text-center shadow-2xs">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+        <div className="rounded-[5px] border border-zinc-200 bg-white p-2.5 text-center shadow-2xs sm:p-4">
+          <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-zinc-400 sm:text-[11px]">
             Needs Reply
           </p>
-          <p className="mt-1 text-2xl font-black text-[#E11D48]">
+          <p className="mt-1 text-lg font-black text-[#E11D48] sm:text-2xl">
             {unrepliedCount}
           </p>
         </div>
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4 text-center shadow-2xs">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+        <div className="rounded-[5px] border border-zinc-200 bg-white p-2.5 text-center shadow-2xs sm:p-4">
+          <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-zinc-400 sm:text-[11px]">
             Replied
           </p>
-          <p className="mt-1 text-2xl font-black text-emerald-600">
+          <p className="mt-1 text-lg font-black text-emerald-600 sm:text-2xl">
             {repliedCount}
           </p>
         </div>

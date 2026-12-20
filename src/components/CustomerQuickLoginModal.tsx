@@ -68,16 +68,17 @@ export function CustomerQuickLoginModal({
         }
       })
       .catch(() => {});
-    if (typeof window !== "undefined") {
+    void Promise.resolve().then(() => {
+      if (!active || typeof window === "undefined") return;
       const urlRef = new URLSearchParams(window.location.search).get("ref");
-      if (urlRef && !waReferralCode) {
-        setWaReferralCode(urlRef.trim().toUpperCase());
+      if (urlRef) {
+        setWaReferralCode((prev) => prev || urlRef.trim().toUpperCase());
       }
-    }
+    });
     return () => {
       active = false;
     };
-  }, [open, waReferralCode]);
+  }, [open]);
 
   if (!open) return null;
 

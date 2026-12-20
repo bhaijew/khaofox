@@ -41,13 +41,20 @@ export function OrderStatusPushButton({
   >("idle");
 
   useEffect(() => {
-    if (typeof window === "undefined" || !("Notification" in window)) {
-      setStatus("unsupported");
-      return;
-    }
-    if (Notification.permission === "denied") {
-      setStatus("denied");
-    }
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      if (typeof window === "undefined" || !("Notification" in window)) {
+        setStatus("unsupported");
+        return;
+      }
+      if (Notification.permission === "denied") {
+        setStatus("denied");
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function handleEnablePush() {
@@ -355,9 +362,11 @@ export function CustomerReferralPanel() {
   }
 
   function handleWhatsAppShare(code: string) {
-    const shareUrl = `https://khaofox.vercel.app/?ref=${encodeURIComponent(
-      code
-    )}`;
+    const origin =
+      typeof window !== "undefined" && window.location.origin
+        ? window.location.origin
+        : "https://khaofox.vercel.app";
+    const shareUrl = `${origin}/?ref=${encodeURIComponent(code)}`;
     const text = encodeURIComponent(
       `Order fresh food on Khaofox! Sign up using my referral code *${code}* to unlock Rs. 150 OFF your first order: ${shareUrl}`
     );

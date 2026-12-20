@@ -64,10 +64,16 @@ export function FooterInstallAppButton() {
   const [installed, setInstalled] = useState(false);
 
   useEffect(() => {
-    setInstalled(isStandaloneMode());
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) setInstalled(isStandaloneMode());
+    });
     const onInstalled = () => setInstalled(true);
     window.addEventListener("appinstalled", onInstalled);
-    return () => window.removeEventListener("appinstalled", onInstalled);
+    return () => {
+      active = false;
+      window.removeEventListener("appinstalled", onInstalled);
+    };
   }, []);
 
   if (installed) {

@@ -639,13 +639,13 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
         />
       )}
 
-      {/* Left Sidebar (Slider Drawer on Mobile, Fixed on Desktop) */}
+      {/* Left Sidebar (Scrollable Slider Drawer on Mobile, Fixed on Desktop) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col justify-between border-r border-zinc-200 bg-white transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex h-dvh w-64 flex-col overflow-hidden border-r border-zinc-200 bg-white transition-transform duration-200 lg:sticky lg:top-0 lg:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div>
+        <div className="shrink-0">
           <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
             <Link href="/" className="flex items-center">
               <Image
@@ -667,7 +667,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
             </button>
           </div>
 
-          <div className="border-b border-zinc-100 px-5 py-3.5">
+          <div className="border-b border-zinc-100 px-5 py-3">
             <span className="inline-flex items-center gap-1 rounded-full bg-zinc-900 px-2.5 py-0.5 text-[11px] font-bold text-white">
               <ShieldCheck className="h-3.5 w-3.5 text-[#FF4D94]" />
               Super Admin
@@ -676,8 +676,12 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
               {session.email}
             </p>
           </div>
+        </div>
 
-          <nav className="space-y-1 p-3" aria-label="Super Admin Navigation">
+        <nav
+          className="no-scrollbar flex-1 space-y-1 overflow-y-auto p-3"
+          aria-label="Super Admin Navigation"
+        >
             <button
               type="button"
               onClick={() => {
@@ -882,9 +886,8 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
               <span>View Marketplace</span>
             </Link>
           </nav>
-        </div>
 
-        <div className="border-t border-zinc-100 p-3">
+        <div className="shrink-0 border-t border-zinc-100 bg-white p-3">
           <button
             type="button"
             onClick={handleLogout}
@@ -898,66 +901,133 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 bg-white px-4 py-3 lg:px-8">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-20 border-b border-zinc-200 bg-white px-3 py-2.5 sm:px-4 sm:py-3 lg:px-8">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                aria-label="Open sidebar"
+                className="shrink-0 rounded-[5px] border border-zinc-200 p-2 text-zinc-700 hover:bg-zinc-50 lg:hidden"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+              <h1 className="truncate text-sm font-extrabold text-zinc-900 sm:text-lg">
+                {activeTab === "verification"
+                  ? "New Restaurant Verification"
+                  : activeTab === "restaurants"
+                  ? "All Restaurants"
+                  : activeTab === "users"
+                  ? "Users & Live Site Visitors"
+                  : activeTab === "subscriptions"
+                  ? "Monthly Subscriptions"
+                  : activeTab === "deletions"
+                  ? "Restaurant Delete Requests"
+                  : activeTab === "banners"
+                  ? "Homepage Flash Banners"
+                  : activeTab === "settings"
+                  ? "Platform Settings"
+                  : "Promotions & Sponsor Ads"}
+              </h1>
+            </div>
+
             <button
               type="button"
-              onClick={() => setSidebarOpen(true)}
-              aria-label="Open sidebar"
-              className="rounded-lg border border-zinc-200 p-2 text-zinc-700 hover:bg-zinc-50 lg:hidden"
+              onClick={() => void handleRefresh()}
+              disabled={loading}
+              aria-label="Refresh admin data"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 sm:hidden"
             >
-              <Menu className="h-5 w-5" />
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             </button>
-            <h1 className="text-base font-extrabold text-zinc-900 sm:text-lg">
-              {activeTab === "verification"
-                ? "New Restaurant Verification"
-                : activeTab === "restaurants"
-                ? "All Restaurants"
-                : activeTab === "users"
-                ? "Users & Live Site Visitors"
-                : activeTab === "subscriptions"
-                ? "Monthly Subscriptions"
-                : activeTab === "deletions"
-                ? "Restaurant Delete Requests"
-                : activeTab === "banners"
-                ? "Homepage Flash Banners"
-                : activeTab === "settings"
-                ? "Platform Settings"
-                : "Promotions & Sponsor Ads"}
-            </h1>
+
+            <div className="hidden flex-wrap items-center gap-2 sm:flex">
+              <button
+                type="button"
+                onClick={() => setActiveTab("users")}
+                title="Real-time visitors currently active on your site"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100"
+              >
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                </span>
+                <span>{liveVisitors.totalOnline} Live Visitors</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAutoRefresh((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                  autoRefresh
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                    : "border-zinc-200 bg-white text-zinc-600"
+                }`}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    autoRefresh ? "animate-pulse bg-emerald-500" : "bg-zinc-400"
+                  }`}
+                />
+                <span>Live 10s</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !soundEnabled;
+                  setSoundEnabled(next);
+                  if (next) playAdminAlertChime();
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                  soundEnabled
+                    ? "border-amber-200 bg-amber-50 text-[#B45309]"
+                    : "border-zinc-200 bg-white text-zinc-500"
+                }`}
+              >
+                {soundEnabled ? (
+                  <Volume2 className="h-3.5 w-3.5" />
+                ) : (
+                  <VolumeX className="h-3.5 w-3.5" />
+                )}
+                <span>{soundEnabled ? "Sound ON" : "Muted"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleRefresh()}
+                disabled={loading}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+                />
+                <span>Refresh</span>
+              </button>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Mobile Compact Status Strip */}
+          <div className="no-scrollbar mt-2 flex items-center gap-1.5 overflow-x-auto sm:hidden">
             <button
               type="button"
               onClick={() => setActiveTab("users")}
-              title="Real-time visitors currently active on your site"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[5px] border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800"
             >
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
-              </span>
-              <span>{liveVisitors.totalOnline} Live Visitors</span>
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              <span>{liveVisitors.totalOnline} Live</span>
             </button>
-
             <button
               type="button"
               onClick={() => setAutoRefresh((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[5px] border px-2.5 py-1 text-[11px] font-semibold ${
                 autoRefresh
                   ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                   : "border-zinc-200 bg-white text-zinc-600"
               }`}
             >
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  autoRefresh ? "animate-pulse bg-emerald-500" : "bg-zinc-400"
-                }`}
-              />
-              <span>Live 10s</span>
+              <span>{autoRefresh ? "Auto 10s" : "Paused"}</span>
             </button>
-
             <button
               type="button"
               onClick={() => {
@@ -965,35 +1035,23 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                 setSoundEnabled(next);
                 if (next) playAdminAlertChime();
               }}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[5px] border px-2.5 py-1 text-[11px] font-semibold ${
                 soundEnabled
                   ? "border-amber-200 bg-amber-50 text-[#B45309]"
                   : "border-zinc-200 bg-white text-zinc-500"
               }`}
             >
               {soundEnabled ? (
-                <Volume2 className="h-3.5 w-3.5" />
+                <Volume2 className="h-3 w-3" />
               ) : (
-                <VolumeX className="h-3.5 w-3.5" />
+                <VolumeX className="h-3 w-3" />
               )}
-              <span>{soundEnabled ? "Sound ON" : "Muted"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void handleRefresh()}
-              disabled={loading}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
-              />
-              <span>Refresh</span>
+              <span>{soundEnabled ? "Sound" : "Muted"}</span>
             </button>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 lg:px-8">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-3 py-4 pb-24 sm:px-4 sm:py-6 lg:px-8 lg:pb-8">
           {newRestaurantToast && (
             <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-bold text-[#B45309]">
               <Bell className="h-4 w-4 text-[#E11D48]" />
@@ -1712,6 +1770,78 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
           )}
         </main>
       </div>
+
+      {/* Mobile Bottom Navigation Bar for Super Admin */}
+      <nav
+        aria-label="Super Admin quick navigation"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-zinc-200 bg-white/95 px-1 py-1.5 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur-md lg:hidden"
+      >
+        <button
+          type="button"
+          onClick={() => setActiveTab("verification")}
+          className={`relative flex flex-col items-center justify-center gap-0.5 rounded-[5px] py-1 text-[10px] font-bold transition ${
+            activeTab === "verification"
+              ? "text-[#E11D48]"
+              : "text-zinc-500 hover:text-zinc-900"
+          }`}
+        >
+          <Clock className="h-4 w-4" />
+          <span>Verify</span>
+          {pendingRestaurantsCount > 0 && (
+            <span className="absolute top-0.5 right-2.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#E11D48] px-1 text-[9px] font-extrabold text-white">
+              {pendingRestaurantsCount}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("restaurants")}
+          className={`flex flex-col items-center justify-center gap-0.5 rounded-[5px] py-1 text-[10px] font-bold transition ${
+            activeTab === "restaurants"
+              ? "text-[#E11D48]"
+              : "text-zinc-500 hover:text-zinc-900"
+          }`}
+        >
+          <Store className="h-4 w-4" />
+          <span>Shops</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("users")}
+          className={`flex flex-col items-center justify-center gap-0.5 rounded-[5px] py-1 text-[10px] font-bold transition ${
+            activeTab === "users"
+              ? "text-[#E11D48]"
+              : "text-zinc-500 hover:text-zinc-900"
+          }`}
+        >
+          <Users className="h-4 w-4" />
+          <span>Users</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("banners")}
+          className={`flex flex-col items-center justify-center gap-0.5 rounded-[5px] py-1 text-[10px] font-bold transition ${
+            activeTab === "banners"
+              ? "text-[#E11D48]"
+              : "text-zinc-500 hover:text-zinc-900"
+          }`}
+        >
+          <Sparkles className="h-4 w-4" />
+          <span>Banners</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSidebarOpen(true)}
+          className="flex flex-col items-center justify-center gap-0.5 rounded-[5px] py-1 text-[10px] font-bold text-zinc-500 transition hover:text-zinc-900"
+        >
+          <Menu className="h-4 w-4" />
+          <span>More</span>
+        </button>
+      </nav>
     </div>
   );
 }

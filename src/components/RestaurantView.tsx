@@ -14,13 +14,11 @@ import {
   Bike,
   CalendarClock,
   CheckCircle2,
-  ChevronLeft,
   ChevronRight,
   Clock,
   Copy,
   CreditCard,
   Flame,
-  Info,
   LocateFixed,
   Lock,
   MapPin,
@@ -386,7 +384,8 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
 
   useEffect(() => {
     let active = true;
-    if (typeof window !== "undefined") {
+    void Promise.resolve().then(() => {
+      if (!active || typeof window === "undefined") return;
       try {
         const rawLive = window.localStorage.getItem("khaofox_live_location");
         if (rawLive) {
@@ -415,7 +414,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       } catch {
         // Ignore storage errors
       }
-    }
+    });
 
     fetch("/api/customer/me", { cache: "no-store" })
       .then((res) => res.json())
@@ -594,7 +593,6 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       document.removeEventListener("visibilitychange", handleVisibility);
       window.clearInterval(menuTimer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurant.slug]);
 
   // Keep effective open/closed synced with wall clock every 2s when Auto-Schedule is ON

@@ -689,12 +689,13 @@ export function ZeelemaHome({
       })
       .catch(() => {});
 
-    if (typeof window !== "undefined") {
+    void Promise.resolve().then(() => {
+      if (!active || typeof window === "undefined") return;
       const refParam = new URLSearchParams(window.location.search).get("ref");
       if (refParam) {
         setAuthReferralCode(refParam.trim().toUpperCase());
       }
-    }
+    });
 
     fetch("/api/customer/me", { cache: "no-store" })
       .then((res) => res.json())
@@ -839,7 +840,13 @@ export function ZeelemaHome({
   const t = COPY[lang];
 
   useEffect(() => {
-    setRestaurants(initialRestaurants);
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) setRestaurants(initialRestaurants);
+    });
+    return () => {
+      active = false;
+    };
   }, [initialRestaurants]);
 
   // Real-time restaurant Open/Close & Timings sync (SSE + visibility fallback — zero page refresh!)

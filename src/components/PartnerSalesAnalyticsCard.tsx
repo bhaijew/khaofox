@@ -13,20 +13,30 @@ export function PartnerSalesAnalyticsCard() {
   useEffect(() => {
     if (!open) return;
     let active = true;
-    setLoading(true);
-    fetch(`/api/partner/analytics?range=${range}`, { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json: { analytics?: PartnerAnalyticsData } | null) => {
+    const load = async () => {
+      setLoading(true);
+      try {
+        const res = await fetch(`/api/partner/analytics?range=${range}`, {
+          cache: "no-store",
+        });
+        const json = res.ok
+          ? ((await res.json()) as { analytics?: PartnerAnalyticsData })
+          : null;
         if (active && json?.analytics) {
           setData(json.analytics);
         }
-      })
-      .catch(() => {})
-      .finally(() => {
+      } catch {
+        // Ignore transient errors
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    };
+    const id = window.setTimeout(() => {
+      void load();
+    }, 0);
     return () => {
       active = false;
+      window.clearTimeout(id);
     };
   }, [range, open]);
 
@@ -56,7 +66,7 @@ export function PartnerSalesAnalyticsCard() {
         <button
           type="button"
           onClick={() => setOpen((p) => !p)}
-          className="rounded-[5px] border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-bold text-zinc-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700"
+          className="w-full rounded-[5px] border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-bold text-zinc-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 sm:w-auto"
         >
           {open ? "Hide Analytics" : "View Analytics"}
         </button>
