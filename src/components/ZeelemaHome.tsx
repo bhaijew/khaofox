@@ -29,6 +29,7 @@ import {
   X,
 } from "lucide-react";
 import type { CustomerPastOrder } from "@/app/api/customer/me/route";
+import { CustomerCravingNotifier } from "@/components/CustomerCravingNotifier";
 import { HomeBannerSlider } from "@/components/HomeBannerSlider";
 import { FooterInstallAppButton } from "@/components/PwaInstallPrompt";
 import type {
@@ -1652,6 +1653,13 @@ export function ZeelemaHome({
           })}
         </div>
       </section>
+
+      {/* Real-Time Customer Welcome ("Let's Order!") & 24h Location Craving Alert */}
+      <CustomerCravingNotifier
+        isLoggedIn={Boolean(customerUser)}
+        selectedArea={selectedArea}
+        onSelectArea={(slug) => setSelectedArea(slug)}
+      />
 
       {/* Admin-Managed Flash Deals / Promotional Home Banner Slider */}
       <HomeBannerSlider

@@ -92,6 +92,20 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
     | "settings"
   >("verification");
   const [referralEnabled, setReferralEnabled] = useState<boolean>(true);
+  const [engagementEngineEnabled, setEngagementEngineEnabled] =
+    useState<boolean>(true);
+  const [engagementWhatsappEnabled, setEngagementWhatsappEnabled] =
+    useState<boolean>(true);
+  const [engagementStats, setEngagementStats] = useState<{
+    sentLast24h: number;
+    pushSubscribers: number;
+    noOrderCustomers: number;
+    totalCustomers: number;
+    vapidConfigured: boolean;
+    openAreas: Array<{ slug: string; areaName: string; openCount: number }>;
+  } | null>(null);
+  const [runningEngine, setRunningEngine] = useState(false);
+  const [engineRunMessage, setEngineRunMessage] = useState<string | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsNotice, setSettingsNotice] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -188,11 +202,43 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
 
     fetch("/api/admin/settings", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
-      .then((d: { settings?: { referralEnabled?: boolean } } | null) => {
-        if (active && typeof d?.settings?.referralEnabled === "boolean") {
-          setReferralEnabled(d.settings.referralEnabled);
+      .then(
+        (
+          d: {
+            settings?: {
+              referralEnabled?: boolean;
+              engagementEngineEnabled?: boolean;
+              engagementWhatsappEnabled?: boolean;
+            };
+            engagementStats?: {
+              sentLast24h: number;
+              pushSubscribers: number;
+              noOrderCustomers: number;
+              totalCustomers: number;
+              vapidConfigured: boolean;
+              openAreas: Array<{
+                slug: string;
+                areaName: string;
+                openCount: number;
+              }>;
+            };
+          } | null
+        ) => {
+          if (!active || !d) return;
+          if (typeof d.settings?.referralEnabled === "boolean") {
+            setReferralEnabled(d.settings.referralEnabled);
+          }
+          if (typeof d.settings?.engagementEngineEnabled === "boolean") {
+            setEngagementEngineEnabled(d.settings.engagementEngineEnabled);
+          }
+          if (typeof d.settings?.engagementWhatsappEnabled === "boolean") {
+            setEngagementWhatsappEnabled(d.settings.engagementWhatsappEnabled);
+          }
+          if (d.engagementStats) {
+            setEngagementStats(d.engagementStats);
+          }
         }
-      })
+      )
       .catch(() => {});
 
     return () => {
@@ -405,6 +451,97 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
       setReferralEnabled(prev);
     } finally {
       setSavingSettings(false);
+    }
+  }
+
+  async function handleToggleEngagementSetting(
+    key: "engagementEngineEnabled" | "engagementWhatsappEnabled"
+  ) {
+    const prev =
+      key === "engagementEngineEnabled"
+        ? engagementEngineEnabled
+        : engagementWhatsappEnabled;
+    const next = !prev;
+    if (key === "engagementEngineEnabled") setEngagementEngineEnabled(next);
+    else setEngagementWhatsappEnabled(next);
+    setSavingSettings(true);
+    setSettingsNotice(null);
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ [key]: next }),
+      });
+      if (!res.ok) {
+        if (key === "engagementEngineEnabled") setEngagementEngineEnabled(prev);
+        else setEngagementWhatsappEnabled(prev);
+        return;
+      }
+      setSettingsNotice(
+        key === "engagementEngineEnabled"
+          ? next
+            ? "24-Hour Location Craving Notification Engine is now ACTIVE."
+            : "24-Hour Notification Engine has been paused."
+          : next
+          ? "WhatsApp Craving Nudges are now ENABLED for the daily engine."
+          : "WhatsApp Craving Nudges are now OFF (In-App + Web Push only)."
+      );
+    } catch {
+      if (key === "engagementEngineEnabled") setEngagementEngineEnabled(prev);
+      else setEngagementWhatsappEnabled(prev);
+    } finally {
+      setSavingSettings(false);
+    }
+  }
+
+  async function handleRunEngagementEngineNow() {
+    setRunningEngine(true);
+    setEngineRunMessage(null);
+    try {
+      const res = await fetch("/api/cron/engagement", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ force: true }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        summary?: {
+          skippedReason?: string;
+          evaluatedCustomers: number;
+          sentTotal: number;
+          welcomeSent: number;
+          dailyCravingSent: number;
+          pushDelivered: number;
+          whatsappDelivered: number;
+        };
+      };
+      if (!res.ok || !data.summary) {
+        setEngineRunMessage(data.error ?? "Failed to run notification engine.");
+        return;
+      }
+      const s = data.summary;
+      if (s.skippedReason) {
+        setEngineRunMessage(s.skippedReason);
+      } else {
+        setEngineRunMessage(
+          `Engine run complete: ${s.sentTotal} notified (${s.welcomeSent} new no-order, ${s.dailyCravingSent} daily craving) • Push: ${s.pushDelivered} • WhatsApp: ${s.whatsappDelivered}`
+        );
+      }
+      // Refresh live stats
+      const statsRes = await fetch("/api/admin/settings", { cache: "no-store" });
+      if (statsRes.ok) {
+        const refreshed = (await statsRes.json()) as {
+          engagementStats?: typeof engagementStats;
+        };
+        if (refreshed.engagementStats) {
+          setEngagementStats(refreshed.engagementStats);
+        }
+      }
+    } catch {
+      setEngineRunMessage("Network error while running notification engine.");
+    } finally {
+      setRunningEngine(false);
     }
   }
 
@@ -1763,6 +1900,170 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                   <p className="mt-4 flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800">
                     <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                     <span>{settingsNotice}</span>
+                  </p>
+                )}
+              </div>
+
+              {/* Real-Time 24-Hour Location-Aware Craving Notification Engine */}
+              <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs sm:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="max-w-xl space-y-1.5">
+                    <h2 className="flex flex-wrap items-center gap-2 text-base font-extrabold text-zinc-900">
+                      <Bell className="h-5 w-5 text-[#E11D48]" />
+                      <span>24h Real-Time Craving Notification Engine</span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                          engagementEngineEnabled
+                            ? "bg-emerald-100 text-emerald-700"
+                            : "bg-zinc-100 text-zinc-600"
+                        }`}
+                      >
+                        {engagementEngineEnabled ? "ACTIVE" : "PAUSED"}
+                      </span>
+                    </h2>
+                    <p className="text-xs leading-relaxed text-zinc-600">
+                      Automatically sends catchy, location-aware{" "}
+                      <strong>&ldquo;Let&apos;s Order!&rdquo;</strong> nudges to
+                      new customers with 0 orders and rotating{" "}
+                      <strong>24-hour daily craving alerts</strong> whenever
+                      restaurants in their area (Dhok Amb, Sohawa, Gujar Khan)
+                      are <strong>OPEN</strong>. Runs automatically every day at
+                      7:00 PM PKT + real-time when logged-in customers visit.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={engagementEngineEnabled}
+                    aria-label="Toggle 24h Notification Engine"
+                    disabled={savingSettings}
+                    onClick={() =>
+                      void handleToggleEngagementSetting(
+                        "engagementEngineEnabled"
+                      )
+                    }
+                    className={`relative mt-1 inline-flex h-7 w-13 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:opacity-50 ${
+                      engagementEngineEnabled ? "bg-emerald-600" : "bg-zinc-300"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition-transform ${
+                        engagementEngineEnabled
+                          ? "translate-x-7"
+                          : "translate-x-1"
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Live Engine Stats */}
+                {engagementStats && (
+                  <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                      <p className="text-[11px] font-semibold text-zinc-500">
+                        0-Order Signups
+                      </p>
+                      <p className="mt-0.5 text-lg font-extrabold text-[#E11D48]">
+                        {engagementStats.noOrderCustomers}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                      <p className="text-[11px] font-semibold text-zinc-500">
+                        Sent (Last 24h)
+                      </p>
+                      <p className="mt-0.5 text-lg font-extrabold text-emerald-700">
+                        {engagementStats.sentLast24h}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                      <p className="text-[11px] font-semibold text-zinc-500">
+                        Push Devices
+                      </p>
+                      <p className="mt-0.5 text-lg font-extrabold text-zinc-900">
+                        {engagementStats.pushSubscribers}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                      <p className="text-[11px] font-semibold text-zinc-500">
+                        Open Areas Now
+                      </p>
+                      <p className="mt-0.5 truncate text-xs font-extrabold text-zinc-900">
+                        {engagementStats.openAreas.length > 0
+                          ? engagementStats.openAreas
+                              .map((a) => `${a.areaName} (${a.openCount})`)
+                              .join(", ")
+                          : "None open"}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* WhatsApp Delivery Toggle */}
+                <div className="mt-4 flex items-center justify-between gap-4 rounded-xl border border-zinc-200/80 bg-zinc-50/70 px-4 py-3">
+                  <div>
+                    <p className="text-xs font-extrabold text-zinc-900">
+                      Also Send on WhatsApp (1x / 24h Max)
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-zinc-500">
+                      Sends personalized craving reminder + direct order link on
+                      customer&apos;s WhatsApp alongside In-App &amp; Web Push.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={engagementWhatsappEnabled}
+                    aria-label="Toggle WhatsApp Craving Notifications"
+                    disabled={savingSettings}
+                    onClick={() =>
+                      void handleToggleEngagementSetting(
+                        "engagementWhatsappEnabled"
+                      )
+                    }
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:opacity-50 ${
+                      engagementWhatsappEnabled
+                        ? "bg-emerald-600"
+                        : "bg-zinc-300"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
+                        engagementWhatsappEnabled
+                          ? "translate-x-6"
+                          : "translate-x-1"
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Manual Run Button */}
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    disabled={runningEngine}
+                    onClick={() => void handleRunEngagementEngineNow()}
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#E11D48] px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                  >
+                    <Bell className="h-3.5 w-3.5" />
+                    <span>
+                      {runningEngine
+                        ? "Sending Notifications..."
+                        : "Run Notification Engine Now"}
+                    </span>
+                  </button>
+
+                  {engagementStats && !engagementStats.vapidConfigured && (
+                    <span className="text-[11px] font-medium text-amber-700">
+                      Tip: Add VAPID keys in Vercel env for background lockscreen
+                      PWA Push (In-App + WhatsApp already active).
+                    </span>
+                  )}
+                </div>
+
+                {engineRunMessage && (
+                  <p className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-zinc-800">
+                    {engineRunMessage}
                   </p>
                 )}
               </div>

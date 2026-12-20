@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCustomerSession } from "@/lib/customer-auth";
 import { query } from "@/lib/db";
+import { normalizeAreaSlug } from "@/lib/engagement-engine";
 import { getPublicVapidKey } from "@/lib/push";
 import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
 
@@ -51,6 +52,7 @@ export async function POST(request: Request) {
 
   let body: {
     orderCode?: unknown;
+    areaSlug?: unknown;
     subscription?: {
       endpoint?: unknown;
       keys?: { p256dh?: unknown; auth?: unknown };
@@ -102,24 +104,35 @@ export async function POST(request: Request) {
       }
     }
 
+    const areaSlug =
+      typeof body.areaSlug === "string" ? normalizeAreaSlug(body.areaSlug) : null;
+
     await query(
-      `INSERT INTO push_subscriptions (order_code, customer_id, customer_phone, endpoint, p256dh, auth)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO push_subscriptions (order_code, customer_id, customer_phone, area_slug, endpoint, p256dh, auth)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (endpoint) DO UPDATE
        SET order_code = COALESCE(EXCLUDED.order_code, push_subscriptions.order_code),
            customer_id = EXCLUDED.customer_id,
            customer_phone = EXCLUDED.customer_phone,
+           area_slug = COALESCE(EXCLUDED.area_slug, push_subscriptions.area_slug),
            p256dh = EXCLUDED.p256dh,
            auth = EXCLUDED.auth`,
       [
         verifiedOrderCode,
         session.customerId,
         session.phone,
+        areaSlug,
         endpoint,
         p256dh,
         auth,
       ]
     );
+    if (areaSlug) {
+      await query(
+        `UPDATE customers SET preferred_area_slug = $1 WHERE id = $2`,
+        [areaSlug, session.customerId]
+      ).catch(() => {});
+    }
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json(

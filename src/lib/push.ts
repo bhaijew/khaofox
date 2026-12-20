@@ -119,3 +119,68 @@ export async function sendOrderStatusPush(params: {
     })
   );
 }
+
+export async function sendCustomerPush(params: {
+  customerId: string;
+  customerPhone?: string | null;
+  title: string;
+  body: string;
+  url?: string;
+  tag?: string;
+}): Promise<number> {
+  if (!ensureVapidConfigured()) return 0;
+
+  const phoneLast10 = (params.customerPhone ?? "").replace(/\D/g, "").slice(-10);
+  const subsRes = await query<{
+    id: string;
+    endpoint: string;
+    p256dh: string;
+    auth: string;
+  }>(
+    `SELECT id, endpoint, p256dh, auth
+     FROM push_subscriptions
+     WHERE customer_id = $1
+        OR ($2 <> '' AND RIGHT(REGEXP_REPLACE(customer_phone, '\\D', '', 'g'), 10) = $2)
+     LIMIT 8`,
+    [params.customerId, phoneLast10]
+  );
+
+  if (subsRes.rows.length === 0) return 0;
+
+  const payload = JSON.stringify({
+    title: params.title,
+    body: params.body,
+    icon: "/icons/khaofox-app-192.png",
+    badge: "/icons/khaofox-favicon-32.png",
+    tag: params.tag ?? "khaofox-craving",
+    url: params.url ?? "/",
+  });
+
+  let sentCount = 0;
+  await Promise.allSettled(
+    subsRes.rows.map(async (sub) => {
+      try {
+        await webpush.sendNotification(
+          {
+            endpoint: sub.endpoint,
+            keys: { p256dh: sub.p256dh, auth: sub.auth },
+          },
+          payload
+        );
+        sentCount += 1;
+      } catch (err: unknown) {
+        const statusCode =
+          typeof err === "object" && err !== null && "statusCode" in err
+            ? Number((err as { statusCode?: unknown }).statusCode)
+            : 0;
+        if (statusCode === 404 || statusCode === 410) {
+          await query(`DELETE FROM push_subscriptions WHERE id = $1`, [sub.id]).catch(
+            () => {}
+          );
+        }
+      }
+    })
+  );
+
+  return sentCount;
+}
