@@ -189,13 +189,21 @@ function RestaurantCard({
     restaurant.bannerUrl ??
     restaurant.logoUrl ??
     getRestaurantCoverImage(restaurant.categories);
+  const logoImage = restaurant.logoUrl;
+  const logoInitials = restaurant.name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0] ?? "")
+    .join("")
+    .toUpperCase() || "KF";
 
   return (
     <Link
       href={`/restaurants/${restaurant.areaSlug}/${restaurant.slug}?mode=${fulfillmentMode}`}
       className="group flex h-full flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs transition duration-200 hover:border-rose-200 hover:shadow-md focus:outline-none"
     >
-      {/* Image Container with Floating Rating, Open Badge & Favorite Heart */}
+      {/* Image Container with Floating Rating, Open Badge, Circular Logo & Favorite Heart */}
       <div className="relative h-28 w-full overflow-hidden bg-[#F7F7F7] sm:h-40">
         <Image
           src={coverImage}
@@ -209,12 +217,21 @@ function RestaurantCard({
           className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
         />
 
-        {/* Top-Left Live Open Pill */}
-        {restaurant.isOpen && (
-          <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700 shadow-xs backdrop-blur-xs">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            Open
-          </span>
+        {/* Top-Left Live Open & Ad Pills */}
+        {(restaurant.isOpen || restaurant.isSponsored) && (
+          <div className="absolute top-2 left-2 z-10 flex items-center gap-1">
+            {restaurant.isOpen && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700 shadow-xs backdrop-blur-xs">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Open
+              </span>
+            )}
+            {restaurant.isSponsored && (
+              <span className="rounded-full bg-black/75 px-1.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-xs">
+                Ad
+              </span>
+            )}
+          </div>
         )}
 
         {/* Top-Right Favorite Heart */}
@@ -226,7 +243,7 @@ function RestaurantCard({
             e.stopPropagation();
             setLiked((prev) => !prev);
           }}
-          className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-white/95 text-zinc-700 shadow-xs transition hover:scale-105"
+          className="absolute top-2 right-2 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-white/95 text-zinc-700 shadow-xs transition hover:scale-105"
         >
           <Heart
             className={`h-3.5 w-3.5 ${
@@ -237,7 +254,7 @@ function RestaurantCard({
         </button>
 
         {/* Bottom-Left Rating Pill */}
-        <span className="absolute bottom-2 left-2 inline-flex items-center gap-0.5 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-extrabold text-zinc-900 shadow-xs backdrop-blur-xs sm:text-[11px]">
+        <span className="absolute bottom-2 left-2 z-10 inline-flex items-center gap-0.5 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-extrabold text-zinc-900 shadow-xs backdrop-blur-xs sm:text-[11px]">
           <Star
             className={`h-3 w-3 ${
               restaurant.reviewCount > 0
@@ -251,8 +268,29 @@ function RestaurantCard({
           </span>
         </span>
 
+        {/* Bottom-Right Circular Restaurant Logo */}
+        <div className="absolute right-2 bottom-2 z-10 flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-white shadow-md sm:h-12 sm:w-12">
+          {logoImage ? (
+            <Image
+              src={logoImage}
+              alt={`${restaurant.name} logo`}
+              width={48}
+              height={48}
+              unoptimized={
+                logoImage.startsWith("data:") ||
+                logoImage.startsWith("/api/media/")
+              }
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#E11D48] to-[#9F1239] text-[11px] font-extrabold tracking-tight text-white sm:text-xs">
+              {logoInitials}
+            </span>
+          )}
+        </div>
+
         {!restaurant.isOpen && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/60 px-2 text-center">
+          <div className="absolute inset-0 z-[5] flex flex-col items-center justify-center gap-1 bg-black/60 px-2 pb-4 text-center">
             <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-extrabold text-[#E11D48] shadow-sm sm:px-3 sm:py-1 sm:text-xs">
               Closed Now
             </span>
@@ -260,12 +298,6 @@ function RestaurantCard({
               {formatStoreHours(restaurant.openingTime, restaurant.closingTime)}
             </span>
           </div>
-        )}
-
-        {restaurant.isSponsored && (
-          <span className="absolute right-2 bottom-2 rounded-md bg-black/75 px-1.5 py-0.5 text-[10px] font-bold text-white">
-            Ad
-          </span>
         )}
       </div>
 
