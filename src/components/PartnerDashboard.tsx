@@ -32,6 +32,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  ShieldCheck,
   Sparkles,
   Tag,
   Trash2,
@@ -57,6 +58,7 @@ import type {
 import type { PromotionRequestItem } from "@/app/api/partner/promotions/route";
 import type { SubscriptionRequestItem } from "@/app/api/partner/subscription/route";
 import { LocationPickerMap } from "@/components/LocationPickerMap";
+import { PartnerAccountPanel } from "@/components/PartnerAccountPanel";
 import { PartnerReviewsPanel } from "@/components/PartnerReviewsPanel";
 import { PartnerSalesAnalyticsCard } from "@/components/PartnerSalesAnalyticsCard";
 import { ProductVariantsEditor } from "@/components/ProductVariantsEditor";
@@ -89,6 +91,7 @@ export type PartnerTab =
   | "catalog"
   | "coupons"
   | "menu"
+  | "account"
   | "subscription"
   | "promotions";
 
@@ -160,7 +163,7 @@ function AddonsBuilder({
   }
 
   return (
-    <div className="space-y-3 rounded-[5px] border border-zinc-200 bg-zinc-50/70 p-3.5">
+    <div className="min-w-0 space-y-3 overflow-hidden rounded-[5px] border border-zinc-200 bg-zinc-50/70 p-3 sm:p-3.5">
       <p className="text-xs font-bold text-zinc-800">
         Product Options (Optional)
       </p>
@@ -171,7 +174,7 @@ function AddonsBuilder({
             <span className="block text-[11px] font-bold text-zinc-700">
               {group.label}
             </span>
-            <div className="flex gap-1.5">
+            <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_auto] gap-1.5 sm:grid-cols-[minmax(0,1fr)_5rem_auto]">
               <input
                 type="text"
                 value={draftNames[group.key]}
@@ -185,7 +188,7 @@ function AddonsBuilder({
                   }
                 }}
                 placeholder={group.placeholder}
-                className="min-w-0 flex-1 rounded-[5px] border border-zinc-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#E11D48]"
+                className="min-w-0 w-full rounded-[5px] border border-zinc-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#E11D48]"
               />
               <input
                 type="number"
@@ -196,7 +199,7 @@ function AddonsBuilder({
                   setDraftPrices((prev) => ({ ...prev, [group.key]: e.target.value }))
                 }
                 placeholder="+Rs."
-                className="w-20 rounded-[5px] border border-zinc-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-[#E11D48]"
+                className="min-w-0 w-full rounded-[5px] border border-zinc-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-[#E11D48]"
               />
               <button
                 type="button"
@@ -324,6 +327,7 @@ export function PartnerDashboard({
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<PartnerTab>(initialTab);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [partnerEmail, setPartnerEmail] = useState(session.email);
 
   const navigateTab = useCallback((tab: PartnerTab, path: string) => {
     setActiveTab(tab);
@@ -342,6 +346,7 @@ export function PartnerDashboard({
       if (pathname.startsWith("/partner/deals")) return "deals";
       if (pathname.startsWith("/partner/catalog")) return "catalog";
       if (pathname.startsWith("/partner/coupons")) return "coupons";
+      if (pathname.startsWith("/partner/account")) return "account";
       if (pathname.startsWith("/partner/subscription")) return "subscription";
       if (pathname.startsWith("/partner/promotions")) return "promotions";
       return "orders";
@@ -1616,7 +1621,7 @@ export function PartnerDashboard({
   const dealItems = menuItems.filter((m) => m.isDeal);
 
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-900 lg:flex">
+    <div className="min-h-screen overflow-x-clip bg-zinc-50 text-zinc-900 lg:flex">
       {/* Mobile Drawer Backdrop */}
       {sidebarOpen && (
         <div
@@ -1658,7 +1663,7 @@ export function PartnerDashboard({
             <p className="truncate text-sm font-bold text-zinc-900">
               {session.restaurantName}
             </p>
-            <p className="truncate text-xs text-zinc-500">{session.email}</p>
+            <p className="truncate text-xs text-zinc-500">{partnerEmail}</p>
           </div>
         </div>
 
@@ -1823,6 +1828,19 @@ export function PartnerDashboard({
 
             <button
               type="button"
+              onClick={() => navigateTab("account", "/partner/account")}
+              className={`flex w-full items-center gap-2.5 rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
+                activeTab === "account"
+                  ? "bg-rose-50 text-[#E11D48]"
+                  : "text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              <ShieldCheck className="h-4 w-4" />
+              <span>Account &amp; Security</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => navigateTab("subscription", "/partner/subscription")}
               className={`flex w-full items-center gap-2.5 rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
                 activeTab === "subscription"
@@ -1936,6 +1954,8 @@ export function PartnerDashboard({
                     ? "Add & Manage Coupons"
                     : activeTab === "branding"
                     ? "Store Timings & Branding"
+                    : activeTab === "account"
+                    ? "Account & Security"
                     : activeTab === "subscription"
                     ? "Monthly Subscription"
                     : "Promotions & Sponsor Ads"}
@@ -2996,6 +3016,14 @@ export function PartnerDashboard({
         {/* TAB 2: STORE TIMINGS, LOGO, BANNER & DEALS */}
         {activeTab === "reviews" && (
           <PartnerReviewsPanel restaurantName={session.restaurantName} />
+        )}
+
+        {activeTab === "account" && (
+          <PartnerAccountPanel
+            initialEmail={partnerEmail}
+            restaurantName={session.restaurantName}
+            onEmailUpdated={(nextEmail) => setPartnerEmail(nextEmail)}
+          />
         )}
 
         {activeTab === "branding" && (
@@ -4075,10 +4103,10 @@ export function PartnerDashboard({
             {productSubView === "add" ? (
               <form
                 onSubmit={handleAddDish}
-                className="grid gap-5 rounded-[5px] border border-zinc-200 bg-white p-5 shadow-2xs lg:grid-cols-12"
+                className="grid gap-5 overflow-hidden rounded-[5px] border border-zinc-200 bg-white p-3.5 shadow-2xs sm:p-5 lg:grid-cols-12"
               >
                 {/* Left Column: Basic Product Fields */}
-                <div className="space-y-3.5 lg:col-span-6">
+                <div className="min-w-0 space-y-3.5 lg:col-span-6">
                   <div className="flex items-center gap-2 border-b border-zinc-100 pb-2.5">
                     <span className="flex h-7 w-7 items-center justify-center rounded-[5px] bg-rose-50 text-[#E11D48]">
                       <UtensilsCrossed className="h-4 w-4" />
@@ -4248,7 +4276,7 @@ export function PartnerDashboard({
                 </div>
 
                 {/* Right Column: Add-ons (Topping, Veggies, Base Sauce, Frequently Bought) + Submit */}
-                <div className="flex flex-col justify-between space-y-3.5 lg:col-span-6">
+                <div className="flex min-w-0 flex-col justify-between space-y-3.5 lg:col-span-6">
                   <ProductVariantsEditor
                 value={dishVariants}
                 onChange={setDishVariants}
@@ -4556,10 +4584,10 @@ export function PartnerDashboard({
             {dealSubView === "add" ? (
               <form
                 onSubmit={handleAddDeal}
-                className="grid gap-5 rounded-[5px] border border-zinc-200 bg-white p-5 shadow-2xs lg:grid-cols-12"
+                className="grid gap-5 overflow-hidden rounded-[5px] border border-zinc-200 bg-white p-3.5 shadow-2xs sm:p-5 lg:grid-cols-12"
               >
                 {/* Left Column: Deal / Meal Details */}
-                <div className="space-y-3.5 lg:col-span-6">
+                <div className="min-w-0 space-y-3.5 lg:col-span-6">
                   <div className="flex items-center gap-2 border-b border-zinc-100 pb-2.5">
                     <span className="flex h-7 w-7 items-center justify-center rounded-[5px] bg-rose-50 text-[#E11D48]">
                       <Layers className="h-4 w-4" />
@@ -4705,7 +4733,7 @@ export function PartnerDashboard({
                 </div>
 
                 {/* Right Column: Add-ons + Publish Deal */}
-                <div className="flex flex-col justify-between space-y-3.5 lg:col-span-6">
+                <div className="flex min-w-0 flex-col justify-between space-y-3.5 lg:col-span-6">
                   <ProductVariantsEditor
                 value={dealVariants}
                 onChange={setDealVariants}
