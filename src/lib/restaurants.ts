@@ -313,7 +313,10 @@ async function fetchPublicRestaurantsFromDb(): Promise<{
           WHEN r.banner_url LIKE 'data:%' THEN '/api/media/restaurant/' || r.slug || '?type=banner'
           ELSE r.banner_url
         END AS banner_url,
-        r.rating::text AS rating,
+        COALESCE(
+          (SELECT ROUND(AVG(rv.rating)::numeric, 1) FROM reviews rv WHERE rv.restaurant_id = r.id),
+          0.0
+        )::text AS rating,
         (SELECT COUNT(*)::int FROM reviews rv WHERE rv.restaurant_id = r.id) AS review_count,
         (r.is_sponsored AND r.sponsor_expires_at > NOW()) AS is_sponsored_active,
         (SELECT MIN(m.price_pkr)::int FROM menu_items m WHERE m.restaurant_id = r.id AND m.is_available = TRUE) AS min_menu_price_pkr,
@@ -558,7 +561,11 @@ export async function getRestaurantBySlugLive(
         WHEN r.banner_url LIKE 'data:%' THEN '/api/media/restaurant/' || r.slug || '?type=banner'
         ELSE r.banner_url
       END AS banner_url,
-      r.rating::text AS rating,
+      COALESCE(
+        (SELECT ROUND(AVG(rv.rating)::numeric, 1) FROM reviews rv WHERE rv.restaurant_id = r.id),
+        0.0
+      )::text AS rating,
+      (SELECT COUNT(*)::int FROM reviews rv WHERE rv.restaurant_id = r.id) AS review_count,
       (r.is_sponsored AND r.sponsor_expires_at > NOW()) AS is_sponsored_active,
       COALESCE(r.online_payment_allowed, FALSE) AS online_payment_allowed,
       COALESCE(r.online_payment_enabled, FALSE) AS online_payment_enabled,
@@ -679,7 +686,7 @@ export async function getRestaurantBySlugLive(
     logoUrl: row.logo_url,
     bannerUrl: row.banner_url,
     rating: Number(row.rating),
-    reviewCount: 0,
+    reviewCount: row.review_count ?? 0,
     isSponsored: row.is_sponsored_active,
     onlinePaymentAllowed: Boolean(row.online_payment_allowed),
     onlinePaymentEnabled: Boolean(
@@ -718,6 +725,8 @@ export interface RestaurantStatusSnapshot {
   busyExtraMins: number;
   deliveryEnabled: boolean;
   pickupEnabled: boolean;
+  rating: number;
+  reviewCount: number;
   updatedAt: string;
 }
 
@@ -760,16 +769,24 @@ export async function getRestaurantsStatusSnapshot(
       busy_extra_mins: number | null;
       delivery_enabled: boolean | null;
       pickup_enabled: boolean | null;
+      rating: string;
+      review_count: number;
       updated_at: string;
     }>(
       hasSlug
-        ? `SELECT id, slug, is_open, opening_time, closing_time, enforce_schedule, busy_mode, busy_extra_mins, delivery_enabled, pickup_enabled, updated_at::text AS updated_at
-           FROM restaurants
-           WHERE slug = $1 AND is_active = TRUE
+        ? `SELECT r.id, r.slug, r.is_open, r.opening_time, r.closing_time, r.enforce_schedule, r.busy_mode, r.busy_extra_mins, r.delivery_enabled, r.pickup_enabled,
+                  COALESCE((SELECT ROUND(AVG(rv.rating)::numeric, 1) FROM reviews rv WHERE rv.restaurant_id = r.id), 0.0)::text AS rating,
+                  (SELECT COUNT(*)::int FROM reviews rv WHERE rv.restaurant_id = r.id) AS review_count,
+                  r.updated_at::text AS updated_at
+           FROM restaurants r
+           WHERE r.slug = $1 AND r.is_active = TRUE
            LIMIT 1`
-        : `SELECT id, slug, is_open, opening_time, closing_time, enforce_schedule, busy_mode, busy_extra_mins, delivery_enabled, pickup_enabled, updated_at::text AS updated_at
-           FROM restaurants
-           WHERE is_active = TRUE`,
+        : `SELECT r.id, r.slug, r.is_open, r.opening_time, r.closing_time, r.enforce_schedule, r.busy_mode, r.busy_extra_mins, r.delivery_enabled, r.pickup_enabled,
+                  COALESCE((SELECT ROUND(AVG(rv.rating)::numeric, 1) FROM reviews rv WHERE rv.restaurant_id = r.id), 0.0)::text AS rating,
+                  (SELECT COUNT(*)::int FROM reviews rv WHERE rv.restaurant_id = r.id) AS review_count,
+                  r.updated_at::text AS updated_at
+           FROM restaurants r
+           WHERE r.is_active = TRUE`,
       hasSlug ? [safeSlug] : []
     )
       .then((result) => {
@@ -789,6 +806,8 @@ export async function getRestaurantsStatusSnapshot(
             busyExtraMins: row.busy_extra_mins ?? 15,
             deliveryEnabled: row.delivery_enabled ?? true,
             pickupEnabled: row.pickup_enabled ?? true,
+            rating: Number(row.rating ?? 0),
+            reviewCount: row.review_count ?? 0,
             isOpen: computeEffectiveIsOpen({
               manualIsOpen,
               openingTime,

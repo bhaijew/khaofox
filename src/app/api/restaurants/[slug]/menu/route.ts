@@ -16,6 +16,7 @@ export async function GET(
     {
       menuItems: restaurant.menuItems,
       rating: restaurant.rating,
+      reviewCount: restaurant.reviewCount,
       offerText: restaurant.offerText,
       deliveryTimeMins: restaurant.deliveryTimeMins,
       deliveryFeePkr: restaurant.deliveryFeePkr,

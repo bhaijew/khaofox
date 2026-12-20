@@ -310,6 +310,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     restaurant.menuItems
   );
   const [liveRating, setLiveRating] = useState(restaurant.rating);
+  const [liveReviewCount, setLiveReviewCount] = useState(restaurant.reviewCount);
   const [reviews, setReviews] = useState<RestaurantReview[]>([]);
   const [reviewName, setReviewName] = useState("");
   const [reviewRating, setReviewRating] = useState(5);
@@ -502,6 +503,30 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       // whenever liveManualIsOpen / liveOpeningTime / liveClosingTime / liveEnforceSchedule change.
     };
 
+    const syncReviews = async () => {
+      try {
+        const res = await fetch(
+          `/api/reviews?slug=${encodeURIComponent(restaurant.slug)}`,
+          { cache: "no-store" }
+        );
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as { reviews?: RestaurantReview[] };
+        if (active && data.reviews) {
+          setNowMs(Date.now());
+          setReviews(data.reviews);
+          setLiveReviewCount(data.reviews.length);
+          if (data.reviews.length === 0) {
+            setLiveRating(0);
+          } else {
+            const sum = data.reviews.reduce((s, r) => s + r.rating, 0);
+            setLiveRating(Number((sum / data.reviews.length).toFixed(1)));
+          }
+        }
+      } catch {
+        // Ignore transient errors
+      }
+    };
+
     const syncMenuAndStatus = async () => {
       try {
         const res = await fetch(
@@ -512,6 +537,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
         const data = (await res.json()) as {
           menuItems?: MenuItem[];
           rating?: number;
+          reviewCount?: number;
           isOpen?: boolean;
           manualIsOpen?: boolean;
           openingTime?: string;
@@ -524,13 +550,16 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
         if (typeof data.rating === "number") {
           setLiveRating(data.rating);
         }
+        if (typeof data.reviewCount === "number") {
+          setLiveReviewCount(data.reviewCount);
+        }
         applyLiveStatus(data);
       } catch {
         // Ignore transient network errors
       }
     };
 
-    // Instant Real-Time Store Open/Close & Timings SSE stream (zero page refresh!)
+    // Instant Real-Time Store Open/Close, Timings & Reviews SSE stream (zero page refresh!)
     let es: EventSource | null = null;
     if (typeof EventSource !== "undefined") {
       es = new EventSource(
@@ -545,10 +574,18 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               openingTime: string;
               closingTime: string;
               enforceSchedule: boolean;
+              rating?: number;
+              reviewCount?: number;
             }>;
           };
           const match = parsed.restaurants?.[0];
-          if (match) applyLiveStatus(match);
+          if (match) {
+            applyLiveStatus(match);
+            if (typeof match.rating === "number") setLiveRating(match.rating);
+            if (typeof match.reviewCount === "number") {
+              setLiveReviewCount(match.reviewCount);
+            }
+          }
         } catch {
           // Ignore
         }
@@ -567,6 +604,21 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
           // Ignore
         }
       });
+      es.addEventListener("review", (ev) => {
+        try {
+          const parsed = JSON.parse((ev as MessageEvent).data) as {
+            rating?: number;
+            reviewCount?: number;
+          };
+          if (typeof parsed.rating === "number") setLiveRating(parsed.rating);
+          if (typeof parsed.reviewCount === "number") {
+            setLiveReviewCount(parsed.reviewCount);
+          }
+          void syncReviews();
+        } catch {
+          // Ignore
+        }
+      });
     }
 
     // Immediately sync fresh status & timings on mount (bypasses any serverless SSR cache)
@@ -575,15 +627,21 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
         void syncMenuAndStatus();
+        void syncReviews();
       }
     };
     window.addEventListener("focus", handleVisibility);
     document.addEventListener("visibilitychange", handleVisibility);
 
-    // 8-second real-time menu + status fallback sync (only when tab is visible)
+    // 8-second real-time menu, status & reviews fallback sync (only when tab is visible)
+    let tick = 0;
     const menuTimer = window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
+      tick += 1;
       void syncMenuAndStatus();
+      if (tick % 2 === 0) {
+        void syncReviews();
+      }
     }, 8_000);
 
     return () => {
@@ -1969,8 +2027,17 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                   )}
 
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-800 ring-1 ring-amber-200/70 sm:text-xs">
-                    <Star className="h-3 w-3 fill-amber-400 text-amber-400 sm:h-3.5 sm:w-3.5" />
-                    {liveRating.toFixed(1)}
+                    <Star
+                      className={`h-3 w-3 sm:h-3.5 sm:w-3.5 ${
+                        liveReviewCount > 0
+                          ? "fill-amber-400 text-amber-400"
+                          : "text-amber-400"
+                      }`}
+                    />
+                    <span>{liveRating.toFixed(1)}</span>
+                    <span className="font-semibold text-amber-700/80">
+                      ({liveReviewCount})
+                    </span>
                   </span>
 
                   {liveBusyMode && (
@@ -2502,6 +2569,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                     const data = (await res.json()) as {
                       review?: RestaurantReview;
                       newRating?: number;
+                      reviewCount?: number;
                       requireLogin?: boolean;
                       error?: string;
                     };
@@ -2520,6 +2588,11 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                       ]);
                       if (typeof data.newRating === "number") {
                         setLiveRating(data.newRating);
+                      }
+                      if (typeof data.reviewCount === "number") {
+                        setLiveReviewCount(data.reviewCount);
+                      } else {
+                        setLiveReviewCount((c) => c + 1);
                       }
                       setReviewComment("");
                       setReviewNotice("Thank you for your review!");
@@ -2615,7 +2688,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                   </div>
                 </div>
                 <p className="text-xs font-medium text-zinc-500 sm:mt-1.5">
-                  {reviews.length} {reviews.length === 1 ? "rating" : "ratings"}
+                  {liveReviewCount} {liveReviewCount === 1 ? "review" : "reviews"}
                 </p>
               </div>
 

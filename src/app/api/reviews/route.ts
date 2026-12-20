@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { getCustomerSession } from "@/lib/customer-auth";
 import { getPool, query } from "@/lib/db";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { publishReviewUpdate } from "@/lib/realtime";
 import { invalidateRestaurantCache } from "@/lib/restaurants";
 
 export interface RestaurantReview {
@@ -274,13 +275,15 @@ export async function POST(request: Request) {
       ]
     );
 
-    const avgRes = await client.query<{ avg_rating: string }>(
-      `SELECT ROUND(AVG(rating)::numeric, 1)::text AS avg_rating
+    const avgRes = await client.query<{ avg_rating: string; total_reviews: number }>(
+      `SELECT COALESCE(ROUND(AVG(rating)::numeric, 1), 0.0)::text AS avg_rating,
+              COUNT(*)::int AS total_reviews
        FROM reviews
        WHERE restaurant_id = $1`,
       [restaurant.id]
     );
     const newRating = Number(avgRes.rows[0]?.avg_rating ?? rating);
+    const reviewCount = avgRes.rows[0]?.total_reviews ?? 1;
 
     await client.query(
       `UPDATE restaurants SET rating = $1, updated_at = NOW() WHERE id = $2`,
@@ -291,6 +294,15 @@ export async function POST(request: Request) {
 
     reviewsGlobal.zeelemaReviewsCache?.delete(restaurantSlug);
     invalidateRestaurantCache(restaurantSlug);
+
+    after(async () => {
+      await publishReviewUpdate({
+        slug: restaurantSlug,
+        rating: newRating,
+        reviewCount,
+        updatedAt: new Date().toISOString(),
+      });
+    });
 
     const row = insertRes.rows[0];
     return NextResponse.json(
@@ -308,6 +320,7 @@ export async function POST(request: Request) {
           createdAt: row.created_at,
         },
         newRating,
+        reviewCount,
       },
       { status: 201 }
     );
@@ -378,6 +391,26 @@ export async function PATCH(request: Request) {
     }
 
     invalidateReviewsCache(row.restaurant_slug);
+
+    after(async () => {
+      try {
+        const statsRes = await query<{ rating: string; cnt: number }>(
+          `SELECT COALESCE(ROUND(AVG(rv.rating)::numeric, 1), 0.0)::text AS rating, COUNT(*)::int AS cnt
+           FROM reviews rv
+           INNER JOIN restaurants r ON r.id = rv.restaurant_id
+           WHERE r.slug = $1`,
+          [row.restaurant_slug]
+        );
+        await publishReviewUpdate({
+          slug: row.restaurant_slug,
+          rating: Number(statsRes.rows[0]?.rating ?? 0),
+          reviewCount: statsRes.rows[0]?.cnt ?? 0,
+          updatedAt: new Date().toISOString(),
+        });
+      } catch {
+        // Non-fatal
+      }
+    });
 
     return NextResponse.json({
       ok: true,

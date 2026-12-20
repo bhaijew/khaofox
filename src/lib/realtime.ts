@@ -4,6 +4,14 @@ import { query } from "@/lib/db";
 
 const CHANNEL = "zeelema_restaurant_status";
 const ORDER_CHANNEL = "khaofox_partner_orders";
+const REVIEW_CHANNEL = "khaofox_reviews";
+
+export interface ReviewUpdateEvent {
+  slug: string;
+  rating: number;
+  reviewCount: number;
+  updatedAt: string;
+}
 
 export interface PartnerOrderEvent {
   restaurantId: string;
@@ -129,6 +137,15 @@ function ensurePgListener(): void {
           } catch {
             // Ignore malformed payload
           }
+          return;
+        }
+        if (msg.channel === REVIEW_CHANNEL) {
+          try {
+            const parsed = JSON.parse(msg.payload) as ReviewUpdateEvent;
+            emitReviewDeduplicated(parsed);
+          } catch {
+            // Ignore malformed payload
+          }
         }
       });
 
@@ -157,6 +174,7 @@ function ensurePgListener(): void {
       await client.connect();
       await client.query(`LISTEN ${CHANNEL}`);
       await client.query(`LISTEN ${ORDER_CHANNEL}`);
+      await client.query(`LISTEN ${REVIEW_CHANNEL}`);
       state.listenerClient = client;
     } catch {
       state.listenerClient = null;
@@ -231,5 +249,42 @@ export function subscribeRestaurantStatus(
   state.emitter?.on("status", handler);
   return () => {
     state.emitter?.off("status", handler);
+  };
+}
+
+function emitReviewDeduplicated(event: ReviewUpdateEvent): void {
+  const state = getState();
+  const key = `review:${event.slug}:${event.updatedAt}:${event.reviewCount}:${event.rating}`;
+  const now = Date.now();
+  const recent = state.recentEvents ?? new Map<string, number>();
+  state.recentEvents = recent;
+  const prev = recent.get(key);
+  if (prev && now - prev < 2_000) return;
+  recent.set(key, now);
+  state.emitter?.emit("review", event);
+}
+
+export async function publishReviewUpdate(
+  event: ReviewUpdateEvent
+): Promise<void> {
+  emitReviewDeduplicated(event);
+  try {
+    await query(`SELECT pg_notify($1, $2)`, [
+      REVIEW_CHANNEL,
+      JSON.stringify(event),
+    ]);
+  } catch {
+    // Non-fatal: in-process emit already succeeded
+  }
+}
+
+export function subscribeReviewUpdates(
+  handler: (event: ReviewUpdateEvent) => void
+): () => void {
+  const state = getState();
+  ensurePgListener();
+  state.emitter?.on("review", handler);
+  return () => {
+    state.emitter?.off("review", handler);
   };
 }

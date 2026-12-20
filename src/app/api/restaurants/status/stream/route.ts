@@ -1,6 +1,8 @@
 import {
   subscribeRestaurantStatus,
+  subscribeReviewUpdates,
   type RestaurantStatusEvent,
+  type ReviewUpdateEvent,
 } from "@/lib/realtime";
 import { getRestaurantsStatusSnapshot } from "@/lib/restaurants";
 
@@ -42,6 +44,13 @@ export async function GET(request: Request) {
         }
       );
 
+      const unsubscribeReviews = subscribeReviewUpdates(
+        (evt: ReviewUpdateEvent) => {
+          if (slugFilter && evt.slug.toLowerCase() !== slugFilter) return;
+          sendEvent("review", evt);
+        }
+      );
+
       // Keepalive comment every 20 seconds so proxies/browsers keep connection open
       const heartbeat = setInterval(() => {
         safeEnqueue(": ping\n\n");
@@ -52,6 +61,7 @@ export async function GET(request: Request) {
         closed = true;
         clearInterval(heartbeat);
         unsubscribe();
+        unsubscribeReviews();
         try {
           controller.close();
         } catch {

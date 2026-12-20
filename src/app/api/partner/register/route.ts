@@ -161,8 +161,8 @@ export async function POST(request: Request) {
     }
 
     const restaurantResult = await client.query<{ id: string }>(
-      `INSERT INTO restaurants (area_id, name, slug, phone, full_address, latitude, longitude, delivery_time_mins, is_active)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, FALSE)
+      `INSERT INTO restaurants (area_id, name, slug, phone, full_address, latitude, longitude, delivery_time_mins, rating, is_active)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0.0, FALSE)
        RETURNING id`,
       [
         areaId,

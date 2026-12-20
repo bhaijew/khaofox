@@ -237,13 +237,17 @@ function RestaurantCard({
 
         {/* Bottom-Left Rating Pill */}
         <span className="absolute bottom-2 left-2 inline-flex items-center gap-0.5 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-extrabold text-zinc-900 shadow-xs backdrop-blur-xs sm:text-[11px]">
-          <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+          <Star
+            className={`h-3 w-3 ${
+              restaurant.reviewCount > 0
+                ? "fill-amber-400 text-amber-400"
+                : "text-amber-400"
+            }`}
+          />
           <span>{restaurant.rating.toFixed(1)}</span>
-          {restaurant.reviewCount > 0 && (
-            <span className="hidden font-medium text-zinc-500 sm:inline">
-              ({restaurant.reviewCount})
-            </span>
-          )}
+          <span className="font-medium text-zinc-500">
+            ({restaurant.reviewCount})
+          </span>
         </span>
 
         {!restaurant.isOpen && (
@@ -865,6 +869,8 @@ export function ZeelemaHome({
       busyExtraMins?: number;
       deliveryEnabled?: boolean;
       pickupEnabled?: boolean;
+      rating?: number;
+      reviewCount?: number;
     };
 
     const applyUpdates = (items: StatusItem[]) => {
@@ -894,6 +900,12 @@ export function ZeelemaHome({
               typeof upd.pickupEnabled === "boolean"
                 ? upd.pickupEnabled
                 : r.pickupEnabled,
+            rating:
+              typeof upd.rating === "number" ? upd.rating : r.rating,
+            reviewCount:
+              typeof upd.reviewCount === "number"
+                ? upd.reviewCount
+                : r.reviewCount,
             isOpen: computeEffectiveIsOpen({
               manualIsOpen: upd.manualIsOpen,
               openingTime: upd.openingTime,
@@ -935,6 +947,36 @@ export function ZeelemaHome({
         try {
           const parsed = JSON.parse((ev as MessageEvent).data) as StatusItem;
           if (parsed?.slug) applyUpdates([parsed]);
+        } catch {
+          // Ignore
+        }
+      });
+      es.addEventListener("review", (ev) => {
+        try {
+          const parsed = JSON.parse((ev as MessageEvent).data) as {
+            slug?: string;
+            rating?: number;
+            reviewCount?: number;
+          };
+          if (!parsed?.slug) return;
+          const targetSlug = parsed.slug.toLowerCase();
+          setRestaurants((prev) =>
+            prev.map((r) =>
+              r.slug.toLowerCase() === targetSlug
+                ? {
+                    ...r,
+                    rating:
+                      typeof parsed.rating === "number"
+                        ? parsed.rating
+                        : r.rating,
+                    reviewCount:
+                      typeof parsed.reviewCount === "number"
+                        ? parsed.reviewCount
+                        : r.reviewCount,
+                  }
+                : r
+            )
+          );
         } catch {
           // Ignore
         }

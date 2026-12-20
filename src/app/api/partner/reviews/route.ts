@@ -2,6 +2,7 @@ import { after, NextResponse } from "next/server";
 import { invalidateReviewsCache, type RestaurantReview } from "@/app/api/reviews/route";
 import { getPartnerSession } from "@/lib/auth";
 import { query } from "@/lib/db";
+import { publishReviewUpdate } from "@/lib/realtime";
 import { sendWhatsAppMessage } from "@/lib/whatsapp";
 
 const UUID_RE =
@@ -116,6 +117,24 @@ export async function PATCH(request: Request) {
     }
 
     invalidateReviewsCache(session.restaurantSlug);
+
+    after(async () => {
+      try {
+        const statsRes = await query<{ rating: string; cnt: number }>(
+          `SELECT COALESCE(ROUND(AVG(rating)::numeric, 1), 0.0)::text AS rating, COUNT(*)::int AS cnt
+           FROM reviews WHERE restaurant_id = $1`,
+          [session.restaurantId]
+        );
+        await publishReviewUpdate({
+          slug: session.restaurantSlug,
+          rating: Number(statsRes.rows[0]?.rating ?? 0),
+          reviewCount: statsRes.rows[0]?.cnt ?? 0,
+          updatedAt: new Date().toISOString(),
+        });
+      } catch {
+        // Non-fatal
+      }
+    });
 
     // Notify customer on WhatsApp in background (zero delay for Partner save!)
     if (replyText) {

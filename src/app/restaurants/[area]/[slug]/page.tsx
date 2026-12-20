@@ -135,13 +135,17 @@ async function AreaRestaurantContent({
           addressLocality: restaurant.areaName,
           addressCountry: "PK",
         },
-        aggregateRating: {
-          "@type": "AggregateRating",
-          ratingValue: restaurant.rating.toFixed(1),
-          reviewCount: Math.max(1, restaurant.reviewCount),
-          bestRating: "5",
-          worstRating: "1",
-        },
+        ...(restaurant.reviewCount > 0
+          ? {
+              aggregateRating: {
+                "@type": "AggregateRating",
+                ratingValue: restaurant.rating.toFixed(1),
+                reviewCount: restaurant.reviewCount,
+                bestRating: "5",
+                worstRating: "1",
+              },
+            }
+          : {}),
       },
       {
         "@type": "BreadcrumbList",
