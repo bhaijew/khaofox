@@ -5,7 +5,9 @@ let vapidConfigured = false;
 
 function ensureVapidConfigured(): boolean {
   if (vapidConfigured) return true;
-  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim();
+  const publicKey =
+    process.env.VAPID_PUBLIC_KEY?.trim() ||
+    process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim();
   const privateKey = process.env.VAPID_PRIVATE_KEY?.trim();
   const subject =
     process.env.VAPID_SUBJECT?.trim() || "mailto:support@khaofox.com";
@@ -24,7 +26,9 @@ function ensureVapidConfigured(): boolean {
 }
 
 export function getPublicVapidKey(): string | null {
-  const key = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim();
+  const key =
+    process.env.VAPID_PUBLIC_KEY?.trim() ||
+    process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim();
   return key && key.length > 20 ? key : null;
 }
 
