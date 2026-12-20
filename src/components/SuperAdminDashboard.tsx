@@ -591,11 +591,11 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
     return (
       <article
         key={restaurant.id}
-        className="flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs transition hover:border-rose-200 hover:shadow-sm"
+        className="flex min-w-0 flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-2xs transition hover:border-rose-200 hover:shadow-sm sm:p-5"
       >
-        <div>
+        <div className="min-w-0">
           <div className="flex items-start justify-between gap-2">
-            <h2 className="text-base font-bold text-zinc-900">
+            <h2 className="min-w-0 break-words text-sm font-bold text-zinc-900 sm:text-base">
               {restaurant.name}
             </h2>
             {restaurant.isActive ? (
@@ -628,7 +628,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
               </span>
             )}
             {restaurant.offerText && (
-              <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-700">
+              <span className="max-w-full truncate rounded-full bg-zinc-100 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-700">
                 {restaurant.offerText}
               </span>
             )}
@@ -637,11 +637,11 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
           <div className="mt-3 space-y-1.5 text-xs text-zinc-600">
             <p className="flex items-center gap-1.5">
               <MapPin className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-              <span>{restaurant.areaName}</span>
+              <span className="truncate">{restaurant.areaName}</span>
             </p>
             <p className="flex items-center gap-1.5">
               <Phone className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-              <span>{restaurant.phone}</span>
+              <span className="break-all font-mono">{restaurant.phone}</span>
             </p>
             <p className="text-[11px] text-zinc-500">
               Joined: <strong>{joinedDate.toLocaleDateString()}</strong> • Free
@@ -766,7 +766,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-900 lg:flex">
+    <div className="min-h-screen overflow-x-clip bg-zinc-50 text-zinc-900 lg:flex">
       {/* Mobile Drawer Backdrop */}
       {sidebarOpen && (
         <div
@@ -778,7 +778,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
 
       {/* Left Sidebar (Scrollable Slider Drawer on Mobile, Fixed on Desktop) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex h-dvh w-64 flex-col overflow-hidden border-r border-zinc-200 bg-white transition-transform duration-200 lg:sticky lg:top-0 lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex h-dvh w-64 max-w-[85vw] flex-col overflow-hidden border-r border-zinc-200 bg-white transition-transform duration-200 lg:sticky lg:top-0 lg:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -1197,36 +1197,36 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
           )}
 
           {/* Stats Row */}
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-              <p className="text-xs font-medium text-zinc-500">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-4">
+            <div className="min-w-0 rounded-2xl border border-zinc-200 bg-white p-3 sm:p-4">
+              <p className="truncate text-[11px] font-medium text-zinc-500 sm:text-xs">
                 Total Restaurants
               </p>
-              <p className="mt-1 text-2xl font-extrabold text-zinc-900">
+              <p className="mt-1 text-xl font-extrabold text-zinc-900 sm:text-2xl">
                 {restaurants.length}
               </p>
             </div>
-            <div className="rounded-2xl border border-amber-200 bg-white p-4">
-              <p className="text-xs font-medium text-amber-700">
+            <div className="min-w-0 rounded-2xl border border-amber-200 bg-white p-3 sm:p-4">
+              <p className="truncate text-[11px] font-medium text-amber-700 sm:text-xs">
                 Pending Approval
               </p>
-              <p className="mt-1 text-2xl font-extrabold text-amber-600">
+              <p className="mt-1 text-xl font-extrabold text-amber-600 sm:text-2xl">
                 {pendingRestaurantsCount}
               </p>
             </div>
-            <div className="rounded-2xl border border-emerald-200 bg-white p-4">
-              <p className="text-xs font-medium text-emerald-700">
+            <div className="min-w-0 rounded-2xl border border-emerald-200 bg-white p-3 sm:p-4">
+              <p className="truncate text-[11px] font-medium text-emerald-700 sm:text-xs">
                 Live Approved
               </p>
-              <p className="mt-1 text-2xl font-extrabold text-emerald-600">
+              <p className="mt-1 text-xl font-extrabold text-emerald-600 sm:text-2xl">
                 {activeRestaurantsCount}
               </p>
             </div>
-            <div className="rounded-2xl border border-rose-200 bg-white p-4">
-              <p className="text-xs font-medium text-[#E11D48]">
+            <div className="min-w-0 rounded-2xl border border-rose-200 bg-white p-3 sm:p-4">
+              <p className="truncate text-[11px] font-medium text-[#E11D48] sm:text-xs">
                 Active Sponsor Ads
               </p>
-              <p className="mt-1 text-2xl font-extrabold text-[#E11D48]">
+              <p className="mt-1 text-xl font-extrabold text-[#E11D48] sm:text-2xl">
                 {sponsoredCount}
               </p>
             </div>
@@ -1276,8 +1276,8 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
 
           {/* TAB 2: ALL RESTAURANTS */}
           {activeTab === "restaurants" && (
-            <div className="mt-6">
-              <div className="flex flex-wrap gap-2">
+            <div className="mt-5 sm:mt-6">
+              <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
                 {(
                   [
                     { id: "all", label: "All" },
@@ -1290,7 +1290,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                     key={f.id}
                     type="button"
                     onClick={() => setStatusFilter(f.id)}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                    className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                       statusFilter === f.id
                         ? "bg-[#E11D48] text-white"
                         : "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100"
@@ -1323,27 +1323,27 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
 
           {/* TAB 2: SUBSCRIPTION REQUESTS */}
           {activeTab === "subscriptions" && (
-            <div className="mt-6 space-y-3">
+            <div className="mt-5 space-y-3 sm:mt-6">
               {subscriptions.length === 0 ? (
-                <div className="rounded-2xl border border-zinc-200 bg-white p-10 text-center text-sm text-zinc-500">
+                <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500 sm:p-10">
                   No subscription renewal requests yet.
                 </div>
               ) : (
                 subscriptions.map((req) => (
                   <div
                     key={req.id}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-5"
+                    className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-5"
                   >
-                    <div>
-                      <p className="text-sm font-bold text-zinc-900">
+                    <div className="min-w-0">
+                      <p className="break-words text-sm font-bold text-zinc-900">
                         {req.restaurantName}{" "}
                         <span className="text-xs font-medium text-zinc-500">
                           ({req.areaName})
                         </span>
                       </p>
-                      <p className="mt-1 text-xs text-zinc-600">
+                      <p className="mt-1 break-words text-xs text-zinc-600">
                         TxID:{" "}
-                        <strong className="font-mono">
+                        <strong className="break-all font-mono">
                           {req.transactionId}
                         </strong>{" "}
                         • Rs. {req.amountPkr.toLocaleString()} •{" "}
@@ -1352,7 +1352,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                     </div>
 
                     {req.status === "pending" && (
-                      <div className="flex gap-2">
+                      <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
                         <button
                           type="button"
                           disabled={busyId === req.id}
@@ -1363,7 +1363,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                               "approve"
                             )
                           }
-                          className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                          className="rounded-xl bg-emerald-600 px-3.5 py-2 text-center text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
                         >
                           Approve
                         </button>
@@ -1377,7 +1377,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                               "reject"
                             )
                           }
-                          className="rounded-xl border border-zinc-200 px-3.5 py-2 text-xs font-semibold text-zinc-600 hover:bg-zinc-100"
+                          className="rounded-xl border border-zinc-200 px-3.5 py-2 text-center text-xs font-semibold text-zinc-600 hover:bg-zinc-100 disabled:opacity-50"
                         >
                           Reject
                         </button>
@@ -1391,27 +1391,27 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
 
           {/* TAB 3: PROMOTION / SPONSOR AD REQUESTS */}
           {activeTab === "promotions" && (
-            <div className="mt-6 space-y-3">
+            <div className="mt-5 space-y-3 sm:mt-6">
               {promotions.length === 0 ? (
-                <div className="rounded-2xl border border-zinc-200 bg-white p-10 text-center text-sm text-zinc-500">
+                <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500 sm:p-10">
                   No sponsor ad requests yet.
                 </div>
               ) : (
                 promotions.map((req) => (
                   <div
                     key={req.id}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-5"
+                    className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-5"
                   >
-                    <div>
-                      <p className="text-sm font-bold text-zinc-900">
+                    <div className="min-w-0">
+                      <p className="break-words text-sm font-bold text-zinc-900">
                         {req.restaurantName}{" "}
                         <span className="text-xs font-medium text-zinc-500">
                           ({req.areaName})
                         </span>
                       </p>
-                      <p className="mt-1 text-xs text-zinc-600">
+                      <p className="mt-1 break-words text-xs text-zinc-600">
                         TxID:{" "}
-                        <strong className="font-mono">
+                        <strong className="break-all font-mono">
                           {req.transactionId}
                         </strong>{" "}
                         • {req.days} Days (Rs.{" "}
@@ -1421,7 +1421,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                     </div>
 
                     {req.status === "pending" && (
-                      <div className="flex gap-2">
+                      <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
                         <button
                           type="button"
                           disabled={busyId === req.id}
@@ -1432,9 +1432,9 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                               "approve"
                             )
                           }
-                          className="rounded-xl bg-[#E11D48] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#BE123C]"
+                          className="rounded-xl bg-[#E11D48] px-3.5 py-2 text-center text-xs font-bold text-white hover:bg-[#BE123C] disabled:opacity-50"
                         >
-                          Approve &amp; Activate Ad
+                          Approve &amp; Activate
                         </button>
                         <button
                           type="button"
@@ -1446,7 +1446,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                               "reject"
                             )
                           }
-                          className="rounded-xl border border-zinc-200 px-3.5 py-2 text-xs font-semibold text-zinc-600 hover:bg-zinc-100"
+                          className="rounded-xl border border-zinc-200 px-3.5 py-2 text-center text-xs font-semibold text-zinc-600 hover:bg-zinc-100 disabled:opacity-50"
                         >
                           Reject
                         </button>
@@ -1460,61 +1460,61 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
 
           {/* TAB: USERS & REAL-TIME VISITORS */}
           {activeTab === "users" && (
-            <div className="space-y-5">
+            <div className="mt-5 space-y-4 sm:mt-6 sm:space-y-5">
               {/* Live Visitors & Users KPI Cards */}
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <div className="rounded-2xl border border-emerald-200 bg-white p-4">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-semibold text-emerald-700">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-4">
+                <div className="min-w-0 rounded-2xl border border-emerald-200 bg-white p-3 sm:p-4">
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="truncate text-[11px] font-semibold text-emerald-700 sm:text-xs">
                       Live Visitors Now
                     </p>
-                    <span className="relative flex h-2.5 w-2.5">
+                    <span className="relative flex h-2.5 w-2.5 shrink-0">
                       <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
                       <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
                     </span>
                   </div>
-                  <p className="mt-1 text-2xl font-extrabold text-emerald-600">
+                  <p className="mt-1 text-xl font-extrabold text-emerald-600 sm:text-2xl">
                     {liveVisitors.totalOnline}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-zinc-500">
+                  <p className="mt-0.5 truncate text-[10px] text-zinc-500 sm:text-[11px]">
                     {liveVisitors.loggedInOnline} logged-in •{" "}
                     {liveVisitors.guestOnline} guests
                   </p>
                 </div>
 
-                <div className="rounded-2xl border border-emerald-200/70 bg-white p-4">
-                  <p className="text-xs font-medium text-zinc-500">
-                    Active Logged-In Users
+                <div className="min-w-0 rounded-2xl border border-emerald-200/70 bg-white p-3 sm:p-4">
+                  <p className="truncate text-[11px] font-medium text-zinc-500 sm:text-xs">
+                    Active Logged-In
                   </p>
-                  <p className="mt-1 flex items-center gap-2 text-2xl font-extrabold text-zinc-900">
-                    <span className="h-3 w-3 rounded-full bg-emerald-500" />
+                  <p className="mt-1 flex items-center gap-1.5 text-xl font-extrabold text-zinc-900 sm:gap-2 sm:text-2xl">
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500 sm:h-3 sm:w-3" />
                     <span>{onlineUsersCount}</span>
                   </p>
-                  <p className="mt-0.5 text-[11px] text-zinc-500">
-                    Active in last 90 seconds
+                  <p className="mt-0.5 truncate text-[10px] text-zinc-500 sm:text-[11px]">
+                    Active in last 90s
                   </p>
                 </div>
 
-                <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-                  <p className="text-xs font-medium text-zinc-500">
-                    Total Registered Users
+                <div className="min-w-0 rounded-2xl border border-zinc-200 bg-white p-3 sm:p-4">
+                  <p className="truncate text-[11px] font-medium text-zinc-500 sm:text-xs">
+                    Registered Users
                   </p>
-                  <p className="mt-1 text-2xl font-extrabold text-zinc-900">
+                  <p className="mt-1 text-xl font-extrabold text-zinc-900 sm:text-2xl">
                     {users.length}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-zinc-500">
-                    WhatsApp &amp; Email accounts
+                  <p className="mt-0.5 truncate text-[10px] text-zinc-500 sm:text-[11px]">
+                    WhatsApp &amp; Email
                   </p>
                 </div>
 
-                <div className="rounded-2xl border border-rose-200 bg-white p-4">
-                  <p className="text-xs font-medium text-[#E11D48]">
+                <div className="min-w-0 rounded-2xl border border-rose-200 bg-white p-3 sm:p-4">
+                  <p className="truncate text-[11px] font-medium text-[#E11D48] sm:text-xs">
                     Blocked Users
                   </p>
-                  <p className="mt-1 text-2xl font-extrabold text-[#E11D48]">
+                  <p className="mt-1 text-xl font-extrabold text-[#E11D48] sm:text-2xl">
                     {blockedUsersCount}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-zinc-500">
+                  <p className="mt-0.5 truncate text-[10px] text-zinc-500 sm:text-[11px]">
                     Cannot login or order
                   </p>
                 </div>
@@ -1522,27 +1522,27 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
 
               {/* Active Pages Breakdown */}
               {liveVisitors.activePages.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-200/70 bg-emerald-50/50 px-4 py-3 text-xs">
+                <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-emerald-200/70 bg-emerald-50/50 px-3 py-2.5 text-xs sm:gap-2 sm:px-4 sm:py-3">
                   <span className="inline-flex items-center gap-1.5 font-bold text-emerald-800">
-                    <Activity className="h-3.5 w-3.5" />
-                    <span>Live Pages Being Viewed:</span>
+                    <Activity className="h-3.5 w-3.5 shrink-0" />
+                    <span>Live Pages:</span>
                   </span>
                   {liveVisitors.activePages.map((pg) => (
                     <span
                       key={pg.path}
-                      className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 font-mono text-[11px] font-semibold text-zinc-700"
+                      className="inline-flex max-w-full items-center gap-1 rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 font-mono text-[11px] font-semibold text-zinc-700"
                     >
-                      <Eye className="h-3 w-3 text-emerald-600" />
-                      <span>{pg.path}</span>
-                      <strong className="text-emerald-700">({pg.count})</strong>
+                      <Eye className="h-3 w-3 shrink-0 text-emerald-600" />
+                      <span className="truncate">{pg.path}</span>
+                      <strong className="shrink-0 text-emerald-700">({pg.count})</strong>
                     </span>
                   ))}
                 </div>
               )}
 
               {/* Search & Filter Controls */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4">
-                <div className="relative min-w-[220px] flex-1">
+              <div className="flex flex-col gap-2.5 rounded-2xl border border-zinc-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-4">
+                <div className="relative w-full sm:min-w-[220px] sm:flex-1">
                   <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
                   <input
                     type="search"
@@ -1553,7 +1553,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                   />
                 </div>
 
-                <div className="flex flex-wrap gap-1.5">
+                <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap">
                   {(
                     [
                       { id: "all", label: `All (${users.length})` },
@@ -1565,7 +1565,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                       key={f.id}
                       type="button"
                       onClick={() => setUserFilter(f.id)}
-                      className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                      className={`truncate rounded-xl px-2.5 py-1.5 text-center text-[11px] font-bold transition sm:px-3 sm:text-xs ${
                         userFilter === f.id
                           ? "bg-[#E11D48] text-white"
                           : "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
@@ -1579,17 +1579,17 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
 
               {/* Users List */}
               {filteredUsers.length === 0 ? (
-                <div className="rounded-2xl border border-zinc-200 bg-white p-10 text-center text-sm text-zinc-500">
+                <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500 sm:p-10">
                   No users match your filter.
                 </div>
               ) : (
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
                   {filteredUsers.map((user) => {
                     const initial = (user.name.trim()[0] || "U").toUpperCase();
                     return (
                       <article
                         key={user.id}
-                        className={`flex flex-col justify-between rounded-2xl border bg-white p-4 shadow-2xs transition ${
+                        className={`flex min-w-0 flex-col justify-between rounded-2xl border bg-white p-3.5 shadow-2xs transition sm:p-4 ${
                           user.isBlocked
                             ? "border-rose-200 bg-rose-50/30"
                             : user.isOnline
@@ -1597,9 +1597,9 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                             : "border-zinc-200"
                         }`}
                       >
-                        <div>
+                        <div className="min-w-0">
                           <div className="flex items-start justify-between gap-2">
-                            <div className="flex items-center gap-3">
+                            <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
                               {/* Avatar with Real-Time Active Green Circle */}
                               <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-sm font-extrabold text-white">
                                 {initial}
@@ -1742,20 +1742,20 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
 
           {/* TAB: RESTAURANT DELETE REQUESTS (ADMIN APPROVAL REQUIRED) */}
           {activeTab === "deletions" && (
-            <div className="space-y-3">
+            <div className="mt-5 space-y-3 sm:mt-6">
               {deletionRequests.length === 0 ? (
-                <div className="rounded-2xl border border-zinc-200 bg-white p-10 text-center text-sm text-zinc-500">
+                <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500 sm:p-10">
                   No restaurant deletion requests right now.
                 </div>
               ) : (
                 deletionRequests.map((req) => (
                   <div
                     key={req.id}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-rose-200/80 bg-white p-5 shadow-2xs"
+                    className="flex flex-col gap-3 rounded-2xl border border-rose-200/80 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-5"
                   >
-                    <div className="space-y-1">
+                    <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-extrabold text-zinc-900">
+                        <p className="break-words text-sm font-extrabold text-zinc-900">
                           {req.restaurantName}{" "}
                           <span className="text-xs font-medium text-zinc-500">
                             ({req.areaName})
@@ -1771,8 +1771,8 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                           {req.status}
                         </span>
                       </div>
-                      <p className="text-xs text-zinc-600">
-                        Phone: <strong className="font-mono">{req.phone}</strong>{" "}
+                      <p className="break-words text-xs text-zinc-600">
+                        Phone: <strong className="break-all font-mono">{req.phone}</strong>{" "}
                         • {req.menuCount} Menu Items • {req.orderCount} Orders •
                         Requested:{" "}
                         {new Date(req.createdAt).toLocaleString("en-PK", {
@@ -1787,7 +1787,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                     </div>
 
                     {req.status === "pending" && (
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:flex-wrap sm:items-center">
                         {confirmDeleteId === req.id ? (
                           <>
                             <button
@@ -1800,16 +1800,16 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                                   "approve"
                                 )
                               }
-                              className="rounded-xl bg-[#E11D48] px-3.5 py-2 text-xs font-extrabold text-white hover:bg-[#BE123C] disabled:opacity-50"
+                              className="rounded-xl bg-[#E11D48] px-3 py-2 text-center text-xs font-extrabold text-white hover:bg-[#BE123C] disabled:opacity-50 sm:px-3.5"
                             >
                               {busyId === req.id
                                 ? "Deleting..."
-                                : "Yes, Delete Permanently"}
+                                : "Yes, Delete"}
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteId(null)}
-                              className="rounded-xl border border-zinc-200 px-3 py-2 text-xs font-semibold text-zinc-600 hover:bg-zinc-50"
+                              className="rounded-xl border border-zinc-200 px-3 py-2 text-center text-xs font-semibold text-zinc-600 hover:bg-zinc-50"
                             >
                               Cancel
                             </button>
@@ -1820,10 +1820,10 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                               type="button"
                               disabled={busyId === req.id}
                               onClick={() => setConfirmDeleteId(req.id)}
-                              className="inline-flex items-center gap-1.5 rounded-xl bg-[#E11D48] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#BE123C] disabled:opacity-50"
+                              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#E11D48] px-3 py-2 text-xs font-bold text-white hover:bg-[#BE123C] disabled:opacity-50 sm:px-3.5"
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
-                              <span>Approve &amp; Delete</span>
+                              <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                              <span>Delete</span>
                             </button>
                             <button
                               type="button"
@@ -1835,7 +1835,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                                   "reject"
                                 )
                               }
-                              className="rounded-xl border border-zinc-200 px-3.5 py-2 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 disabled:opacity-50"
+                              className="rounded-xl border border-zinc-200 px-3 py-2 text-center text-xs font-semibold text-zinc-600 hover:bg-zinc-100 disabled:opacity-50 sm:px-3.5"
                             >
                               Reject
                             </button>
@@ -1848,14 +1848,18 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
               )}
             </div>
           )}
-          {activeTab === "banners" && <AdminBannersManager />}
+          {activeTab === "banners" && (
+            <div className="mt-5 sm:mt-6">
+              <AdminBannersManager />
+            </div>
+          )}
           {activeTab === "settings" && (
-            <section className="mx-auto max-w-2xl space-y-5">
-              <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xs">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="space-y-1">
-                    <h2 className="flex items-center gap-2 text-base font-extrabold text-zinc-900">
-                      <Gift className="h-5 w-5 text-[#E11D48]" />
+            <section className="mx-auto mt-5 max-w-2xl space-y-4 sm:mt-6 sm:space-y-5">
+              <div className="min-w-0 rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xs sm:p-6">
+                <div className="flex items-start justify-between gap-3 sm:gap-4">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <h2 className="flex flex-wrap items-center gap-2 text-sm font-extrabold text-zinc-900 sm:text-base">
+                      <Gift className="h-5 w-5 shrink-0 text-[#E11D48]" />
                       <span>Referral Program System</span>
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
@@ -1905,11 +1909,11 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
               </div>
 
               {/* Real-Time 24-Hour Location-Aware Craving Notification Engine */}
-              <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs sm:p-6">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="max-w-xl space-y-1.5">
-                    <h2 className="flex flex-wrap items-center gap-2 text-base font-extrabold text-zinc-900">
-                      <Bell className="h-5 w-5 text-[#E11D48]" />
+              <div className="min-w-0 rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xs sm:p-6">
+                <div className="flex items-start justify-between gap-3 sm:gap-4">
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <h2 className="flex flex-wrap items-center gap-2 text-sm font-extrabold text-zinc-900 sm:text-base">
+                      <Bell className="h-5 w-5 shrink-0 text-[#E11D48]" />
                       <span>24h Real-Time Craving Notification Engine</span>
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
@@ -1960,32 +1964,32 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                 {/* Live Engine Stats */}
                 {engagementStats && (
                   <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
-                      <p className="text-[11px] font-semibold text-zinc-500">
+                    <div className="min-w-0 rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                      <p className="truncate text-[11px] font-semibold text-zinc-500">
                         0-Order Signups
                       </p>
                       <p className="mt-0.5 text-lg font-extrabold text-[#E11D48]">
                         {engagementStats.noOrderCustomers}
                       </p>
                     </div>
-                    <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
-                      <p className="text-[11px] font-semibold text-zinc-500">
+                    <div className="min-w-0 rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                      <p className="truncate text-[11px] font-semibold text-zinc-500">
                         Sent (Last 24h)
                       </p>
                       <p className="mt-0.5 text-lg font-extrabold text-emerald-700">
                         {engagementStats.sentLast24h}
                       </p>
                     </div>
-                    <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
-                      <p className="text-[11px] font-semibold text-zinc-500">
+                    <div className="min-w-0 rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                      <p className="truncate text-[11px] font-semibold text-zinc-500">
                         Push Devices
                       </p>
                       <p className="mt-0.5 text-lg font-extrabold text-zinc-900">
                         {engagementStats.pushSubscribers}
                       </p>
                     </div>
-                    <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
-                      <p className="text-[11px] font-semibold text-zinc-500">
+                    <div className="min-w-0 rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                      <p className="truncate text-[11px] font-semibold text-zinc-500">
                         Open Areas Now
                       </p>
                       <p className="mt-0.5 truncate text-xs font-extrabold text-zinc-900">
@@ -2000,8 +2004,8 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                 )}
 
                 {/* WhatsApp Delivery Toggle */}
-                <div className="mt-4 flex items-center justify-between gap-4 rounded-xl border border-zinc-200/80 bg-zinc-50/70 px-4 py-3">
-                  <div>
+                <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-zinc-200/80 bg-zinc-50/70 px-3 py-2.5 sm:gap-4 sm:px-4 sm:py-3">
+                  <div className="min-w-0">
                     <p className="text-xs font-extrabold text-zinc-900">
                       Also Send on WhatsApp (1x / 24h Max)
                     </p>
@@ -2038,14 +2042,14 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                 </div>
 
                 {/* Manual Run Button */}
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
                   <button
                     type="button"
                     disabled={runningEngine}
                     onClick={() => void handleRunEngagementEngineNow()}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#E11D48] px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#E11D48] px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#BE123C] disabled:opacity-50 sm:w-auto"
                   >
-                    <Bell className="h-3.5 w-3.5" />
+                    <Bell className="h-3.5 w-3.5 shrink-0" />
                     <span>
                       {runningEngine
                         ? "Sending Notifications..."
@@ -2075,7 +2079,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
       {/* Mobile Bottom Navigation Bar for Super Admin */}
       <nav
         aria-label="Super Admin quick navigation"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-zinc-200 bg-white/95 px-1 py-1.5 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur-md lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-zinc-200 bg-white/95 px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur-md lg:hidden"
       >
         <button
           type="button"
@@ -2089,7 +2093,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
           <Clock className="h-4 w-4" />
           <span>Verify</span>
           {pendingRestaurantsCount > 0 && (
-            <span className="absolute top-0.5 right-2.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#E11D48] px-1 text-[9px] font-extrabold text-white">
+            <span className="absolute top-0.5 right-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#E11D48] px-1 text-[9px] font-extrabold text-white">
               {pendingRestaurantsCount}
             </span>
           )}
@@ -2111,7 +2115,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
         <button
           type="button"
           onClick={() => setActiveTab("users")}
-          className={`flex flex-col items-center justify-center gap-0.5 rounded-[5px] py-1 text-[10px] font-bold transition ${
+          className={`relative flex flex-col items-center justify-center gap-0.5 rounded-[5px] py-1 text-[10px] font-bold transition ${
             activeTab === "users"
               ? "text-[#E11D48]"
               : "text-zinc-500 hover:text-zinc-900"
@@ -2119,6 +2123,9 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
         >
           <Users className="h-4 w-4" />
           <span>Users</span>
+          {onlineUsersCount > 0 && (
+            <span className="absolute top-0.5 right-2.5 h-2 w-2 rounded-full bg-emerald-500" />
+          )}
         </button>
 
         <button
@@ -2137,10 +2144,22 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
         <button
           type="button"
           onClick={() => setSidebarOpen(true)}
-          className="flex flex-col items-center justify-center gap-0.5 rounded-[5px] py-1 text-[10px] font-bold text-zinc-500 transition hover:text-zinc-900"
+          className={`relative flex flex-col items-center justify-center gap-0.5 rounded-[5px] py-1 text-[10px] font-bold transition ${
+            activeTab === "subscriptions" ||
+            activeTab === "promotions" ||
+            activeTab === "deletions" ||
+            activeTab === "settings"
+              ? "text-[#E11D48]"
+              : "text-zinc-500 hover:text-zinc-900"
+          }`}
         >
           <Menu className="h-4 w-4" />
           <span>More</span>
+          {pendingDeletionsCount > 0 && (
+            <span className="absolute top-0.5 right-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#E11D48] px-1 text-[9px] font-extrabold text-white">
+              {pendingDeletionsCount}
+            </span>
+          )}
         </button>
       </nav>
     </div>

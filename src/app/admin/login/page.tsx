@@ -38,16 +38,16 @@ export default function SuperAdminLoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-900">
+    <div className="min-h-screen overflow-x-clip bg-zinc-50 text-zinc-900">
       <header className="border-b border-zinc-200/80 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-3 py-2.5 sm:px-4 sm:py-3">
           <Link href="/" className="flex items-center">
             <Image
               src="/khaofox-logo.png"
               alt="Khaofox"
               width={150}
               height={47}
-              className="h-9 w-auto object-contain"
+              className="h-8 w-auto object-contain sm:h-9"
             />
           </Link>
 
@@ -61,8 +61,8 @@ export default function SuperAdminLoginPage() {
         </div>
       </header>
 
-      <main className="mx-auto flex max-w-md flex-col justify-center px-4 py-12 sm:py-16">
-        <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
+      <main className="mx-auto flex max-w-md flex-col justify-center px-3 py-8 sm:px-4 sm:py-16">
+        <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-8">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-[#E11D48]">
             <ShieldCheck className="h-3.5 w-3.5" />
             Khaofox Super Admin
