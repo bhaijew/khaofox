@@ -20,11 +20,11 @@ interface AdminBannerItem {
 }
 
 const PRESET_BANNER_IMAGES = [
-  { label: "Biryani", url: "/categories/biryani.jpg" },
   { label: "Pizza", url: "/categories/pizza.jpg" },
-  { label: "Karahi", url: "/categories/karahi.jpg" },
-  { label: "BBQ", url: "/categories/bbq.jpg" },
-  { label: "Zinger", url: "/categories/zinger.jpg" },
+  { label: "Burger", url: "/categories/zinger.jpg" },
+  { label: "Shawarma", url: "/menu/shawarma.jpg" },
+  { label: "Nuggets", url: "/menu/wings-nuggets.jpg" },
+  { label: "Biryani", url: "/categories/biryani.jpg" },
 ];
 
 const GRADIENT_OPTIONS = [

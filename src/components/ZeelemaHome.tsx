@@ -50,15 +50,19 @@ interface ZeelemaHomeProps {
 }
 
 const CATEGORIES = [
-  { id: "All", label: "All", image: "/categories/all.jpg" },
-  { id: "Biryani", label: "Biryani", image: "/categories/biryani.jpg" },
-  { id: "Zinger", label: "Zinger", image: "/categories/zinger.jpg" },
-  { id: "Pizza", label: "Pizza", image: "/categories/pizza.jpg" },
-  { id: "Karahi", label: "Karahi", image: "/categories/karahi.jpg" },
-  { id: "BBQ", label: "BBQ", image: "/categories/bbq.jpg" },
-  { id: "Chai", label: "Chai", image: "/categories/chai.jpg" },
-  { id: "Desserts", label: "Desserts", image: "/categories/desserts.jpg" },
+  { id: "All", label: "All", image: "/categories/all.jpg", keywords: [] as readonly string[] },
+  { id: "Pizza", label: "Pizza", image: "/categories/pizza.jpg", keywords: ["pizza", "crust", "calzone"] as readonly string[] },
+  { id: "Burger", label: "Burger", image: "/categories/zinger.jpg", keywords: ["burger", "zinger", "patty"] as readonly string[] },
+  { id: "Shawarma", label: "Shawarma", image: "/menu/shawarma.jpg", keywords: ["shawarma", "shwarma", "wrap", "paratha roll", "platter"] as readonly string[] },
+  { id: "Nuggets", label: "Nuggets", image: "/menu/wings-nuggets.jpg", keywords: ["nugget", "nuggets", "wings", "hot wings", "strips"] as readonly string[] },
+  { id: "Biryani", label: "Biryani", image: "/categories/biryani.jpg", keywords: ["biryani", "pulao"] as readonly string[] },
+  { id: "Chai", label: "Chai", image: "/categories/chai.jpg", keywords: ["chai", "tea", "coffee", "shake", "shakes"] as readonly string[] },
+  { id: "Desserts", label: "Desserts", image: "/categories/desserts.jpg", keywords: ["dessert", "cake", "sweet", "ice cream", "brownie", "kheer"] as readonly string[] },
 ] as const;
+
+const CATEGORY_KEYWORDS_MAP: Record<string, readonly string[]> = Object.fromEntries(
+  CATEGORIES.map((c) => [c.id.toLowerCase(), c.keywords])
+);
 
 const COPY = {
   en: {
@@ -78,7 +82,7 @@ const COPY = {
     heroTitlePrefix: "Order with",
     heroTitleBrand: "Khaofox",
     heroSubtitle:
-      "Dil Se, Ghar Tak — Fresh Biryani, Zinger, Pizza & Karahi delivered straight from your favorite local restaurants.",
+      "Dil Se, Ghar Tak — Fresh Pizza, Burgers, Shawarma & Nuggets delivered straight from your favorite local restaurants.",
     findFood: "Find Food",
     cravingTitle: "What are you craving?",
     popularTitle: "Popular Restaurants",
@@ -86,7 +90,7 @@ const COPY = {
     fastDelivery: "20–35 min local delivery",
     codHighlight: "Pay Cash on Delivery",
     localTop: "Top local kitchens",
-    searchPlaceholder: "Biryani, Zinger, Pizza Search karo...",
+    searchPlaceholder: "Pizza, Burger, Shawarma, Nuggets search karo...",
     allAreas: "All Areas",
     sponsored: "Sponsored",
     mins: "mins",
@@ -119,7 +123,7 @@ const COPY = {
     heroTitlePrefix: "آرڈر کریں",
     heroTitleBrand: "کھاؤفاکس کے ساتھ",
     heroSubtitle:
-      "دل سے، گھر تک — اپنے قریبی ریسٹورنٹس سے تازہ بریانی، زنگر، پیزا اور کڑاہی منگوائیں۔",
+      "دل سے، گھر تک — اپنے قریبی ریسٹورنٹس سے تازہ پیزا، برگر، شوارما اور نگٹس منگوائیں۔",
     findFood: "کھانا تلاش کریں",
     cravingTitle: "آج کیا کھانے کا دل ہے؟",
     popularTitle: "مشہور ریسٹورنٹس",
@@ -127,7 +131,7 @@ const COPY = {
     fastDelivery: "20 سے 35 منٹ میں ڈیلیوری",
     codHighlight: "کیش آن ڈیلیوری کی سہولت",
     localTop: "مقامی مشہور ریسٹورنٹس",
-    searchPlaceholder: "بریانی، زنگر، پیزا سرچ کریں...",
+    searchPlaceholder: "پیزا، برگر، شوارما، نگٹس سرچ کریں...",
     allAreas: "تمام علاقے",
     sponsored: "اسپانسرڈ",
     mins: "منٹ",
@@ -146,8 +150,9 @@ const COPY = {
 } as const;
 
 const RESTAURANT_IMAGE_MAP: Record<string, string> = {
-  karahi: "/categories/karahi.jpg",
-  bbq: "/categories/bbq.jpg",
+  shawarma: "/menu/shawarma.jpg",
+  nuggets: "/menu/wings-nuggets.jpg",
+  wings: "/menu/wings-nuggets.jpg",
   zinger: "/categories/zinger.jpg",
   burger: "/categories/zinger.jpg",
   pizza: "/categories/pizza.jpg",
@@ -163,9 +168,9 @@ function getRestaurantCoverImage(categories: string[]): string {
     if (direct) return direct;
     if (low.includes("pizza")) return "/categories/pizza.jpg";
     if (low.includes("zinger") || low.includes("burger")) return "/categories/zinger.jpg";
-    if (low.includes("karahi")) return "/categories/karahi.jpg";
+    if (low.includes("shawarma")) return "/menu/shawarma.jpg";
+    if (low.includes("nugget") || low.includes("wing")) return "/menu/wings-nuggets.jpg";
     if (low.includes("biryani")) return "/categories/biryani.jpg";
-    if (low.includes("bbq") || low.includes("tikka") || low.includes("kabab")) return "/categories/bbq.jpg";
     if (low.includes("chai")) return "/categories/chai.jpg";
     if (low.includes("dessert") || low.includes("sweet")) return "/categories/desserts.jpg";
   }
@@ -1063,21 +1068,62 @@ export function ZeelemaHome({
     };
   }, []);
 
+  // Pre-compute O(1) category & menu search index once so category clicks filter in nanoseconds
+  const restaurantSearchIndex = useMemo(() => {
+    const haystacks = new Map<string, string>();
+    const categoryMatches = new Map<string, Set<string>>();
+
+    for (const cat of CATEGORIES) {
+      if (cat.id !== "All") {
+        categoryMatches.set(cat.id.toLowerCase(), new Set<string>());
+      }
+    }
+
+    for (const r of restaurants) {
+      const menuHaystack = [
+        r.name,
+        r.areaName,
+        r.offerText ?? "",
+        ...r.categories,
+        r.menuSearchText ?? "",
+      ]
+        .join(" ")
+        .toLowerCase();
+      haystacks.set(r.id, menuHaystack);
+
+      for (const cat of CATEGORIES) {
+        if (cat.id === "All") continue;
+        const catKey = cat.id.toLowerCase();
+        const kws = CATEGORY_KEYWORDS_MAP[catKey] ?? [catKey];
+        if (kws.some((kw) => menuHaystack.includes(kw))) {
+          categoryMatches.get(catKey)?.add(r.id);
+        }
+      }
+    }
+
+    return { haystacks, categoryMatches };
+  }, [restaurants]);
+
   const filteredRestaurants = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const selectedCatKey = selectedCategory.toLowerCase();
+    const matchedCatIds =
+      selectedCategory !== "All"
+        ? restaurantSearchIndex.categoryMatches.get(selectedCatKey)
+        : null;
 
     const list = restaurants.filter((restaurant) => {
       if (selectedArea !== "all" && restaurant.areaSlug !== selectedArea) {
         return false;
       }
 
-      if (
-        selectedCategory !== "All" &&
-        !restaurant.categories.some(
-          (c) => c.toLowerCase() === selectedCategory.toLowerCase()
-        )
-      ) {
-        return false;
+      if (selectedCategory !== "All") {
+        if (matchedCatIds) {
+          if (!matchedCatIds.has(restaurant.id)) return false;
+        } else {
+          const hay = restaurantSearchIndex.haystacks.get(restaurant.id) ?? "";
+          if (!hay.includes(selectedCatKey)) return false;
+        }
       }
 
       if (smartFilter === "open" && !restaurant.isOpen) return false;
@@ -1100,15 +1146,7 @@ export function ZeelemaHome({
 
       if (!q) return true;
 
-      const haystack = [
-        restaurant.name,
-        restaurant.areaName,
-        restaurant.offerText ?? "",
-        ...restaurant.categories,
-      ]
-        .join(" ")
-        .toLowerCase();
-
+      const haystack = restaurantSearchIndex.haystacks.get(restaurant.id) ?? "";
       return haystack.includes(q);
     });
 
@@ -1123,7 +1161,7 @@ export function ZeelemaHome({
       return [...list].sort((a, b) => b.rating - a.rating);
     }
     return list;
-  }, [restaurants, selectedArea, selectedCategory, searchQuery, smartFilter]);
+  }, [restaurants, restaurantSearchIndex, selectedArea, selectedCategory, searchQuery, smartFilter]);
 
 
   const areaRestaurantCounts = useMemo(() => {
@@ -1587,7 +1625,7 @@ export function ZeelemaHome({
             {/* Quick Popular Dish Chips */}
             <div className="mt-3.5 flex flex-wrap items-center gap-1.5 text-xs">
               <span className="font-semibold text-zinc-500">Popular:</span>
-              {["Biryani", "Zinger", "Karahi", "Pizza", "BBQ"].map((dish) => (
+              {["Pizza", "Burger", "Shawarma", "Nuggets", "Biryani"].map((dish) => (
                 <button
                   key={dish}
                   type="button"
@@ -1646,14 +1684,21 @@ export function ZeelemaHome({
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-4 gap-2 sm:flex sm:flex-wrap sm:gap-4">
+            <div className="mt-4 grid grid-cols-4 gap-2 sm:flex sm:flex-wrap sm:gap-4">
           {CATEGORIES.map((category) => {
             const active = selectedCategory === category.id;
             return (
               <button
                 key={category.id}
                 type="button"
-                onClick={() => setSelectedCategory(category.id)}
+                onClick={() => {
+                  setSelectedCategory(category.id);
+                  if (category.id !== "All") {
+                    document
+                      .getElementById("restaurants-list")
+                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }
+                }}
                 className="group flex w-full flex-col items-center text-center focus:outline-none sm:w-24"
               >
                 <div
@@ -1708,11 +1753,23 @@ export function ZeelemaHome({
         <div className="mb-4 flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <h2 className="truncate text-xl font-bold tracking-tight text-zinc-900 sm:text-2xl">
-              {t.allRestaurantsTitle}
+              {selectedCategory !== "All"
+                ? `${selectedCategory} Restaurants`
+                : t.allRestaurantsTitle}
             </h2>
             <span className="shrink-0 rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-600">
               {filteredRestaurants.length}
             </span>
+            {selectedCategory !== "All" && (
+              <button
+                type="button"
+                onClick={() => setSelectedCategory("All")}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-[#E11D48] hover:bg-rose-100"
+              >
+                <span>{selectedCategory}</span>
+                <X className="h-3 w-3" />
+              </button>
+            )}
             {smartFilter !== "all" && (
               <button
                 type="button"
@@ -1760,13 +1817,17 @@ export function ZeelemaHome({
         {filteredRestaurants.length === 0 ? (
           <div className="rounded-xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500">
             <p>{t.noResults}</p>
-            {smartFilter !== "all" && (
+            {(smartFilter !== "all" || selectedCategory !== "All" || searchQuery.trim() !== "") && (
               <button
                 type="button"
-                onClick={() => setSmartFilter("all")}
+                onClick={() => {
+                  setSmartFilter("all");
+                  setSelectedCategory("All");
+                  setSearchQuery("");
+                }}
                 className="mt-3 rounded-xl bg-[#E11D48] px-4 py-2 text-xs font-bold text-white hover:bg-[#BE123C]"
               >
-                Clear Filter
+                Show All Restaurants
               </button>
             )}
           </div>

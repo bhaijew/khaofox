@@ -183,6 +183,7 @@ export interface PublicRestaurant {
   jazzcashNumber?: string | null;
   jazzcashTitle?: string | null;
   categories: string[];
+  menuSearchText?: string;
 }
 
 export interface ProductVariantOption {
@@ -266,6 +267,7 @@ interface RestaurantRow {
   jazzcash_number?: string | null;
   jazzcash_title?: string | null;
   categories: string[] | null;
+  menu_search_text?: string | null;
 }
 
 async function fetchPublicRestaurantsFromDb(): Promise<{
@@ -326,7 +328,13 @@ async function fetchPublicRestaurantsFromDb(): Promise<{
            FROM menu_items m
            WHERE m.restaurant_id = r.id AND m.is_available = TRUE),
           '{}'
-        ) AS categories
+        ) AS categories,
+        COALESCE(
+          (SELECT STRING_AGG(DISTINCT LOWER(COALESCE(m.category, '') || ' ' || COALESCE(m.name, '')), ' ')
+           FROM menu_items m
+           WHERE m.restaurant_id = r.id AND m.is_available = TRUE),
+          ''
+        ) AS menu_search_text
       FROM restaurants r
       INNER JOIN areas a ON a.id = r.area_id
       WHERE r.is_active = TRUE AND a.is_active = TRUE
@@ -381,6 +389,7 @@ async function fetchPublicRestaurantsFromDb(): Promise<{
         minMenuPricePkr: row.min_menu_price_pkr ?? null,
         hasDeals: Boolean(row.has_deals),
         categories: row.categories ?? [],
+        menuSearchText: row.menu_search_text ?? "",
       };
     }),
   };
