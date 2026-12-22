@@ -492,6 +492,14 @@ export default function PartnerRegisterPage() {
                   </p>
                 )}
 
+                <p className="rounded-[5px] border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
+                  <strong>Tax Responsibility Notice:</strong> Right after
+                  account creation, the shop owner will digitally sign the{" "}
+                  <strong>Shop Tax Responsibility Declaration</strong> inside
+                  the Partner Dashboard confirming that the restaurant owner
+                  handles and pays all shop taxes directly.
+                </p>
+
                 <button
                   type="submit"
                   disabled={submitting || !whatsappVerified}

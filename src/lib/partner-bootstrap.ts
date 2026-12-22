@@ -55,6 +55,12 @@ export interface PartnerBootstrapProfile {
   easypaisaTitle: string;
   jazzcashNumber: string;
   jazzcashTitle: string;
+  taxAgreementAccepted: boolean;
+  taxAgreementAcceptedAt: string | null;
+  taxAgreementOwnerName: string | null;
+  taxAgreementCnic: string | null;
+  taxAgreementIp: string | null;
+  taxAgreementVersion: string;
 }
 
 export interface PartnerBootstrapData {
@@ -110,6 +116,12 @@ export async function loadPartnerBootstrapData(
     easypaisa_title: string | null;
     jazzcash_number: string | null;
     jazzcash_title: string | null;
+    tax_agreement_accepted: boolean | null;
+    tax_agreement_accepted_at: string | null;
+    tax_agreement_owner_name: string | null;
+    tax_agreement_cnic: string | null;
+    tax_agreement_ip: string | null;
+    tax_agreement_version: string | null;
     updated_at: string;
   }>(
     `SELECT
@@ -156,6 +168,12 @@ export async function loadPartnerBootstrapData(
       r.easypaisa_title,
       r.jazzcash_number,
       r.jazzcash_title,
+      COALESCE(r.tax_agreement_accepted, FALSE) AS tax_agreement_accepted,
+      r.tax_agreement_accepted_at::text AS tax_agreement_accepted_at,
+      r.tax_agreement_owner_name,
+      r.tax_agreement_cnic,
+      r.tax_agreement_ip,
+      COALESCE(r.tax_agreement_version, 'v1.0') AS tax_agreement_version,
       r.updated_at::text AS updated_at
     FROM restaurants r
     INNER JOIN areas a ON a.id = r.area_id
@@ -215,6 +233,12 @@ export async function loadPartnerBootstrapData(
           easypaisaTitle: row.easypaisa_title ?? "",
           jazzcashNumber: row.jazzcash_number ?? "",
           jazzcashTitle: row.jazzcash_title ?? "",
+          taxAgreementAccepted: Boolean(row.tax_agreement_accepted),
+          taxAgreementAcceptedAt: row.tax_agreement_accepted_at ?? null,
+          taxAgreementOwnerName: row.tax_agreement_owner_name ?? null,
+          taxAgreementCnic: row.tax_agreement_cnic ?? null,
+          taxAgreementIp: row.tax_agreement_ip ?? null,
+          taxAgreementVersion: row.tax_agreement_version ?? "v1.0",
         };
       })()
     : null;

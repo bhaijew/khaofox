@@ -46,6 +46,25 @@ export default function TermsPage() {
             inside the Partner Dashboard.
           </p>
         </div>
+
+        <div>
+          <h2 className="text-base font-bold text-zinc-900">
+            4. Restaurant Owner Tax &amp; Legal Responsibility
+          </h2>
+          <p className="mt-1">
+            Khaofox is solely a digital ordering technology platform. Every
+            registered restaurant operates as an independent business and
+            receives customer payments directly. Upon opening a Partner
+            Dashboard account, each restaurant owner digitally signs the{" "}
+            <strong>Khaofox Shop Tax Responsibility Declaration</strong>{" "}
+            confirming that they are 100% solely responsible for filing and
+            paying all applicable Federal, Provincial, and Local taxes in
+            Pakistan (including FBR Income Tax, Provincial Sales Tax on Services
+            such as PRA / SRB / KPRA / BRA, and Food Authority licensing) on
+            their own sales and revenue. Khaofox bears zero liability for any
+            restaurant&apos;s taxes.
+          </p>
+        </div>
       </section>
     </InfoPageShell>
   );

@@ -61,6 +61,10 @@ import { LocationPickerMap } from "@/components/LocationPickerMap";
 import { PartnerAccountPanel } from "@/components/PartnerAccountPanel";
 import { PartnerReviewsPanel } from "@/components/PartnerReviewsPanel";
 import { PartnerSalesAnalyticsCard } from "@/components/PartnerSalesAnalyticsCard";
+import {
+  PartnerTaxAgreementModal,
+  type TaxDeclarationSummary,
+} from "@/components/PartnerTaxDeclaration";
 import { ProductVariantsEditor } from "@/components/ProductVariantsEditor";
 import type { PartnerSession } from "@/lib/auth";
 import { PRESET_CANCEL_REASONS } from "@/lib/delivery-pricing";
@@ -516,6 +520,21 @@ export function PartnerDashboard({
   );
   const [proofModalOrder, setProofModalOrder] = useState<PartnerOrder | null>(
     null
+  );
+  const [taxDeclaration, setTaxDeclaration] = useState<TaxDeclarationSummary>(
+    () => ({
+      accepted: Boolean(initProfile?.taxAgreementAccepted),
+      acceptedAt: initProfile?.taxAgreementAcceptedAt ?? null,
+      ownerName: initProfile?.taxAgreementOwnerName ?? null,
+      cnicOrNtn: initProfile?.taxAgreementCnic ?? null,
+      acceptedIp: initProfile?.taxAgreementIp ?? null,
+      version: initProfile?.taxAgreementVersion ?? "v1.0",
+      restaurantName: initProfile?.name ?? session.restaurantName,
+      areaName: initProfile?.areaName ?? "",
+      phone: initProfile?.phone ?? "",
+      email: session.email,
+      referenceId: `KF-TAX-${session.restaurantId.slice(0, 8).toUpperCase()}`,
+    })
   );
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
@@ -3022,6 +3041,7 @@ export function PartnerDashboard({
           <PartnerAccountPanel
             initialEmail={partnerEmail}
             restaurantName={session.restaurantName}
+            taxDeclaration={taxDeclaration}
             onEmailUpdated={(nextEmail) => setPartnerEmail(nextEmail)}
           />
         )}
@@ -5799,6 +5819,17 @@ export function PartnerDashboard({
             </div>
           </form>
         </div>
+      )}
+
+      {/* Mandatory Post-Account Tax Responsibility Declaration Modal */}
+      {initProfile && !taxDeclaration.accepted && (
+        <PartnerTaxAgreementModal
+          restaurantName={taxDeclaration.restaurantName || session.restaurantName}
+          areaName={taxDeclaration.areaName || "Pakistan"}
+          phone={taxDeclaration.phone || initProfile.phone || ""}
+          email={partnerEmail}
+          onAccepted={(record) => setTaxDeclaration(record)}
+        />
       )}
 
       {/* Mobile Bottom Navigation Bar for Partner Kitchens */}

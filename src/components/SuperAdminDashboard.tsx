@@ -13,6 +13,7 @@ import {
   CreditCard,
   ExternalLink,
   Eye,
+  FileCheck2,
   Gift,
   LogOut,
   Mail,
@@ -43,6 +44,10 @@ import type {
 } from "@/app/api/admin/overview/route";
 import type { AdminSession } from "@/lib/admin-auth";
 import { AdminBannersManager } from "@/components/AdminBannersManager";
+import {
+  TaxComplianceReportModal,
+  type TaxDeclarationSummary,
+} from "@/components/PartnerTaxDeclaration";
 
 interface SuperAdminDashboardProps {
   session: AdminSession;
@@ -109,6 +114,8 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsNotice, setSettingsNotice] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [taxReportModal, setTaxReportModal] =
+    useState<TaxDeclarationSummary | null>(null);
   const [statusFilter, setStatusFilter] = useState<
     "all" | "pending" | "active" | "sponsored"
   >("all");
@@ -701,6 +708,59 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                     : "translate-x-1"
                 }`}
               />
+            </button>
+          </div>
+
+          {/* Owner Tax Responsibility Declaration Status + Report */}
+          <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-zinc-50/80 px-3 py-2">
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-[11px] font-bold text-zinc-800">
+                <FileCheck2
+                  className={`h-3.5 w-3.5 shrink-0 ${
+                    restaurant.taxAgreementAccepted
+                      ? "text-emerald-600"
+                      : "text-amber-600"
+                  }`}
+                />
+                <span className="truncate">
+                  {restaurant.taxAgreementAccepted
+                    ? "Tax Declaration Signed"
+                    : "Tax Declaration Pending"}
+                </span>
+              </p>
+              <p className="truncate text-[10px] text-zinc-500">
+                {restaurant.taxAgreementAccepted
+                  ? `${restaurant.taxAgreementOwnerName ?? "Owner"} • ${
+                      restaurant.taxAgreementAcceptedAt
+                        ? new Date(
+                            restaurant.taxAgreementAcceptedAt
+                          ).toLocaleDateString("en-PK", {
+                            timeZone: "Asia/Karachi",
+                          })
+                        : ""
+                    }`
+                  : "Prompts owner on next login"}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                setTaxReportModal({
+                  accepted: restaurant.taxAgreementAccepted,
+                  acceptedAt: restaurant.taxAgreementAcceptedAt,
+                  ownerName: restaurant.taxAgreementOwnerName,
+                  cnicOrNtn: restaurant.taxAgreementCnic,
+                  acceptedIp: restaurant.taxAgreementIp,
+                  version: restaurant.taxAgreementVersion || "v1.0",
+                  restaurantName: restaurant.name,
+                  areaName: restaurant.areaName,
+                  phone: restaurant.phone,
+                  referenceId: `KF-TAX-${restaurant.id.slice(0, 8).toUpperCase()}`,
+                })
+              }
+              className="shrink-0 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E11D48]"
+            >
+              Report
             </button>
           </div>
         </div>
@@ -2075,6 +2135,14 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
           )}
         </main>
       </div>
+
+      {/* Tax Responsibility Compliance Report Modal */}
+      {taxReportModal && (
+        <TaxComplianceReportModal
+          record={taxReportModal}
+          onClose={() => setTaxReportModal(null)}
+        />
+      )}
 
       {/* Mobile Bottom Navigation Bar for Super Admin */}
       <nav

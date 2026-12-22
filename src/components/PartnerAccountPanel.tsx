@@ -5,24 +5,34 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  FileCheck2,
   KeyRound,
   Loader2,
   Mail,
   MessageCircle,
+  Printer,
   ShieldCheck,
 } from "lucide-react";
+import {
+  openPrintableTaxReport,
+  TaxComplianceReportModal,
+  type TaxDeclarationSummary,
+} from "@/components/PartnerTaxDeclaration";
 
 interface PartnerAccountPanelProps {
   initialEmail: string;
   restaurantName: string;
+  taxDeclaration?: TaxDeclarationSummary;
   onEmailUpdated?: (nextEmail: string) => void;
 }
 
 export function PartnerAccountPanel({
   initialEmail,
   restaurantName,
+  taxDeclaration,
   onEmailUpdated,
 }: PartnerAccountPanelProps) {
+  const [showTaxReport, setShowTaxReport] = useState(false);
   const [currentEmail, setCurrentEmail] = useState(initialEmail);
   const [maskedPhone, setMaskedPhone] = useState("");
   const [hasPhone, setHasPhone] = useState(true);
@@ -412,6 +422,71 @@ export function PartnerAccountPanel({
           <span>{saving ? "Verifying & Saving..." : "Verify OTP & Save Account"}</span>
         </button>
       </form>
+
+      {/* Signed Shop Tax Responsibility Compliance Report Card */}
+      {taxDeclaration && (
+        <div className="rounded-[5px] border border-zinc-200 bg-white p-4 shadow-2xs sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-2.5">
+              <span
+                className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] ${
+                  taxDeclaration.accepted
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "bg-amber-50 text-amber-700"
+                }`}
+              >
+                <FileCheck2 className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm font-extrabold text-zinc-900">
+                    Shop Tax Responsibility Report
+                  </h3>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${
+                      taxDeclaration.accepted
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-amber-100 text-amber-800"
+                    }`}
+                  >
+                    {taxDeclaration.accepted ? "Signed" : "Pending"}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs text-zinc-600">
+                  {taxDeclaration.accepted
+                    ? `Digitally signed by ${taxDeclaration.ownerName ?? "Owner"} • Ref ${taxDeclaration.referenceId}`
+                    : "Owner tax declaration pending acceptance."}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              <button
+                type="button"
+                onClick={() => setShowTaxReport(true)}
+                className="flex-1 rounded-[5px] border border-zinc-200 bg-white px-3 py-2 text-xs font-bold text-zinc-800 transition hover:bg-zinc-50 sm:flex-initial"
+              >
+                View Report
+              </button>
+              <button
+                type="button"
+                onClick={() => openPrintableTaxReport(taxDeclaration)}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[5px] bg-zinc-900 px-3 py-2 text-xs font-bold text-white transition hover:bg-zinc-800 sm:flex-initial"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                <span>Print / PDF</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showTaxReport && taxDeclaration && (
+        <TaxComplianceReportModal
+          record={taxDeclaration}
+          onClose={() => setShowTaxReport(false)}
+        />
+      )}
     </section>
   );
 }

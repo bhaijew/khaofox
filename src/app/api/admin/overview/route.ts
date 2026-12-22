@@ -15,6 +15,12 @@ export interface AdminRestaurant {
   sponsorExpiresAt: string | null;
   onlinePaymentAllowed: boolean;
   onlinePaymentEnabled: boolean;
+  taxAgreementAccepted: boolean;
+  taxAgreementAcceptedAt: string | null;
+  taxAgreementOwnerName: string | null;
+  taxAgreementCnic: string | null;
+  taxAgreementIp: string | null;
+  taxAgreementVersion: string;
   createdAt: string;
   menuCount: number;
   orderCount: number;
@@ -109,6 +115,12 @@ export async function GET() {
           sponsor_expires_at: string | null;
           online_payment_allowed: boolean | null;
           online_payment_enabled: boolean | null;
+          tax_agreement_accepted: boolean | null;
+          tax_agreement_accepted_at: string | null;
+          tax_agreement_owner_name: string | null;
+          tax_agreement_cnic: string | null;
+          tax_agreement_ip: string | null;
+          tax_agreement_version: string | null;
           created_at: string;
           menu_count: number;
           order_count: number;
@@ -126,6 +138,12 @@ export async function GET() {
             r.sponsor_expires_at::text AS sponsor_expires_at,
             COALESCE(r.online_payment_allowed, FALSE) AS online_payment_allowed,
             COALESCE(r.online_payment_enabled, FALSE) AS online_payment_enabled,
+            COALESCE(r.tax_agreement_accepted, FALSE) AS tax_agreement_accepted,
+            r.tax_agreement_accepted_at::text AS tax_agreement_accepted_at,
+            r.tax_agreement_owner_name,
+            r.tax_agreement_cnic,
+            r.tax_agreement_ip,
+            COALESCE(r.tax_agreement_version, 'v1.0') AS tax_agreement_version,
             r.created_at::text AS created_at,
             COUNT(DISTINCT m.id)::int AS menu_count,
             COUNT(DISTINCT o.id)::int AS order_count
@@ -329,6 +347,12 @@ export async function GET() {
           sponsorExpiresAt: r.sponsor_expires_at,
           onlinePaymentAllowed: Boolean(r.online_payment_allowed),
           onlinePaymentEnabled: Boolean(r.online_payment_enabled),
+          taxAgreementAccepted: Boolean(r.tax_agreement_accepted),
+          taxAgreementAcceptedAt: r.tax_agreement_accepted_at,
+          taxAgreementOwnerName: r.tax_agreement_owner_name,
+          taxAgreementCnic: r.tax_agreement_cnic,
+          taxAgreementIp: r.tax_agreement_ip,
+          taxAgreementVersion: r.tax_agreement_version ?? "v1.0",
           createdAt: r.created_at,
           menuCount: r.menu_count,
           orderCount: r.order_count,
