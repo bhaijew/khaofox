@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { after, NextResponse } from "next/server";
 import { getCustomerSession } from "@/lib/customer-auth";
-import { getPool } from "@/lib/db";
+import { getPool, query } from "@/lib/db";
 import { calculateDeliveryPricing } from "@/lib/delivery-pricing";
 import { publishPartnerOrderEvent } from "@/lib/realtime";
 import { isReferralEnabled } from "@/lib/site-settings";
@@ -17,7 +17,7 @@ import {
   formatStoreHours,
   normalizeTimeHHMM,
 } from "@/lib/store-hours";
-import { sendWhatsAppMessage } from "@/lib/whatsapp";
+import { sendWhatsAppMessageWithRetry } from "@/lib/whatsapp";
 
 function resolveSiteUrl(request: Request): string {
   const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
@@ -719,10 +719,24 @@ export async function POST(request: Request) {
       )
       .join("\n");
 
+    const placedAtPkt = new Date().toLocaleString("en-PK", {
+      timeZone: "Asia/Karachi",
+      day: "2-digit",
+      month: "short",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    });
+    const mapsPinUrl =
+      customerLat !== null && customerLng !== null
+        ? `https://maps.google.com/?q=${customerLat.toFixed(6)},${customerLng.toFixed(6)}`
+        : null;
+
     const ownerLines = [
-      `🔔 *NEW ORDER ALERT — Khaofox*`,
+      `🔔 *NEW ORDER ALERT — Khaofox Official*`,
       `━━━━━━━━━━━━━━━━━━`,
       `*Order Code:* ${orderCode}`,
+      `*Time (PKT):* ${placedAtPkt}`,
       `*Restaurant:* ${restaurant.name}`,
       `*Order Type:* ${orderType === "pickup" ? "Self-Pickup" : "Delivery"}${
         scheduledForIso
@@ -742,6 +756,7 @@ export async function POST(request: Request) {
       `📍 *Address:* ${deliveryAddress}${
         distanceKm !== null ? ` (~${distanceKm} km away)` : ""
       }`,
+      ...(mapsPinUrl ? [`🗺️ *Live GPS Pin:* ${mapsPinUrl}`] : []),
       ...(notes ? [`📝 *Notes:* ${notes}`] : []),
       ``,
       `🍽️ *Items:*`,
@@ -802,45 +817,72 @@ export async function POST(request: Request) {
       `📍 Track live status: ${trackUrl}`,
     ].join("\n");
 
-    // Push real-time order alert to Partner Dashboard + WhatsApp notifications in background
+    // Push real-time order alert to Partner Dashboard + sequential official WhatsApp automation
+    // Priority: 1) Shop's registered WhatsApp number FIRST (with retry + DB audit), 2) Customer confirmation
     after(async () => {
-      const jobs: Promise<void>[] = [
-        publishPartnerOrderEvent({
-          restaurantId: restaurant.id,
-          orderId,
-          orderCode,
-          createdAt: new Date().toISOString(),
-        }).catch(() => {}),
-        sendWhatsAppMessage(customerPhone, customerMessage).catch((err) => {
-          console.error("[WhatsApp] Customer order notification failed:", err);
-        }),
-      ];
+      const realtimeJob = publishPartnerOrderEvent({
+        restaurantId: restaurant.id,
+        orderId,
+        orderCode,
+        createdAt: new Date().toISOString(),
+      }).catch(() => {});
 
+      // 1. Priority: Official Khaofox WhatsApp Order Alert to shop's registered WhatsApp number
       if (restaurantPhone) {
-        jobs.push(
-          sendWhatsAppMessage(restaurantPhone, ownerLines.join("\n")).catch(
-            (err) => {
-              console.error(
-                "[WhatsApp] Restaurant owner order alert failed:",
-                err
-              );
-            }
-          )
+        const ownerRes = await sendWhatsAppMessageWithRetry(
+          restaurantPhone,
+          ownerLines.join("\n"),
+          2
+        );
+        if (ownerRes.ok) {
+          await query(
+            `UPDATE orders
+             SET owner_wa_notified = TRUE, owner_wa_notified_at = NOW(), owner_wa_error = NULL
+             WHERE id = $1`,
+            [orderId]
+          ).catch(() => {});
+        } else {
+          console.error(
+            "[WhatsApp] Restaurant owner order alert failed:",
+            ownerRes.error
+          );
+          await query(
+            `UPDATE orders
+             SET owner_wa_notified = FALSE, owner_wa_error = $2
+             WHERE id = $1`,
+            [orderId, (ownerRes.error ?? "Delivery failed").slice(0, 240)]
+          ).catch(() => {});
+        }
+
+        // Brief spacing so single-session WhatsApp automation gateway handles bursts smoothly
+        await new Promise((resolve) => setTimeout(resolve, 450));
+      }
+
+      // 2. Customer confirmation alert
+      const custRes = await sendWhatsAppMessageWithRetry(
+        customerPhone,
+        customerMessage,
+        2
+      );
+      if (!custRes.ok) {
+        console.error(
+          "[WhatsApp] Customer order notification failed:",
+          custRes.error
         );
       }
 
+      // 3. Referral reward alert (if applicable)
       if (referrerReward && referrerReward.phone) {
+        await new Promise((resolve) => setTimeout(resolve, 450));
         const refMsg = [
           `🎉 *Congratulations ${referrerReward.name}!*`,
           `Your referred friend just placed their first Khaofox order!`,
           `Use your reward promo code *${referrerReward.couponCode}* to get *Rs. ${referrerReward.rewardPkr} OFF* on your next order (min Rs. 500).`,
         ].join("\n");
-        jobs.push(
-          sendWhatsAppMessage(referrerReward.phone, refMsg).catch(() => {})
-        );
+        await sendWhatsAppMessageWithRetry(referrerReward.phone, refMsg, 1);
       }
 
-      await Promise.allSettled(jobs);
+      await realtimeJob;
     });
 
     return NextResponse.json(

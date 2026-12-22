@@ -51,3 +51,23 @@ export async function sendWhatsAppMessage(
     );
   }
 }
+
+export async function sendWhatsAppMessageWithRetry(
+  phone: string,
+  text: string,
+  maxAttempts = 2
+): Promise<{ ok: boolean; error?: string }> {
+  let lastError = "Unknown WhatsApp delivery error";
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      await sendWhatsAppMessage(phone, text);
+      return { ok: true };
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
+      if (attempt < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, 750 * attempt));
+      }
+    }
+  }
+  return { ok: false, error: lastError };
+}

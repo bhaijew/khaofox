@@ -539,6 +539,9 @@ export function PartnerDashboard({
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const [testingWaAlert, setTestingWaAlert] = useState(false);
+  const [waAlertNotice, setWaAlertNotice] = useState<string | null>(null);
+  const [waAlertError, setWaAlertError] = useState<string | null>(null);
 
   // Restaurant Delete Request (Admin approval required)
   const [deletionRequest, setDeletionRequest] =
@@ -3291,7 +3294,7 @@ export function PartnerDashboard({
                   htmlFor="prof-phone"
                   className="block text-xs font-semibold text-zinc-700"
                 >
-                  Kitchen Phone
+                  Registered Shop WhatsApp (Order Alerts)
                 </label>
                 <input
                   id="prof-phone"
@@ -3300,8 +3303,62 @@ export function PartnerDashboard({
                   maxLength={30}
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
+                  placeholder="03XXXXXXXXX"
                   className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
                 />
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-[5px] border border-emerald-200 bg-emerald-50/70 px-2.5 py-2">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-extrabold text-emerald-800">
+                      Official WhatsApp Order Alerts: ACTIVE
+                    </p>
+                    <p className="text-[10px] text-emerald-700">
+                      Every new order auto-alerts this registered WhatsApp number.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={testingWaAlert}
+                    onClick={async () => {
+                      setWaAlertError(null);
+                      setWaAlertNotice(null);
+                      setTestingWaAlert(true);
+                      try {
+                        const res = await fetch("/api/partner/test-whatsapp-alert", {
+                          method: "POST",
+                        });
+                        const data = (await res.json()) as {
+                          ok?: boolean;
+                          sentTo?: string;
+                          error?: string;
+                        };
+                        if (!res.ok || !data.ok) {
+                          setWaAlertError(data.error ?? "Could not send test alert.");
+                          return;
+                        }
+                        setWaAlertNotice(
+                          `Test order alert sent to ${data.sentTo ?? phone}! Check WhatsApp.`
+                        );
+                      } catch {
+                        setWaAlertError("Network error while sending test alert.");
+                      } finally {
+                        setTestingWaAlert(false);
+                      }
+                    }}
+                    className="shrink-0 rounded-[5px] bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                  >
+                    {testingWaAlert ? "Sending..." : "Test Alert"}
+                  </button>
+                </div>
+                {waAlertNotice && (
+                  <p className="mt-1.5 text-[11px] font-semibold text-emerald-700">
+                    {waAlertNotice}
+                  </p>
+                )}
+                {waAlertError && (
+                  <p className="mt-1.5 text-[11px] font-semibold text-rose-600">
+                    {waAlertError}
+                  </p>
+                )}
               </div>
 
               <div>
