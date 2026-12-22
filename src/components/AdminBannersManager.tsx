@@ -22,8 +22,8 @@ interface AdminBannerItem {
 const PRESET_BANNER_IMAGES = [
   { label: "Pizza", url: "/categories/pizza.jpg" },
   { label: "Burger", url: "/categories/zinger.jpg" },
-  { label: "Shawarma", url: "/menu/shawarma.jpg" },
-  { label: "Nuggets", url: "/menu/wings-nuggets.jpg" },
+  { label: "Shawarma", url: "/categories/shawarma.jpg" },
+  { label: "Nuggets", url: "/categories/nuggets.jpg" },
   { label: "Biryani", url: "/categories/biryani.jpg" },
 ];
 

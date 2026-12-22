@@ -53,8 +53,8 @@ const CATEGORIES = [
   { id: "All", label: "All", image: "/categories/all.jpg", keywords: [] as readonly string[] },
   { id: "Pizza", label: "Pizza", image: "/categories/pizza.jpg", keywords: ["pizza", "crust", "calzone"] as readonly string[] },
   { id: "Burger", label: "Burger", image: "/categories/zinger.jpg", keywords: ["burger", "zinger", "patty"] as readonly string[] },
-  { id: "Shawarma", label: "Shawarma", image: "/menu/shawarma.jpg", keywords: ["shawarma", "shwarma", "wrap", "paratha roll", "platter"] as readonly string[] },
-  { id: "Nuggets", label: "Nuggets", image: "/menu/wings-nuggets.jpg", keywords: ["nugget", "nuggets", "wings", "hot wings", "strips"] as readonly string[] },
+  { id: "Shawarma", label: "Shawarma", image: "/categories/shawarma.jpg", keywords: ["shawarma", "shwarma", "wrap", "paratha roll", "platter"] as readonly string[] },
+  { id: "Nuggets", label: "Nuggets", image: "/categories/nuggets.jpg", keywords: ["nugget", "nuggets", "wings", "hot wings", "strips"] as readonly string[] },
   { id: "Biryani", label: "Biryani", image: "/categories/biryani.jpg", keywords: ["biryani", "pulao"] as readonly string[] },
   { id: "Chai", label: "Chai", image: "/categories/chai.jpg", keywords: ["chai", "tea", "coffee", "shake", "shakes"] as readonly string[] },
   { id: "Desserts", label: "Desserts", image: "/categories/desserts.jpg", keywords: ["dessert", "cake", "sweet", "ice cream", "brownie", "kheer"] as readonly string[] },
@@ -150,9 +150,9 @@ const COPY = {
 } as const;
 
 const RESTAURANT_IMAGE_MAP: Record<string, string> = {
-  shawarma: "/menu/shawarma.jpg",
-  nuggets: "/menu/wings-nuggets.jpg",
-  wings: "/menu/wings-nuggets.jpg",
+  shawarma: "/categories/shawarma.jpg",
+  nuggets: "/categories/nuggets.jpg",
+  wings: "/categories/nuggets.jpg",
   zinger: "/categories/zinger.jpg",
   burger: "/categories/zinger.jpg",
   pizza: "/categories/pizza.jpg",
@@ -168,8 +168,8 @@ function getRestaurantCoverImage(categories: string[]): string {
     if (direct) return direct;
     if (low.includes("pizza")) return "/categories/pizza.jpg";
     if (low.includes("zinger") || low.includes("burger")) return "/categories/zinger.jpg";
-    if (low.includes("shawarma")) return "/menu/shawarma.jpg";
-    if (low.includes("nugget") || low.includes("wing")) return "/menu/wings-nuggets.jpg";
+    if (low.includes("shawarma")) return "/categories/shawarma.jpg";
+    if (low.includes("nugget") || low.includes("wing")) return "/categories/nuggets.jpg";
     if (low.includes("biryani")) return "/categories/biryani.jpg";
     if (low.includes("chai")) return "/categories/chai.jpg";
     if (low.includes("dessert") || low.includes("sweet")) return "/categories/desserts.jpg";
