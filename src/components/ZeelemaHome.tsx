@@ -36,6 +36,7 @@ import type {
   AreaOption,
   HomeBanner,
   PublicRestaurant,
+  PublicSearchDish,
 } from "@/lib/restaurants";
 import { getEffectiveDeliveryTimeMins } from "@/lib/delivery-pricing";
 import {
@@ -47,6 +48,7 @@ interface ZeelemaHomeProps {
   initialRestaurants: PublicRestaurant[];
   areas: AreaOption[];
   initialBanners?: HomeBanner[];
+  initialDishes?: PublicSearchDish[];
 }
 
 const CATEGORIES = [
@@ -382,6 +384,7 @@ export function ZeelemaHome({
   initialRestaurants,
   areas,
   initialBanners = [],
+  initialDishes = [],
 }: ZeelemaHomeProps) {
   const [restaurants, setRestaurants] =
     useState<PublicRestaurant[]>(initialRestaurants);
@@ -717,6 +720,9 @@ export function ZeelemaHome({
     "delivery"
   );
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [showAllMatchedDishes, setShowAllMatchedDishes] = useState(false);
+  const searchBoxRef = useRef<HTMLDivElement>(null);
   const areaDropdownRef = useRef<HTMLDivElement>(null);
   const userDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -1172,6 +1178,92 @@ export function ZeelemaHome({
     return counts;
   }, [restaurants]);
 
+  // Pre-indexed live dish lookup for instant nanosecond dish search ("Crown Crust", "Zinger", "Deal", etc.)
+  const indexedDishes = useMemo(
+    () =>
+      initialDishes.map((dish) => ({
+        dish,
+        searchText: `${dish.name} ${dish.category} ${dish.restaurantName} ${
+          dish.isDeal ? "deal deals combo offer" : ""
+        }`.toLowerCase(),
+      })),
+    [initialDishes]
+  );
+
+  const liveRestaurantMap = useMemo(
+    () => new Map(restaurants.map((r) => [r.id, r])),
+    [restaurants]
+  );
+
+  const matchingDishes = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (q.length < 2) return [];
+    const tokens = q.split(/\s+/).filter(Boolean);
+
+    const results: Array<{
+      dish: PublicSearchDish;
+      isOpen: boolean;
+      deliveryTimeMins: number;
+      score: number;
+    }> = [];
+
+    for (const entry of indexedDishes) {
+      const { dish, searchText } = entry;
+      if (selectedArea !== "all" && dish.areaSlug !== selectedArea) continue;
+
+      const rest = liveRestaurantMap.get(dish.restaurantId);
+      const isOpen = rest ? rest.isOpen : true;
+      if (smartFilter === "open" && !isOpen) continue;
+      if (smartFilter === "deals" && !dish.isDeal) continue;
+      if (smartFilter === "under_500" && dish.pricePkr > 500) continue;
+      if (
+        smartFilter === "free_delivery" &&
+        rest &&
+        !(rest.deliveryEnabled && (rest.deliveryFeePkr === 0 || rest.freeDeliveryMinPkr > 0))
+      ) {
+        continue;
+      }
+
+      if (!tokens.every((tok) => searchText.includes(tok))) continue;
+
+      const lowName = dish.name.toLowerCase();
+      let score = 0;
+      if (lowName.startsWith(q)) score += 4;
+      else if (lowName.includes(q)) score += 2;
+      if (isOpen) score += 2;
+      if (dish.isDeal) score += 1;
+
+      results.push({
+        dish,
+        isOpen,
+        deliveryTimeMins: rest
+          ? getEffectiveDeliveryTimeMins(
+              rest.deliveryTimeMins,
+              rest.busyMode,
+              rest.busyExtraMins
+            )
+          : 30,
+        score,
+      });
+    }
+
+    results.sort((a, b) => b.score - a.score || a.dish.pricePkr - b.dish.pricePkr);
+    return results;
+  }, [indexedDishes, liveRestaurantMap, searchQuery, selectedArea, smartFilter]);
+
+  useEffect(() => {
+    function handleOutsideSearch(e: MouseEvent) {
+      if (
+        searchBoxRef.current &&
+        !searchBoxRef.current.contains(e.target as Node)
+      ) {
+        setSearchFocused(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideSearch);
+    return () => document.removeEventListener("mousedown", handleOutsideSearch);
+  }, []);
+
   return (
     <div
       dir={lang === "ur" ? "rtl" : "ltr"}
@@ -1545,10 +1637,10 @@ export function ZeelemaHome({
       </header>
 
       {/* Compact Hero Section with Right-Side Blended & Blurred Background Image */}
-      <section className="relative overflow-hidden border-b border-amber-200/70 bg-[#FFFDF9]">
+      <section className="relative border-b border-amber-200/70 bg-[#FFFDF9]">
         {/* Right-Side Background Image */}
         <div
-          className="pointer-events-none absolute inset-y-0 right-0 hidden w-[62%] md:block lg:w-[56%]"
+          className="pointer-events-none absolute inset-y-0 right-0 hidden w-[62%] overflow-hidden md:block lg:w-[56%]"
           aria-hidden="true"
         >
           <Image
@@ -1589,38 +1681,123 @@ export function ZeelemaHome({
               {t.heroSubtitle}
             </p>
 
-            {/* Elevated Search Bar with Frosted Glass Backdrop */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                document
-                  .getElementById("restaurants-list")
-                  ?.scrollIntoView({ behavior: "smooth" });
-              }}
-              className="mt-5 flex flex-col gap-2 rounded-2xl border border-zinc-200/90 bg-white/95 p-1.5 shadow-lg backdrop-blur-sm sm:flex-row sm:items-center"
-            >
-              <div className="relative flex-1">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400"
-                  strokeWidth={2}
-                />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t.searchPlaceholder}
-                  maxLength={80}
-                  className="w-full rounded-xl bg-transparent py-2.5 pr-3 pl-10 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="shrink-0 rounded-xl bg-gradient-to-r from-[#E11D48] to-[#BE123C] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:opacity-95"
+            {/* Elevated Search Bar with Frosted Glass Backdrop + Instant Live Dish Dropdown */}
+            <div ref={searchBoxRef} className="relative mt-5">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setSearchFocused(false);
+                  document
+                    .getElementById("restaurants-list")
+                    ?.scrollIntoView({ behavior: "smooth" });
+                }}
+                className="flex flex-col gap-2 rounded-2xl border border-zinc-200/90 bg-white/95 p-1.5 shadow-lg backdrop-blur-sm sm:flex-row sm:items-center"
               >
-                {t.findFood}
-              </button>
-            </form>
+                <div className="relative flex-1">
+                  <Search
+                    className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400"
+                    strokeWidth={2}
+                  />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onFocus={() => setSearchFocused(true)}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setShowAllMatchedDishes(false);
+                      setSearchFocused(true);
+                    }}
+                    placeholder={t.searchPlaceholder}
+                    maxLength={80}
+                    className="w-full rounded-xl bg-transparent py-2.5 pr-3 pl-10 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  className="shrink-0 rounded-xl bg-gradient-to-r from-[#E11D48] to-[#BE123C] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:opacity-95"
+                >
+                  {t.findFood}
+                </button>
+              </form>
+
+              {/* Instant Live Dish Suggestions Dropdown */}
+              {searchFocused && matchingDishes.length > 0 && (
+                <div className="absolute right-0 left-0 z-30 mt-2 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl">
+                  <div className="flex items-center justify-between border-b border-zinc-100 bg-zinc-50/80 px-3.5 py-2">
+                    <span className="text-[11px] font-extrabold text-zinc-600">
+                      Matching Dishes ({matchingDishes.length}) — Tap to Order
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchFocused(false);
+                        document
+                          .getElementById("matching-dishes-section")
+                          ?.scrollIntoView({ behavior: "smooth" });
+                      }}
+                      className="text-[11px] font-bold text-[#E11D48] hover:underline"
+                    >
+                      View all →
+                    </button>
+                  </div>
+
+                  <div className="max-h-72 divide-y divide-zinc-100 overflow-y-auto">
+                    {matchingDishes.slice(0, 6).map(({ dish, isOpen }) => {
+                      const imgSrc =
+                        dish.imageUrl ?? getRestaurantCoverImage([dish.category]);
+                      return (
+                        <Link
+                          key={`dd-${dish.id}`}
+                          href={`/restaurants/${dish.areaSlug}/${dish.restaurantSlug}?mode=${fulfillmentMode}&item=${encodeURIComponent(dish.id)}`}
+                          onClick={() => setSearchFocused(false)}
+                          className="flex items-center gap-3 px-3.5 py-2.5 transition hover:bg-rose-50/50"
+                        >
+                          <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-zinc-100">
+                            <Image
+                              src={imgSrc}
+                              alt={dish.name}
+                              width={44}
+                              height={44}
+                              unoptimized={
+                                imgSrc.startsWith("data:") ||
+                                imgSrc.startsWith("/api/media/")
+                              }
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <p className="truncate text-xs font-extrabold text-zinc-900 sm:text-sm">
+                                {dish.name}
+                              </p>
+                              {dish.isDeal && (
+                                <span className="shrink-0 rounded bg-rose-100 px-1.5 py-0.5 text-[9px] font-extrabold text-[#E11D48] uppercase">
+                                  Deal
+                                </span>
+                              )}
+                            </div>
+                            <p className="truncate text-[11px] font-medium text-zinc-500">
+                              {dish.restaurantName} • {dish.areaName}
+                              {!isOpen && " • Closed"}
+                            </p>
+                          </div>
+                          <div className="shrink-0 text-right">
+                            <p className="text-xs font-extrabold text-[#E11D48]">
+                              {dish.hasVariants ? "From " : ""}Rs.{" "}
+                              {dish.pricePkr.toLocaleString()}
+                            </p>
+                            <span className="text-[10px] font-bold text-zinc-400">
+                              Order →
+                            </span>
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
 
             {/* Quick Popular Dish Chips */}
             <div className="mt-3.5 flex flex-wrap items-center gap-1.5 text-xs">
@@ -1748,8 +1925,109 @@ export function ZeelemaHome({
         }}
       />
 
-      {/* Main Restaurants Section */}
+      {/* Main Restaurants & Direct Dish Search Results Section */}
       <main id="restaurants-list" className="mx-auto max-w-6xl px-4 py-6">
+        {/* Direct Matching Dishes Grid (when searching "Crown Crust", "Zinger", "Deal", etc.) */}
+        {matchingDishes.length > 0 && (
+          <section
+            id="matching-dishes-section"
+            className="mb-7 rounded-2xl border border-rose-100 bg-rose-50/30 p-3.5 sm:p-5"
+          >
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <h2 className="truncate text-base font-extrabold tracking-tight text-zinc-900 sm:text-xl">
+                  Matching Dishes for &ldquo;{searchQuery.trim()}&rdquo;
+                </h2>
+                <span className="shrink-0 rounded-full bg-[#E11D48] px-2.5 py-0.5 text-xs font-extrabold text-white">
+                  {matchingDishes.length}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-600 hover:border-rose-200 hover:text-[#E11D48]"
+              >
+                <span>Clear search</span>
+                <X className="h-3 w-3" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 md:grid-cols-3 lg:grid-cols-4">
+              {(showAllMatchedDishes
+                ? matchingDishes.slice(0, 24)
+                : matchingDishes.slice(0, 8)
+              ).map(({ dish, isOpen, deliveryTimeMins }) => {
+                const imgSrc =
+                  dish.imageUrl ?? getRestaurantCoverImage([dish.category]);
+                return (
+                  <Link
+                    key={`dish-${dish.id}`}
+                    href={`/restaurants/${dish.areaSlug}/${dish.restaurantSlug}?mode=${fulfillmentMode}&item=${encodeURIComponent(dish.id)}`}
+                    className="group flex flex-col overflow-hidden rounded-2xl border border-zinc-200/90 bg-white shadow-2xs transition hover:border-rose-300 hover:shadow-md"
+                  >
+                    <div className="relative h-24 w-full overflow-hidden bg-zinc-100 sm:h-32">
+                      <Image
+                        src={imgSrc}
+                        alt={dish.name}
+                        width={280}
+                        height={180}
+                        unoptimized={
+                          imgSrc.startsWith("data:") ||
+                          imgSrc.startsWith("/api/media/")
+                        }
+                        className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                      />
+                      {dish.isDeal && (
+                        <span className="absolute top-2 left-2 rounded-full bg-[#E11D48] px-2 py-0.5 text-[9px] font-extrabold text-white shadow-xs uppercase">
+                          Deal
+                        </span>
+                      )}
+                      {!isOpen && (
+                        <span className="absolute top-2 right-2 rounded-full bg-black/75 px-2 py-0.5 text-[9px] font-bold text-white">
+                          Closed
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-1 flex-col p-2.5 sm:p-3">
+                      <h3 className="line-clamp-2 text-xs font-extrabold leading-snug text-zinc-900 sm:text-sm">
+                        {dish.name}
+                      </h3>
+                      <p className="mt-0.5 truncate text-[10.5px] font-medium text-zinc-500 sm:text-[11px]">
+                        {dish.restaurantName} • {deliveryTimeMins}m
+                      </p>
+
+                      <div className="mt-auto flex items-center justify-between gap-1 pt-2">
+                        <span className="truncate text-xs font-extrabold text-[#E11D48] sm:text-sm">
+                          {dish.hasVariants ? "From " : ""}Rs.{" "}
+                          {dish.pricePkr.toLocaleString()}
+                        </span>
+                        <span className="shrink-0 rounded-lg bg-rose-50 px-2 py-1 text-[10px] font-extrabold text-[#E11D48] transition group-hover:bg-[#E11D48] group-hover:text-white sm:text-[11px]">
+                          Order →
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+
+            {matchingDishes.length > 8 && (
+              <div className="mt-3 text-center">
+                <button
+                  type="button"
+                  onClick={() => setShowAllMatchedDishes((prev) => !prev)}
+                  className="rounded-xl border border-rose-200 bg-white px-4 py-1.5 text-xs font-bold text-[#E11D48] transition hover:bg-rose-50"
+                >
+                  {showAllMatchedDishes
+                    ? "Show Fewer Dishes"
+                    : `Show More Matching Dishes (${Math.min(matchingDishes.length, 24)} of ${matchingDishes.length})`}
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+
         <div className="mb-4 flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <h2 className="truncate text-xl font-bold tracking-tight text-zinc-900 sm:text-2xl">

@@ -37,10 +37,12 @@ const globalCache = globalThis as unknown as {
   zeelemaPublicRestaurantsCache?: CacheEntry<{
     restaurants: PublicRestaurant[];
     areas: AreaOption[];
+    dishes: PublicSearchDish[];
   }>;
   zeelemaPublicRestaurantsInFlight?: Promise<{
     restaurants: PublicRestaurant[];
     areas: AreaOption[];
+    dishes: PublicSearchDish[];
   }>;
   zeelemaHomeBannersCache?: CacheEntry<HomeBanner[]>;
   zeelemaHomeBannersInFlight?: Promise<HomeBanner[]>;
@@ -186,6 +188,21 @@ export interface PublicRestaurant {
   menuSearchText?: string;
 }
 
+export interface PublicSearchDish {
+  id: string;
+  name: string;
+  category: string;
+  pricePkr: number;
+  hasVariants: boolean;
+  imageUrl: string | null;
+  isDeal: boolean;
+  restaurantId: string;
+  restaurantName: string;
+  restaurantSlug: string;
+  areaSlug: string;
+  areaName: string;
+}
+
 export interface ProductVariantOption {
   name: string;
   pricePkr: number;
@@ -273,8 +290,9 @@ interface RestaurantRow {
 async function fetchPublicRestaurantsFromDb(): Promise<{
   restaurants: PublicRestaurant[];
   areas: AreaOption[];
+  dishes: PublicSearchDish[];
 }> {
-  const [areasResult, restaurantsResult] = await Promise.all([
+  const [areasResult, restaurantsResult, dishesResult] = await Promise.all([
     query<AreaOption>(
       `SELECT slug, name FROM areas WHERE is_active = TRUE ORDER BY name ASC`
     ),
@@ -340,10 +358,71 @@ async function fetchPublicRestaurantsFromDb(): Promise<{
       WHERE r.is_active = TRUE AND a.is_active = TRUE
       ORDER BY is_sponsored_active DESC, r.rating DESC, r.name ASC`
     ),
+    query<{
+      id: string;
+      name: string;
+      category: string;
+      price_pkr: number;
+      variants_config: unknown;
+      image_url: string | null;
+      is_deal: boolean;
+      restaurant_id: string;
+      restaurant_name: string;
+      restaurant_slug: string;
+      area_slug: string;
+      area_name: string;
+    }>(
+      `SELECT
+        m.id,
+        m.name,
+        m.category,
+        m.price_pkr,
+        m.variants_config,
+        CASE
+          WHEN m.image_url IS NULL OR m.image_url = '' THEN NULL
+          WHEN m.image_url LIKE 'data:%' THEN '/api/media/menu/' || m.id::text
+          ELSE m.image_url
+        END AS image_url,
+        m.is_deal,
+        r.id AS restaurant_id,
+        r.name AS restaurant_name,
+        r.slug AS restaurant_slug,
+        a.slug AS area_slug,
+        a.name AS area_name
+      FROM menu_items m
+      INNER JOIN restaurants r ON r.id = m.restaurant_id
+      INNER JOIN areas a ON a.id = r.area_id
+      WHERE m.is_available = TRUE AND r.is_active = TRUE AND a.is_active = TRUE
+      ORDER BY m.is_deal DESC, m.price_pkr ASC, m.name ASC
+      LIMIT 600`
+    ),
   ]);
+
+  const dishes: PublicSearchDish[] = dishesResult.rows.map((d) => {
+    const variants = normalizeVariantsConfig(d.variants_config);
+    const minPrice =
+      variants.length > 0
+        ? Math.min(...variants.map((v) => v.pricePkr))
+        : d.price_pkr;
+    return {
+      id: d.id,
+      name: d.name,
+      category: d.category,
+      pricePkr: minPrice,
+      hasVariants: variants.length > 0,
+      imageUrl: d.image_url,
+      isDeal: Boolean(d.is_deal),
+      restaurantId: d.restaurant_id,
+      restaurantName: d.restaurant_name,
+      restaurantSlug: d.restaurant_slug,
+      areaSlug: d.area_slug,
+      areaName: d.area_name,
+    };
+  });
 
   return {
     areas: areasResult.rows,
+    dishes,
     restaurants: restaurantsResult.rows.map((row) => {
       const openingTime = normalizeTimeHHMM(row.opening_time, DEFAULT_OPENING_TIME);
       const closingTime = normalizeTimeHHMM(row.closing_time, DEFAULT_CLOSING_TIME);
@@ -416,6 +495,7 @@ function withFreshScheduleStatus<
 export async function getPublicRestaurants(): Promise<{
   restaurants: PublicRestaurant[];
   areas: AreaOption[];
+  dishes: PublicSearchDish[];
 }> {
   await connection();
   const now = Date.now();
@@ -423,6 +503,7 @@ export async function getPublicRestaurants(): Promise<{
   if (cached && now < cached.freshUntil) {
     return {
       areas: cached.data.areas,
+      dishes: cached.data.dishes,
       restaurants: cached.data.restaurants.map(withFreshScheduleStatus),
     };
   }
@@ -450,6 +531,7 @@ export async function getPublicRestaurants(): Promise<{
     void refresh().catch(() => {});
     return {
       areas: cached.data.areas,
+      dishes: cached.data.dishes,
       restaurants: cached.data.restaurants.map(withFreshScheduleStatus),
     };
   }

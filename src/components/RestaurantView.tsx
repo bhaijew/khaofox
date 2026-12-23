@@ -215,6 +215,33 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   const [selectedAddons, setSelectedAddons] = useState<
     Record<string, { name: string; pricePkr: number }>
   >({});
+
+  // Deep-link support: when arriving from Homepage Direct Dish Search (?item=<id>), auto-open that dish's order popup
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const targetItemId = params.get("item");
+    if (!targetItemId) return;
+    const matched = restaurant.menuItems.find(
+      (m) => m.id === targetItemId && m.isAvailable
+    );
+    if (!matched) return;
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      setSelectedProduct(matched);
+      setModalQuantity(1);
+      setSelectedAddons({});
+      setSelectedVariantName(matched.variants?.[0]?.name ?? "");
+      params.delete("item");
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+      window.history.replaceState(null, "", nextUrl);
+    });
+    return () => {
+      active = false;
+    };
+  }, [restaurant.menuItems]);
   const [savedAddresses, setSavedAddresses] = useState<SavedCustomerAddress[]>([]);
   const [scheduleMode, setScheduleMode] = useState<"now" | "later">("now");
   const [scheduledForInput, setScheduledForInput] = useState<string>("");

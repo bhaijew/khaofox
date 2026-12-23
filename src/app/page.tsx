@@ -4,7 +4,7 @@ import { ZeelemaHome } from "@/components/ZeelemaHome";
 import { getActiveHomeBanners, getPublicRestaurants } from "@/lib/restaurants";
 
 async function HomeContent() {
-  const [{ restaurants, areas }, banners] = await Promise.all([
+  const [{ restaurants, areas, dishes }, banners] = await Promise.all([
     getPublicRestaurants(),
     getActiveHomeBanners(),
   ]);
@@ -14,6 +14,7 @@ async function HomeContent() {
       initialRestaurants={restaurants}
       areas={areas}
       initialBanners={banners}
+      initialDishes={dishes}
     />
   );
 }
