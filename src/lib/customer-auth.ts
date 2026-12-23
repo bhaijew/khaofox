@@ -6,6 +6,7 @@ export const CUSTOMER_COOKIE_NAME = "zeelema_customer_session";
 const CUSTOMER_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
 
 export interface CustomerSession {
+  typ?: "customer";
   customerId: string;
   name: string;
   phone: string;
@@ -26,9 +27,10 @@ function getSessionSecret(): string {
 }
 
 export function signCustomerToken(
-  payload: Omit<CustomerSession, "exp">
+  payload: Omit<CustomerSession, "exp" | "typ">
 ): string {
   const full: CustomerSession = {
+    typ: "customer",
     ...payload,
     exp: Math.floor(Date.now() / 1000) + CUSTOMER_TTL_SECONDS,
   };
@@ -65,8 +67,11 @@ export function verifyCustomerToken(token: string): CustomerSession | null {
   try {
     const decoded = JSON.parse(
       Buffer.from(encoded, "base64url").toString("utf8")
-    ) as CustomerSession;
+    ) as CustomerSession & { role?: unknown; restaurantId?: unknown };
     if (
+      (decoded.typ && decoded.typ !== "customer") ||
+      decoded.role ||
+      decoded.restaurantId ||
       !decoded.customerId ||
       !decoded.exp ||
       decoded.exp < Math.floor(Date.now() / 1000)

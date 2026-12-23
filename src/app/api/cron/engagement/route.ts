@@ -1,21 +1,34 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/admin-auth";
 import { runDailyEngagementEngine } from "@/lib/engagement-engine";
+import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
 
 function isAuthorizedCron(request: Request): boolean {
   const cronSecret = process.env.CRON_SECRET?.trim();
+  if (!cronSecret || cronSecret.length < 16) {
+    // Fail closed: never trust spoofable headers when CRON_SECRET is unset
+    return false;
+  }
+
   const authHeader = request.headers.get("authorization") ?? "";
-  if (cronSecret && authHeader === `Bearer ${cronSecret}`) {
-    return true;
+  const expected = `Bearer ${cronSecret}`;
+  const actualBuf = Buffer.from(authHeader, "utf8");
+  const expectedBuf = Buffer.from(expected, "utf8");
+  if (actualBuf.length !== expectedBuf.length) {
+    return false;
   }
-  // Vercel Cron also sends x-vercel-cron header when CRON_SECRET isn't configured yet
-  if (!cronSecret && request.headers.get("x-vercel-cron") === "1") {
-    return true;
-  }
-  return false;
+  return crypto.timingSafeEqual(actualBuf, expectedBuf);
 }
 
 export async function GET(request: Request) {
+  const limited = enforceRateLimit(
+    `cron:eng:get:${getClientIp(request)}`,
+    10,
+    5 * 60_000
+  );
+  if (limited) return limited;
+
   const admin = await getAdminSession();
   if (!admin && !isAuthorizedCron(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -33,6 +46,13 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const limited = enforceRateLimit(
+    `cron:eng:post:${getClientIp(request)}`,
+    10,
+    5 * 60_000
+  );
+  if (limited) return limited;
+
   const admin = await getAdminSession();
   if (!admin && !isAuthorizedCron(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -47,7 +67,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const summary = await runDailyEngagementEngine({ force: Boolean(admin && force) });
+    const summary = await runDailyEngagementEngine({
+      force: Boolean(admin && force),
+    });
     return NextResponse.json({ ok: true, summary });
   } catch {
     return NextResponse.json(

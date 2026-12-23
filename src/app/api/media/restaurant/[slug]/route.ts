@@ -38,6 +38,8 @@ export async function GET(
     headers: {
       "Content-Type": result.media.mime,
       "Cache-Control": "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
     },
   });
 }

@@ -6,6 +6,7 @@ export const PARTNER_COOKIE_NAME = "zeelema_partner_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
 export interface PartnerSession {
+  typ?: "partner";
   userId: string;
   restaurantId: string;
   restaurantName: string;
@@ -45,9 +46,10 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 }
 
 export function signSessionToken(
-  payload: Omit<PartnerSession, "exp">
+  payload: Omit<PartnerSession, "exp" | "typ">
 ): string {
   const fullPayload: PartnerSession = {
+    typ: "partner",
     ...payload,
     exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
   };
@@ -84,8 +86,17 @@ export function verifySessionToken(token: string): PartnerSession | null {
   try {
     const decoded = JSON.parse(
       Buffer.from(encoded, "base64url").toString("utf8")
-    ) as PartnerSession;
-    if (!decoded.exp || decoded.exp < Math.floor(Date.now() / 1000)) {
+    ) as PartnerSession & { customerId?: unknown };
+    if (
+      (decoded.typ && decoded.typ !== "partner") ||
+      decoded.customerId ||
+      decoded.role === "super_admin" ||
+      !decoded.userId ||
+      !decoded.restaurantId ||
+      !decoded.email ||
+      !decoded.exp ||
+      decoded.exp < Math.floor(Date.now() / 1000)
+    ) {
       return null;
     }
     return decoded;

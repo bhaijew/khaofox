@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getPartnerSession } from "@/lib/auth";
 import { query } from "@/lib/db";
+import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export const TAX_AGREEMENT_VERSION = "v1.0";
 
@@ -16,16 +17,6 @@ export interface PartnerTaxAgreementRecord {
   phone: string;
   email: string;
   referenceId: string;
-}
-
-function getClientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    return forwarded.split(",")[0].trim().slice(0, 64);
-  }
-  const realIp = request.headers.get("x-real-ip");
-  if (realIp) return realIp.trim().slice(0, 64);
-  return "recorded-via-https";
 }
 
 export async function GET() {
@@ -102,6 +93,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const limited = enforceRateLimit(
+    `partner:tax-sign:${session.restaurantId}:${getClientIp(request)}`,
+    8,
+    15 * 60_000
+  );
+  if (limited) return limited;
+
   let body: {
     ownerName?: unknown;
     cnicOrNtn?: unknown;
@@ -137,7 +135,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const clientIp = getClientIp(request);
+  const clientIp = getClientIp(request).slice(0, 64);
 
   try {
     const res = await query<{

@@ -6,6 +6,7 @@ export const ADMIN_COOKIE_NAME = "zeelema_admin_session";
 const ADMIN_TTL_SECONDS = 60 * 60 * 24 * 3; // 3 days
 
 export interface AdminSession {
+  typ?: "admin";
   email: string;
   role: "super_admin";
   exp: number;
@@ -64,6 +65,7 @@ export function verifyAdminCredentials(email: string, password: string): boolean
 
 export function signAdminToken(email: string): string {
   const payload: AdminSession = {
+    typ: "admin",
     email,
     role: "super_admin",
     exp: Math.floor(Date.now() / 1000) + ADMIN_TTL_SECONDS,
@@ -101,9 +103,13 @@ export function verifyAdminToken(token: string): AdminSession | null {
   try {
     const decoded = JSON.parse(
       Buffer.from(encoded, "base64url").toString("utf8")
-    ) as AdminSession;
+    ) as AdminSession & { customerId?: unknown; restaurantId?: unknown };
     if (
+      (decoded.typ && decoded.typ !== "admin") ||
+      decoded.customerId ||
+      decoded.restaurantId ||
       decoded.role !== "super_admin" ||
+      !decoded.email ||
       !decoded.exp ||
       decoded.exp < Math.floor(Date.now() / 1000)
     ) {

@@ -49,7 +49,7 @@ export async function GET(
     }
 
     if (res.redirectUrl) {
-      return NextResponse.redirect(res.redirectUrl);
+      return NextResponse.redirect(new URL(res.redirectUrl, _request.url));
     }
 
     if (res.media) {
@@ -58,6 +58,8 @@ export async function GET(
         headers: {
           "Content-Type": res.media.mime,
           "Cache-Control": "private, max-age=3600",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "default-src 'none'; sandbox",
         },
       });
     }

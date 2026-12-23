@@ -60,7 +60,11 @@ export async function fetchMediaFromDb(
   }
 
   if (!val.startsWith("data:")) {
-    return { redirectUrl: val };
+    // Only allow safe local relative paths (block open redirects to external URLs)
+    if (val.startsWith("/") && !val.startsWith("//") && !val.includes("\\")) {
+      return { redirectUrl: val };
+    }
+    return null;
   }
 
   const decoded = decodeDataUrl(val);

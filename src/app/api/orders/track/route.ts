@@ -83,16 +83,21 @@ export async function GET(request: Request) {
 
     const row = result.rows[0];
     if (!row) {
-      return NextResponse.json({ error: "Order not found." }, { status: 404 });
+      return NextResponse.json(
+        { error: "Order not found or phone number does not match." },
+        { status: 404 }
+      );
     }
 
     const storedDigits = normalizeDigits(row.customer_phone);
+    const compareLen =
+      storedDigits.length >= 10 && inputDigits.length >= 10 ? 10 : 7;
     if (
-      storedDigits.slice(-7) !== inputDigits.slice(-7)
+      storedDigits.slice(-compareLen) !== inputDigits.slice(-compareLen)
     ) {
       return NextResponse.json(
-        { error: "Phone number does not match this order." },
-        { status: 403 }
+        { error: "Order not found or phone number does not match." },
+        { status: 404 }
       );
     }
 
