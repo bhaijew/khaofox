@@ -36,7 +36,6 @@ import {
   KhaofoxMobileAppShell,
   type MobileAppTab,
 } from "@/components/KhaofoxMobileAppShell";
-import { FooterInstallAppButton } from "@/components/PwaInstallPrompt";
 import type {
   AreaOption,
   HomeBanner,
@@ -215,18 +214,28 @@ function RestaurantCard({
     .join("")
     .toUpperCase() || "KF";
 
+  const effectiveMins = getEffectiveDeliveryTimeMins(
+    restaurant.deliveryTimeMins,
+    restaurant.busyMode,
+    restaurant.busyExtraMins
+  );
+  const shortOffer = restaurant.offerText
+    ? restaurant.offerText.split("•")[0].trim()
+    : null;
+  const topCategoriesText = restaurant.categories.slice(0, 3).join(" • ");
+
   return (
     <Link
       href={`/restaurants/${restaurant.areaSlug}/${restaurant.slug}?mode=${fulfillmentMode}`}
-      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs transition duration-200 hover:border-rose-200 hover:shadow-md focus:outline-none"
+      className="group flex h-full flex-col overflow-hidden rounded-[22px] border border-zinc-200/85 bg-white shadow-[0_2px_12px_rgba(15,23,42,0.05)] transition duration-200 hover:-translate-y-0.5 hover:border-rose-200 hover:shadow-[0_12px_28px_rgba(225,29,72,0.10)] focus:outline-none"
     >
-      {/* Image Container with Floating Rating, Open Badge, Circular Logo & Favorite Heart */}
-      <div className="relative h-28 w-full overflow-hidden bg-[#F7F7F7] sm:h-40">
+      {/* Wide Appetizing Cover Banner */}
+      <div className="relative h-44 w-full overflow-hidden bg-zinc-100 sm:h-44">
         <Image
           src={coverImage}
           alt={restaurant.name}
-          width={360}
-          height={220}
+          width={520}
+          height={280}
           unoptimized={
             coverImage.startsWith("data:") ||
             coverImage.startsWith("/api/media/")
@@ -234,24 +243,31 @@ function RestaurantCard({
           className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
         />
 
-        {/* Top-Left Live Open & Ad Pills */}
-        {(restaurant.isOpen || restaurant.isSponsored) && (
-          <div className="absolute top-2 left-2 z-10 flex items-center gap-1">
-            {restaurant.isOpen && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700 shadow-xs backdrop-blur-xs">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                Open
-              </span>
-            )}
-            {restaurant.isSponsored && (
-              <span className="rounded-full bg-black/75 px-1.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-xs">
-                Ad
-              </span>
-            )}
-          </div>
-        )}
+        {/* Subtle Scrim for Crisp Badge Contrast */}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/20" />
 
-        {/* Top-Right Favorite Heart */}
+        {/* Top-Left Offer Ribbon, Live Open & Ad Pills */}
+        <div className="absolute top-2.5 left-2.5 z-10 flex max-w-[78%] flex-wrap items-center gap-1.5">
+          {shortOffer && (
+            <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-[#E11D48] px-2.5 py-0.5 text-[10.5px] font-extrabold text-white shadow-sm">
+              <BadgePercent className="h-3 w-3 shrink-0" />
+              <span className="truncate">{shortOffer}</span>
+            </span>
+          )}
+          {restaurant.isOpen && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-[10.5px] font-extrabold text-emerald-700 shadow-xs backdrop-blur-md">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              Open
+            </span>
+          )}
+          {restaurant.isSponsored && (
+            <span className="rounded-full bg-black/75 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-xs">
+              Ad
+            </span>
+          )}
+        </div>
+
+        {/* Top-Right Frosted Favorite Heart */}
         <button
           type="button"
           aria-label={`Favorite ${restaurant.name}`}
@@ -260,33 +276,33 @@ function RestaurantCard({
             e.stopPropagation();
             onToggleFavorite(restaurant.id);
           }}
-          className="absolute top-2 right-2 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-white/95 text-zinc-700 shadow-xs transition hover:scale-105"
+          className="absolute top-2.5 right-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-zinc-700 shadow-sm backdrop-blur-md transition hover:scale-105 active:scale-95"
         >
           <Heart
-            className={`h-3.5 w-3.5 ${
+            className={`h-4 w-4 transition ${
               isFavorite ? "fill-[#E11D48] text-[#E11D48]" : "text-zinc-700"
             }`}
-            strokeWidth={2.2}
+            strokeWidth={2.3}
           />
         </button>
 
-        {/* Bottom-Left Rating Pill */}
-        <span className="absolute bottom-2 left-2 z-10 inline-flex items-center gap-0.5 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-extrabold text-zinc-900 shadow-xs backdrop-blur-xs sm:text-[11px]">
-          <Star
-            className={`h-3 w-3 ${
-              restaurant.reviewCount > 0
-                ? "fill-amber-400 text-amber-400"
-                : "text-amber-400"
-            }`}
-          />
-          <span>{restaurant.rating.toFixed(1)}</span>
-          <span className="font-medium text-zinc-500">
-            ({restaurant.reviewCount})
+        {/* Bottom-Left Delivery Time Pill */}
+        <span className="absolute bottom-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-extrabold text-zinc-900 shadow-sm backdrop-blur-md">
+          <Clock className="h-3 w-3 text-[#E11D48]" />
+          <span>
+            {fulfillmentMode === "pickup" || !restaurant.deliveryEnabled
+              ? "Pick-up 15m"
+              : `${effectiveMins} ${minsLabel}`}
           </span>
+          {restaurant.busyMode && (
+            <span className="rounded bg-amber-100 px-1 text-[9.5px] font-extrabold text-amber-800">
+              Busy
+            </span>
+          )}
         </span>
 
         {/* Bottom-Right Circular Restaurant Logo */}
-        <div className="absolute right-2 bottom-2 z-10 flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-white shadow-md sm:h-12 sm:w-12">
+        <div className="absolute right-2.5 bottom-2.5 z-10 flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border-[3px] border-white bg-white shadow-md">
           {logoImage ? (
             <Image
               src={logoImage}
@@ -300,91 +316,92 @@ function RestaurantCard({
               className="h-full w-full object-cover"
             />
           ) : (
-            <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#E11D48] to-[#9F1239] text-[11px] font-extrabold tracking-tight text-white sm:text-xs">
+            <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#E11D48] to-[#9F1239] text-xs font-extrabold tracking-tight text-white">
               {logoInitials}
             </span>
           )}
         </div>
 
+        {/* Closed Translucent Overlay */}
         {!restaurant.isOpen && (
-          <div className="absolute inset-0 z-[5] flex flex-col items-center justify-center gap-1 bg-black/60 px-2 pb-4 text-center">
-            <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-extrabold text-[#E11D48] shadow-sm sm:px-3 sm:py-1 sm:text-xs">
+          <div className="absolute inset-0 z-[5] flex flex-col items-center justify-center gap-1.5 bg-black/55 px-3 text-center backdrop-blur-[1px]">
+            <span className="rounded-full bg-white px-3 py-1 text-xs font-extrabold text-[#E11D48] shadow-sm">
               Closed Now
             </span>
-            <span className="rounded-full bg-black/65 px-2 py-0.5 text-[9px] font-semibold text-white sm:text-[10px]">
-              {formatStoreHours(restaurant.openingTime, restaurant.closingTime)}
+            <span className="rounded-full bg-black/70 px-2.5 py-0.5 text-[10.5px] font-semibold text-white">
+              Opens {formatStoreHours(restaurant.openingTime, restaurant.closingTime)}
             </span>
           </div>
         )}
       </div>
 
-      {/* Structured Compact Info Body */}
-      <div className="flex flex-1 flex-col p-2.5 sm:p-3.5">
-        {/* Row 1: Restaurant Name */}
-        <h3 className="truncate text-[13px] font-extrabold tracking-tight text-zinc-900 sm:text-[15px]">
-          {restaurant.name}
-        </h3>
-
-        {/* Row 2: Time • Area */}
-        <p className="mt-0.5 truncate text-[11px] font-medium text-zinc-500">
-          {fulfillmentMode === "pickup" || !restaurant.deliveryEnabled
-            ? `Pick-up 15m • ${restaurant.areaName}`
-            : `${getEffectiveDeliveryTimeMins(
-                restaurant.deliveryTimeMins,
-                restaurant.busyMode,
-                restaurant.busyExtraMins
-              )} ${minsLabel}${restaurant.busyMode ? " • Busy" : ""} • ${restaurant.areaName}`}
-        </p>
-
-        {/* Row 3: Delivery Fee + Min Order (Clean single line, zero stray dots) */}
-        <div className="mt-1.5 flex items-center gap-1 truncate text-[10.5px] font-bold sm:text-[11px]">
-          <span className="inline-flex shrink-0 items-center gap-1 text-[#E11D48]">
-            <Bike className="h-3 w-3 shrink-0" />
-            <span>
-              {!restaurant.deliveryEnabled ? (
-                "Pickup Only"
-              ) : restaurant.deliveryFeePkr > 0 ? (
-                `Rs. ${restaurant.deliveryFeePkr}`
-              ) : restaurant.minOrderPkr > 0 ? (
-                <>
-                  Free<span className="hidden sm:inline"> Delivery</span>
-                </>
-              ) : (
-                "Free Delivery"
-              )}
+      {/* Clean Spacious Restaurant Info Body */}
+      <div className="flex flex-1 flex-col p-3.5 sm:p-4">
+        {/* Row 1: Display Restaurant Name + Crisp Rating Pill */}
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="font-display truncate text-[16px] font-extrabold leading-snug tracking-tight text-zinc-900 sm:text-[17px]">
+            {restaurant.name}
+          </h3>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-extrabold text-zinc-900 ring-1 ring-amber-200/70">
+            <Star
+              className={`h-3 w-3 ${
+                restaurant.reviewCount > 0
+                  ? "fill-amber-400 text-amber-400"
+                  : "text-amber-400"
+              }`}
+            />
+            <span>{restaurant.rating.toFixed(1)}</span>
+            <span className="font-medium text-zinc-500">
+              ({restaurant.reviewCount})
             </span>
           </span>
-          {restaurant.minOrderPkr > 0 && (
-            <span className="truncate text-[10px] font-medium text-zinc-500 sm:text-[11px]">
-              • Min Rs. {restaurant.minOrderPkr.toLocaleString()}
-            </span>
-          )}
         </div>
 
-        {/* Row 4: Hours + COD (Clean compact footer) */}
-        <p className="mt-1 flex items-center gap-1 truncate text-[10px] font-medium text-zinc-400 sm:text-[11px]">
-          <Clock className="h-3 w-3 shrink-0 text-zinc-400" />
+        {/* Row 2: Cuisines + Area */}
+        <p className="mt-1 flex items-center gap-1 truncate text-xs font-medium text-zinc-500">
+          <MapPin className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
           <span className="truncate">
-            {formatStoreHours(restaurant.openingTime, restaurant.closingTime)}
+            {restaurant.areaName}
+            {topCategoriesText ? ` • ${topCategoriesText}` : ""}
           </span>
-          <span className="hidden text-zinc-300 sm:inline">•</span>
-          <span className="hidden shrink-0 text-zinc-500 sm:inline">{codLabel}</span>
         </p>
 
-        {/* Row 5: Offer Pill (Readable concise highlight on mobile, full on desktop) */}
-        {restaurant.offerText && (
-          <div className="mt-auto pt-2">
-            <span className="inline-flex max-w-full items-center gap-1 rounded-lg bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-[#E11D48]">
-              <BadgePercent className="h-3 w-3 shrink-0" />
-              <span className="truncate sm:hidden">
-                {restaurant.offerText.split("•")[0].trim()}
-              </span>
-              <span className="hidden truncate sm:inline">
-                {restaurant.offerText}
+        {/* Row 3: Delivery Fee, Min Order & Timings */}
+        <div className="mt-auto flex items-center justify-between gap-2 border-t border-zinc-100 pt-2.5 text-xs">
+          <div className="flex min-w-0 items-center gap-1.5 truncate">
+            <span
+              className={`inline-flex shrink-0 items-center gap-1 font-extrabold ${
+                !restaurant.deliveryEnabled
+                  ? "text-zinc-700"
+                  : restaurant.deliveryFeePkr === 0
+                  ? "text-emerald-700"
+                  : "text-[#E11D48]"
+              }`}
+            >
+              <Bike className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                {!restaurant.deliveryEnabled
+                  ? "Pickup Only"
+                  : restaurant.deliveryFeePkr > 0
+                  ? `Rs. ${restaurant.deliveryFeePkr}`
+                  : "Free Delivery"}
               </span>
             </span>
+            {restaurant.minOrderPkr > 0 && (
+              <span className="truncate text-[11px] font-medium text-zinc-500">
+                • Min Rs. {restaurant.minOrderPkr.toLocaleString()}
+              </span>
+            )}
           </div>
-        )}
+
+          <span className="shrink-0 text-[11px] font-semibold text-zinc-400">
+            {restaurant.freeDeliveryMinPkr > 0 &&
+            restaurant.deliveryEnabled &&
+            restaurant.deliveryFeePkr > 0
+              ? `Free Rs.${restaurant.freeDeliveryMinPkr}+`
+              : codLabel}
+          </span>
+        </div>
       </div>
     </Link>
   );
@@ -2349,14 +2366,14 @@ export function ZeelemaHome({
           </section>
         )}
 
-        <div className="mb-4 flex items-center justify-between gap-2">
+        <div className="mb-3 flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <h2 className="truncate text-xl font-bold tracking-tight text-zinc-900 sm:text-2xl">
+            <h2 className="font-display truncate text-xl font-extrabold tracking-tight text-zinc-900 sm:text-2xl">
               {selectedCategory !== "All"
                 ? `${selectedCategory} Restaurants`
                 : t.allRestaurantsTitle}
             </h2>
-            <span className="shrink-0 rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-600">
+            <span className="shrink-0 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-extrabold text-[#E11D48]">
               {filteredRestaurants.length}
             </span>
             {selectedCategory !== "All" && (
@@ -2366,30 +2383,6 @@ export function ZeelemaHome({
                 className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-[#E11D48] hover:bg-rose-100"
               >
                 <span>{selectedCategory}</span>
-                <X className="h-3 w-3" />
-              </button>
-            )}
-            {smartFilter !== "all" && (
-              <button
-                type="button"
-                onClick={() => setSmartFilter("all")}
-                className="hidden items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-[#E11D48] hover:bg-rose-100 sm:inline-flex"
-              >
-                <span>
-                  {smartFilter === "open"
-                    ? "Open Now"
-                    : smartFilter === "free_delivery"
-                    ? "Free Delivery"
-                    : smartFilter === "fastest"
-                    ? "Fastest"
-                    : smartFilter === "top_rated"
-                    ? "Top Rated 4.5+"
-                    : smartFilter === "under_500"
-                    ? "Under Rs. 500"
-                    : smartFilter === "favorites"
-                    ? "Favourites"
-                    : "Deals Only"}
-                </span>
                 <X className="h-3 w-3" />
               </button>
             )}
@@ -2415,8 +2408,38 @@ export function ZeelemaHome({
           </button>
         </div>
 
+        {/* Quick 1-Tap Filter Chips directly above All Restaurants */}
+        <div className="no-scrollbar -mx-4 mb-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+          {(
+            [
+              { id: "all", label: "All" },
+              { id: "open", label: "Open Now" },
+              { id: "free_delivery", label: "Free Delivery" },
+              { id: "fastest", label: "Fastest" },
+              { id: "top_rated", label: "Top Rated 4.5+" },
+              { id: "deals", label: "Deals" },
+            ] as const
+          ).map((chip) => {
+            const active = smartFilter === chip.id;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setSmartFilter(chip.id)}
+                className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition active:scale-95 ${
+                  active
+                    ? "border-zinc-900 bg-zinc-900 text-white shadow-xs"
+                    : "border-zinc-200 bg-white text-zinc-700 hover:border-rose-200 hover:text-[#E11D48]"
+                }`}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </div>
+
         {filteredRestaurants.length === 0 ? (
-          <div className="rounded-xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500">
+          <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500">
             <p>{t.noResults}</p>
             {(smartFilter !== "all" || selectedCategory !== "All" || searchQuery.trim() !== "") && (
               <button
@@ -2433,8 +2456,8 @@ export function ZeelemaHome({
             )}
           </div>
         ) : (
-          <section>
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+          <section className="pb-24 md:pb-6">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {filteredRestaurants.map((restaurant) => (
                 <RestaurantCard
                   key={`all-${restaurant.id}`}
@@ -2453,7 +2476,7 @@ export function ZeelemaHome({
       </main>
 
       {/* New Landing Section: How Khaofox Works + Partner CTA (Hidden on Mobile) */}
-      <section className="mx-auto mt-6 hidden max-w-6xl px-4 md:block">
+      <section className="mx-auto mt-6 mb-14 hidden max-w-6xl px-4 md:block">
         <div className="rounded-3xl border border-rose-100 bg-gradient-to-br from-rose-50/70 via-white to-amber-50/60 p-6 sm:p-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
@@ -2519,130 +2542,6 @@ export function ZeelemaHome({
           </div>
         </div>
       </section>
-
-      {/* Spacious, Clean Modern Footer */}
-      <footer className="mt-12 border-t border-zinc-200/90 bg-zinc-50/70 pt-10 pb-28 sm:mt-14 md:pb-12">
-        <div className="mx-auto max-w-6xl px-5 sm:px-6">
-          <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:gap-10 lg:grid-cols-4">
-            <div className="col-span-2 lg:col-span-1">
-              <Link href="/" className="inline-flex items-center">
-                <Image
-                  src="/khaofox-logo.png"
-                  alt="Khaofox"
-                  width={150}
-                  height={47}
-                  className="h-10 w-auto object-contain"
-                />
-              </Link>
-              <p className="mt-2 text-xs font-medium text-zinc-500">
-                {t.tagline}
-              </p>
-              <p className="mt-2 text-xs leading-relaxed text-zinc-500">
-                {t.footerAbout}
-              </p>
-              <FooterInstallAppButton />
-            </div>
-
-            <div>
-              <h3 className="text-xs font-semibold tracking-wider text-zinc-900 uppercase">
-                {t.footerCities}
-              </h3>
-              <ul className="mt-3 space-y-2 text-sm text-zinc-600">
-                {areas.map((area) => (
-                  <li key={area.slug}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedArea(area.slug);
-                        window.scrollTo({ top: 0, behavior: "smooth" });
-                      }}
-                      className="transition hover:text-[#E11D48]"
-                    >
-                      {area.name}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div>
-              <h3 className="text-xs font-semibold tracking-wider text-zinc-900 uppercase">
-                {t.footerPartner}
-              </h3>
-              <ul className="mt-3 space-y-2 text-sm text-zinc-600">
-                <li>
-                  <Link
-                    href="/partner/register"
-                    className="font-semibold text-[#E11D48] transition hover:underline"
-                  >
-                    {t.footerPartnerLink}
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/partner/login"
-                    className="transition hover:text-[#E11D48]"
-                  >
-                    {t.footerPartnerLogin}
-                  </Link>
-                </li>
-                <li>
-                  <span className="text-zinc-500">{t.footerSponsorLink}</span>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <h3 className="text-xs font-semibold tracking-wider text-zinc-900 uppercase">
-                Company &amp; Help
-              </h3>
-              <ul className="mt-3 space-y-2 text-sm text-zinc-600">
-                <li>
-                  <Link
-                    href="/track"
-                    className="font-semibold text-[#E11D48] transition hover:underline"
-                  >
-                    Track Order
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/about" className="transition hover:text-[#E11D48]">
-                    About Us
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/contact" className="transition hover:text-[#E11D48]">
-                    Contact Us
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/faq" className="transition hover:text-[#E11D48]">
-                    FAQ
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/privacy-policy"
-                    className="transition hover:text-[#E11D48]"
-                  >
-                    Privacy Policy
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/terms" className="transition hover:text-[#E11D48]">
-                    Terms &amp; Conditions
-                  </Link>
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          <div className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-zinc-100 pt-5 text-xs text-zinc-400 sm:flex-row">
-            <span>© {new Date().getFullYear()} Khaofox. {t.footerRights}</span>
-            <span>{t.tagline}</span>
-          </div>
-        </div>
-      </footer>
 
       {/* Beautiful Multi-Step Customer Login & Sign Up Popup Modal (Google Only, No Apple/Facebook) */}
       {authModalOpen && (
