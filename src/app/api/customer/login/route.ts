@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { verifyPassword } from "@/lib/auth";
+import { logCustomerActivity } from "@/lib/customer-activity";
 import { CUSTOMER_COOKIE_NAME, signCustomerToken } from "@/lib/customer-auth";
 import { query } from "@/lib/db";
 import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
@@ -122,6 +123,12 @@ export async function POST(request: Request) {
     await query(`UPDATE customers SET last_seen_at = NOW() WHERE id = $1`, [
       customer.id,
     ]);
+    void logCustomerActivity({
+      customerId: customer.id,
+      eventType: "login",
+      path: "/",
+      summary: `Logged in via Password (${customer.phone || customer.email})`,
+    });
 
     const token = signCustomerToken({
       customerId: customer.id,

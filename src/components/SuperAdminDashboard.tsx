@@ -44,6 +44,7 @@ import type {
 } from "@/app/api/admin/overview/route";
 import type { AdminSession } from "@/lib/admin-auth";
 import { AdminBannersManager } from "@/components/AdminBannersManager";
+import { AdminUserActivityModal } from "@/components/AdminUserActivityModal";
 import {
   TaxComplianceReportModal,
   type TaxDeclarationSummary,
@@ -116,6 +117,10 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [taxReportModal, setTaxReportModal] =
     useState<TaxDeclarationSummary | null>(null);
+  const [selectedActivityUser, setSelectedActivityUser] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
   const [statusFilter, setStatusFilter] = useState<
     "all" | "pending" | "active" | "sponsored"
   >("all");
@@ -316,7 +321,8 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
   async function handleToggleBlockUser(user: AdminUser) {
     setBusyId(user.id);
     try {
-      const nextBlocked = !user.isBlocked;
+      const currentlyBlocked = user.isBlocked || user.isTempBlocked;
+      const nextBlocked = !currentlyBlocked;
       const res = await fetch(`/api/admin/users/${user.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -329,6 +335,9 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
               ? {
                   ...u,
                   isBlocked: nextBlocked,
+                  isTempBlocked: nextBlocked ? u.isTempBlocked : false,
+                  tempBlockedUntil: nextBlocked ? u.tempBlockedUntil : null,
+                  blockReason: nextBlocked ? "Blocked by Super Admin" : null,
                   isOnline: nextBlocked ? false : u.isOnline,
                 }
               : u
@@ -563,14 +572,16 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
   const activeRestaurantsCount = restaurants.filter((r) => r.isActive).length;
   const sponsoredCount = restaurants.filter((r) => r.isSponsored).length;
   const onlineUsersCount = users.filter((u) => u.isOnline).length;
-  const blockedUsersCount = users.filter((u) => u.isBlocked).length;
+  const blockedUsersCount = users.filter(
+    (u) => u.isBlocked || u.isTempBlocked
+  ).length;
   const pendingDeletionsCount = deletionRequests.filter(
     (d) => d.status === "pending"
   ).length;
 
   const filteredUsers = users.filter((u) => {
     if (userFilter === "online" && !u.isOnline) return false;
-    if (userFilter === "blocked" && !u.isBlocked) return false;
+    if (userFilter === "blocked" && !u.isBlocked && !u.isTempBlocked) return false;
     const q = userSearch.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -1710,9 +1721,24 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                                 <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-[#E11D48]">
                                   Blocked
                                 </span>
+                              ) : user.isTempBlocked ? (
+                                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
+                                  Temp Blocked
+                                </span>
                               ) : (
                                 <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-bold text-zinc-600">
                                   {user.loginMethod}
+                                </span>
+                              )}
+                              {user.cancelledCount > 0 && (
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[9.5px] font-extrabold ${
+                                    user.cancelledCount >= 3
+                                      ? "bg-rose-100 text-[#E11D48]"
+                                      : "bg-amber-50 text-amber-700"
+                                  }`}
+                                >
+                                  {user.cancelledCount}/3 Cancels
                                 </span>
                               )}
                             </div>
@@ -1768,26 +1794,39 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                           </div>
                         </div>
 
-                        <div className="mt-3 border-t border-zinc-100 pt-3">
+                        <div className="mt-3 grid grid-cols-2 gap-2 border-t border-zinc-100 pt-3">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedActivityUser({
+                                id: user.id,
+                                name: user.name,
+                              })
+                            }
+                            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-2.5 py-2 text-xs font-bold text-zinc-800 transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E11D48]"
+                          >
+                            <Activity className="h-3.5 w-3.5 shrink-0" />
+                            <span>Activity</span>
+                          </button>
                           <button
                             type="button"
                             disabled={busyId === user.id}
                             onClick={() => void handleToggleBlockUser(user)}
-                            className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition disabled:opacity-50 ${
-                              user.isBlocked
+                            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-bold transition disabled:opacity-50 ${
+                              user.isBlocked || user.isTempBlocked
                                 ? "bg-emerald-600 text-white hover:bg-emerald-700"
                                 : "border border-rose-200 bg-rose-50 text-[#E11D48] hover:bg-rose-100"
                             }`}
                           >
-                            {user.isBlocked ? (
+                            {user.isBlocked || user.isTempBlocked ? (
                               <>
-                                <CheckCircle2 className="h-3.5 w-3.5" />
-                                <span>Unblock User</span>
+                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                                <span>Unblock</span>
                               </>
                             ) : (
                               <>
-                                <Ban className="h-3.5 w-3.5" />
-                                <span>Block User</span>
+                                <Ban className="h-3.5 w-3.5 shrink-0" />
+                                <span>Block</span>
                               </>
                             )}
                           </button>
@@ -2141,6 +2180,16 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
         <TaxComplianceReportModal
           record={taxReportModal}
           onClose={() => setTaxReportModal(null)}
+        />
+      )}
+
+      {/* Selected User Full Activity Timeline Modal */}
+      {selectedActivityUser && (
+        <AdminUserActivityModal
+          userId={selectedActivityUser.id}
+          userName={selectedActivityUser.name}
+          onClose={() => setSelectedActivityUser(null)}
+          onBlockChanged={() => void handleRefresh()}
         />
       )}
 

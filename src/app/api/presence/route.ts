@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { logCustomerActivity } from "@/lib/customer-activity";
 import { CUSTOMER_COOKIE_NAME, getCustomerSession } from "@/lib/customer-auth";
 import { query } from "@/lib/db";
 
@@ -74,6 +75,26 @@ export async function POST(request: Request) {
              last_seen_at = NOW()`,
       [visitorId, customerId, currentPath, userAgent]
     );
+
+    // Log customer site return / page visit activity (auto-deduplicated 10 mins per path)
+    if (customerId && !isBlocked) {
+      const friendlyPage =
+        currentPath === "/"
+          ? "Returned to Khaofox Homepage (/)"
+          : currentPath.startsWith("/restaurants/")
+          ? `Browsed restaurant menu (${currentPath})`
+          : currentPath.startsWith("/track")
+          ? "Checked Order Tracking (/track)"
+          : currentPath.startsWith("/profile")
+          ? "Opened Customer Profile (/profile)"
+          : `Visited ${currentPath}`;
+      void logCustomerActivity({
+        customerId,
+        eventType: "visit",
+        path: currentPath,
+        summary: friendlyPage,
+      });
+    }
 
     // Occasional lightweight cleanup of visitors older than 24 hours
     if (Math.random() < 0.05) {

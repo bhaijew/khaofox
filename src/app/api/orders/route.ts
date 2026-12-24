@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { after, NextResponse } from "next/server";
 import { getCustomerSession } from "@/lib/customer-auth";
+import { logCustomerActivity } from "@/lib/customer-activity";
 import { getPool, query } from "@/lib/db";
 import { calculateDeliveryPricing } from "@/lib/delivery-pricing";
 import { publishPartnerOrderEvent } from "@/lib/realtime";
@@ -376,10 +377,17 @@ export async function POST(request: Request) {
       finalPaymentProof = rawPaymentProof;
     }
 
-    // Verify authenticated customer still exists and is NOT blocked
+    // Verify authenticated customer still exists and is NOT permanently or temporarily blocked
     const phoneLast10 = customerPhone.replace(/\D/g, "").slice(-10);
-    const customerVerify = await client.query<{ id: string; is_blocked: boolean }>(
-      `SELECT id, COALESCE(is_blocked, FALSE) AS is_blocked
+    const customerVerify = await client.query<{
+      id: string;
+      is_blocked: boolean;
+      temp_blocked_until: string | null;
+      block_reason: string | null;
+    }>(
+      `SELECT id, COALESCE(is_blocked, FALSE) AS is_blocked,
+              temp_blocked_until::text AS temp_blocked_until,
+              block_reason
        FROM customers
        WHERE id = $1
        LIMIT 1`,
@@ -402,9 +410,24 @@ export async function POST(request: Request) {
         { status: 403 }
       );
     }
-    const blockedCheck = await client.query<{ id: string }>(
-      `SELECT id FROM customers
-       WHERE is_blocked = TRUE
+    const tempUntil = customerVerify.rows[0].temp_blocked_until;
+    if (tempUntil && new Date(tempUntil).getTime() > Date.now()) {
+      await client.query("ROLLBACK");
+      const untilPkt = new Date(tempUntil).toLocaleString("en-PK", {
+        timeZone: "Asia/Karachi",
+        dateStyle: "medium",
+        timeStyle: "short",
+      });
+      return NextResponse.json(
+        {
+          error: `Your account is temporarily blocked until ${untilPkt} PKT due to 3 cancelled orders. Please contact Khaofox support if you believe this is a mistake.`,
+        },
+        { status: 403 }
+      );
+    }
+    const blockedCheck = await client.query<{ id: string; temp_blocked_until: string | null }>(
+      `SELECT id, temp_blocked_until::text AS temp_blocked_until FROM customers
+       WHERE (is_blocked = TRUE OR (temp_blocked_until IS NOT NULL AND temp_blocked_until > NOW()))
          AND $1 <> ''
          AND RIGHT(REGEXP_REPLACE(phone, '\\D', '', 'g'), 10) = $1
        LIMIT 1`,
@@ -412,8 +435,14 @@ export async function POST(request: Request) {
     );
     if (blockedCheck.rows.length > 0) {
       await client.query("ROLLBACK");
+      const phoneTemp = blockedCheck.rows[0].temp_blocked_until;
       return NextResponse.json(
-        { error: "Your account has been blocked from placing orders on Khaofox." },
+        {
+          error:
+            phoneTemp && new Date(phoneTemp).getTime() > Date.now()
+              ? "This phone number is temporarily blocked due to repeated cancelled orders."
+              : "Your account has been blocked from placing orders on Khaofox.",
+        },
         { status: 403 }
       );
     }
@@ -820,6 +849,25 @@ export async function POST(request: Request) {
     // Push real-time order alert to Partner Dashboard + sequential official WhatsApp automation
     // Priority: 1) Shop's registered WhatsApp number FIRST (with retry + DB audit), 2) Customer confirmation
     after(async () => {
+      const activityJob = customerSession?.customerId
+        ? logCustomerActivity({
+            customerId: customerSession.customerId,
+            eventType: "order_placed",
+            restaurantName: restaurant.name,
+            path: `/restaurants/${safeSlug}`,
+            summary: `Placed Order ${orderCode} at ${restaurant.name} — Rs. ${totalPkr.toLocaleString()} (${resolvedItems
+              .map((i) => `${i.quantity}x ${i.name}`)
+              .join(", ")
+              .slice(0, 220)})`,
+            meta: {
+              orderCode,
+              totalPkr,
+              paymentMethod,
+              itemCount: resolvedItems.length,
+            },
+          })
+        : Promise.resolve();
+
       const realtimeJob = publishPartnerOrderEvent({
         restaurantId: restaurant.id,
         orderId,
@@ -882,7 +930,7 @@ export async function POST(request: Request) {
         await sendWhatsAppMessageWithRetry(referrerReward.phone, refMsg, 1);
       }
 
-      await realtimeJob;
+      await Promise.allSettled([realtimeJob, activityJob]);
     });
 
     return NextResponse.json(

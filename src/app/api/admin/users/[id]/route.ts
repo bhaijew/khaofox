@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/admin-auth";
+import { logCustomerActivity } from "@/lib/customer-activity";
 import { query } from "@/lib/db";
 
 export async function PATCH(
@@ -28,11 +29,16 @@ export async function PATCH(
 
   try {
     const result = await query<{ id: string; is_blocked: boolean }>(
-      `UPDATE customers
-       SET is_blocked = $1
-       WHERE id = $2
-       RETURNING id, is_blocked`,
-      [body.isBlocked, id]
+      body.isBlocked
+        ? `UPDATE customers
+           SET is_blocked = TRUE, block_reason = 'Blocked by Super Admin'
+           WHERE id = $1
+           RETURNING id, is_blocked`
+        : `UPDATE customers
+           SET is_blocked = FALSE, temp_blocked_until = NULL, block_reason = NULL
+           WHERE id = $1
+           RETURNING id, is_blocked`,
+      [id]
     );
 
     if (result.rowCount === 0) {
@@ -42,6 +48,12 @@ export async function PATCH(
     if (body.isBlocked) {
       // Remove any active live visitor sessions tied to this blocked user
       await query(`DELETE FROM site_visitors WHERE customer_id = $1`, [id]);
+    } else {
+      await logCustomerActivity({
+        customerId: id,
+        eventType: "admin_unblocked",
+        summary: "Super Admin unblocked account and cleared any temporary block.",
+      });
     }
 
     return NextResponse.json({

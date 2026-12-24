@@ -1,5 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { getPartnerSession } from "@/lib/auth";
+import { handleOrderCancellationCompliance } from "@/lib/customer-activity";
 import { query } from "@/lib/db";
 import { sendOrderStatusPush } from "@/lib/push";
 import { sendWhatsAppMessage } from "@/lib/whatsapp";
@@ -111,6 +112,7 @@ export async function PATCH(
     const result = await query<{
       id: string;
       order_code: string;
+      customer_id: string | null;
       customer_name: string;
       customer_phone: string;
       status: string;
@@ -120,7 +122,7 @@ export async function PATCH(
       `UPDATE orders
        SET ${updates.join(", ")}, updated_at = NOW()
        WHERE id = $${idIdx} AND restaurant_id = $${restIdx}
-       RETURNING id, order_code, customer_name, customer_phone, status, is_saved, cancel_reason`,
+       RETURNING id, order_code, customer_id, customer_name, customer_phone, status, is_saved, cancel_reason`,
       params
     );
 
@@ -130,15 +132,34 @@ export async function PATCH(
 
     const row = result.rows[0];
 
+    // If order is cancelled, track activity & enforce 3-cancel automatic temporary block
+    let autoBlockInfo: {
+      autoBlocked: boolean;
+      cancelledCount: number;
+      blockedUntil?: string;
+    } | null = null;
+    if (nextStatus === "cancelled") {
+      autoBlockInfo = await handleOrderCancellationCompliance({
+        customerId: row.customer_id,
+        orderCode: row.order_code,
+        restaurantName: session.restaurantName,
+        cancelReason: row.cancel_reason,
+      });
+    }
+
     // Send live PWA Push Notification + WhatsApp status update to customer in background!
     if (nextStatus && nextStatus !== "pending") {
-      const waMsg = buildStatusWhatsAppMessage({
+      const baseWaMsg = buildStatusWhatsAppMessage({
         customerName: row.customer_name,
         orderCode: row.order_code,
         restaurantName: session.restaurantName,
         status: nextStatus,
         cancelReason: row.cancel_reason,
       });
+      const waMsg =
+        baseWaMsg && autoBlockInfo?.autoBlocked
+          ? `${baseWaMsg}\n\n⚠️ *Account Notice:* Due to ${autoBlockInfo.cancelledCount} cancelled orders, your Khaofox ordering access has been temporarily paused for 48 hours.`
+          : baseWaMsg;
 
       after(async () => {
         const jobs: Promise<void>[] = [

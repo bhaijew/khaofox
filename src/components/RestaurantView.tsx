@@ -985,11 +985,48 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
         [selectedProduct.id]: { summary, extraPkr, addonNames },
       }));
     }
+    if (loggedInCustomer) {
+      const unitPrice =
+        (matchedVariant ? matchedVariant.pricePkr : selectedProduct.pricePkr) +
+        extraPkr;
+      void fetch("/api/customer/activity", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          eventType: "cart_add",
+          restaurantName: restaurant.name,
+          path: `/restaurants/${restaurant.areaSlug}/${restaurant.slug}`,
+          itemName: selectedProduct.name,
+          variantName: matchedVariant?.name ?? "",
+          quantity: modalQuantity,
+          pricePkr: unitPrice,
+        }),
+      }).catch(() => {});
+    }
     setSelectedProduct(null);
   }
 
   function updateQuantity(itemId: string, delta: number) {
     if (delta > 0 && !canAddToCart) return;
+    if (delta > 0 && loggedInCustomer) {
+      const found = restaurant.menuItems.find((m) => m.id === itemId);
+      if (found) {
+        const v = variantByItem[itemId];
+        void fetch("/api/customer/activity", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            eventType: "cart_add",
+            restaurantName: restaurant.name,
+            path: `/restaurants/${restaurant.areaSlug}/${restaurant.slug}`,
+            itemName: found.name,
+            variantName: v?.name ?? "",
+            quantity: delta,
+            pricePkr: v ? v.pricePkr : found.pricePkr,
+          }),
+        }).catch(() => {});
+      }
+    }
     setCart((prev) => {
       const nextQty = (prev[itemId] ?? 0) + delta;
       if (nextQty <= 0) {

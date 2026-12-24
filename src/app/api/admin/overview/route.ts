@@ -57,6 +57,11 @@ export interface AdminUser {
   email: string;
   defaultAddress: string | null;
   isBlocked: boolean;
+  isTempBlocked: boolean;
+  tempBlockedUntil: string | null;
+  blockReason: string | null;
+  cancelledCount: number;
+  activityCount: number;
   isOnline: boolean;
   lastSeenAt: string | null;
   createdAt: string;
@@ -215,10 +220,14 @@ export async function GET() {
           email: string;
           default_address: string | null;
           is_blocked: boolean;
+          temp_blocked_until: string | null;
+          block_reason: string | null;
           is_online: boolean;
           last_seen_at: string | null;
           created_at: string;
           order_count: number;
+          cancelled_count: number;
+          activity_count: number;
           total_spent_pkr: number;
         }>(
           `SELECT
@@ -228,6 +237,8 @@ export async function GET() {
             c.email,
             c.default_address,
             COALESCE(c.is_blocked, FALSE) AS is_blocked,
+            c.temp_blocked_until::text AS temp_blocked_until,
+            c.block_reason,
             (
               NOT COALESCE(c.is_blocked, FALSE)
               AND (
@@ -242,6 +253,8 @@ export async function GET() {
             c.last_seen_at::text AS last_seen_at,
             c.created_at::text AS created_at,
             COUNT(o.id)::int AS order_count,
+            COUNT(o.id) FILTER (WHERE o.status = 'cancelled' AND o.created_at >= NOW() - INTERVAL '30 days')::int AS cancelled_count,
+            (SELECT COUNT(*)::int FROM customer_activities ca WHERE ca.customer_id = c.id) AS activity_count,
             COALESCE(SUM(CASE WHEN o.status <> 'cancelled' THEN o.total_pkr ELSE 0 END), 0)::int AS total_spent_pkr
           FROM customers c
           LEFT JOIN orders o ON o.customer_id = c.id
@@ -313,24 +326,35 @@ export async function GET() {
       })),
     };
 
-    const users: AdminUser[] = usersRes.rows.map((u) => ({
-      id: u.id,
-      name: u.name,
-      phone: u.phone,
-      email: u.email,
-      defaultAddress: u.default_address,
-      isBlocked: Boolean(u.is_blocked),
-      isOnline: Boolean(u.is_online),
-      lastSeenAt: u.last_seen_at,
-      createdAt: u.created_at,
-      orderCount: u.order_count ?? 0,
-      totalSpentPkr: u.total_spent_pkr ?? 0,
-      loginMethod:
-        u.email.endsWith("@whatsapp.khaofox.pk") ||
-        u.email.endsWith("@whatsapp.zeelema.pk")
-        ? "WhatsApp"
-        : "Email",
-    }));
+    const users: AdminUser[] = usersRes.rows.map((u) => {
+      const isTempBlocked = Boolean(
+        u.temp_blocked_until &&
+          new Date(u.temp_blocked_until).getTime() > Date.now()
+      );
+      return {
+        id: u.id,
+        name: u.name,
+        phone: u.phone,
+        email: u.email,
+        defaultAddress: u.default_address,
+        isBlocked: Boolean(u.is_blocked),
+        isTempBlocked,
+        tempBlockedUntil: isTempBlocked ? u.temp_blocked_until : null,
+        blockReason: u.block_reason ?? null,
+        cancelledCount: u.cancelled_count ?? 0,
+        activityCount: u.activity_count ?? 0,
+        isOnline: Boolean(u.is_online),
+        lastSeenAt: u.last_seen_at,
+        createdAt: u.created_at,
+        orderCount: u.order_count ?? 0,
+        totalSpentPkr: u.total_spent_pkr ?? 0,
+        loginMethod:
+          u.email.endsWith("@whatsapp.khaofox.pk") ||
+          u.email.endsWith("@whatsapp.zeelema.pk")
+            ? "WhatsApp"
+            : "Email",
+      };
+    });
 
     return NextResponse.json(
       {
