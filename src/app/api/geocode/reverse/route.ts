@@ -134,7 +134,7 @@ export async function GET(request: Request) {
       )}&lon=${encodeURIComponent(lng)}&zoom=18&addressdetails=1`,
       {
         headers: {
-          "User-Agent": `KhaofoxMarketplace/1.0 (${process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://khaofox.vercel.app"})`,
+          "User-Agent": `ChaskboxMarketplace/1.0 (${process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://khaofox.vercel.app"})`,
           "Accept-Language": "en",
         },
         signal: AbortSignal.timeout(7_000),

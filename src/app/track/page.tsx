@@ -74,7 +74,7 @@ const STEPS = [
     key: "delivered",
     label: "Delivered",
     title: "Order Delivered",
-    subtitle: "Enjoy your meal! Thanks for ordering with Khaofox.",
+    subtitle: "Enjoy your meal! Thanks for ordering with Chaskbox.",
     icon: PackageCheck,
   },
 ] as const;
@@ -120,11 +120,11 @@ function TrackOrderContent() {
           Notification.permission === "granted"
         ) {
           try {
-            new Notification(`Khaofox Order ${data.order!.orderCode}`, {
+            new Notification(`Chaskbox Order ${data.order!.orderCode}`, {
               body: `${data.order!.restaurantName}: Status is now ${data.order!.status
                 .replace(/_/g, " ")
                 .toUpperCase()}`,
-              icon: "/icons/khaofox-app-192.png",
+              icon: "/icons/chaskbox-app-192.png",
             });
           } catch {
             // Ignore notification errors
@@ -162,11 +162,11 @@ function TrackOrderContent() {
               Notification.permission === "granted"
             ) {
               try {
-                new Notification(`Khaofox Order ${data.order!.orderCode}`, {
+                new Notification(`Chaskbox Order ${data.order!.orderCode}`, {
                   body: `${data.order!.restaurantName}: Status is now ${data.order!.status
                     .replace(/_/g, " ")
                     .toUpperCase()}`,
-                  icon: "/icons/khaofox-app-192.png",
+                  icon: "/icons/chaskbox-app-192.png",
                 });
               } catch {
                 // Ignore
@@ -233,8 +233,8 @@ function TrackOrderContent() {
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
           <Link href="/" className="flex shrink-0 items-center">
             <Image
-              src="/khaofox-logo.png"
-              alt="Khaofox"
+              src="/chaskbox-logo.png"
+              alt="Chaskbox"
               width={150}
               height={46}
               priority
@@ -278,7 +278,7 @@ function TrackOrderContent() {
           </div>
 
           <h1 className="font-display mt-3 text-2xl font-extrabold tracking-tight text-zinc-900 sm:text-3xl">
-            Track your Khaofox Order
+            Track your Chaskbox Order
           </h1>
           <p className="mt-1 text-xs leading-relaxed text-zinc-500 sm:text-sm">
             Enter your Order Code (e.g.{" "}
@@ -612,7 +612,7 @@ function TrackOrderContent() {
                 <p className="text-[11px] font-medium text-zinc-500">
                   {order.status !== "delivered" && order.status !== "cancelled"
                     ? "Auto-updating live every 15 seconds..."
-                    : "Thank you for choosing Khaofox!"}
+                    : "Thank you for choosing Chaskbox!"}
                 </p>
                 <Link
                   href={`/restaurants/${order.restaurantSlug}`}

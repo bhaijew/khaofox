@@ -368,7 +368,7 @@ export function CustomerReferralPanel() {
         : "https://khaofox.vercel.app";
     const shareUrl = `${origin}/?ref=${encodeURIComponent(code)}`;
     const text = encodeURIComponent(
-      `Order fresh food on Khaofox! Sign up using my referral code *${code}* to unlock Rs. 150 OFF your first order: ${shareUrl}`
+      `Order fresh food on Chaskbox! Sign up using my referral code *${code}* to unlock Rs. 150 OFF your first order: ${shareUrl}`
     );
     window.open(`https://wa.me/?text=${text}`, "_blank", "noopener,noreferrer");
   }

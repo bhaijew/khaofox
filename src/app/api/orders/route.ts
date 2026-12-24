@@ -406,7 +406,7 @@ export async function POST(request: Request) {
     if (customerVerify.rows[0].is_blocked) {
       await client.query("ROLLBACK");
       return NextResponse.json(
-        { error: "Your account has been blocked from placing orders on Khaofox." },
+        { error: "Your account has been blocked from placing orders on Chaskbox." },
         { status: 403 }
       );
     }
@@ -420,7 +420,7 @@ export async function POST(request: Request) {
       });
       return NextResponse.json(
         {
-          error: `Your account is temporarily blocked until ${untilPkt} PKT due to 3 cancelled orders. Please contact Khaofox support if you believe this is a mistake.`,
+          error: `Your account is temporarily blocked until ${untilPkt} PKT due to 3 cancelled orders. Please contact Chaskbox support if you believe this is a mistake.`,
         },
         { status: 403 }
       );
@@ -441,7 +441,7 @@ export async function POST(request: Request) {
           error:
             phoneTemp && new Date(phoneTemp).getTime() > Date.now()
               ? "This phone number is temporarily blocked due to repeated cancelled orders."
-              : "Your account has been blocked from placing orders on Khaofox.",
+              : "Your account has been blocked from placing orders on Chaskbox.",
         },
         { status: 403 }
       );
@@ -762,7 +762,7 @@ export async function POST(request: Request) {
         : null;
 
     const ownerLines = [
-      `🔔 *NEW ORDER ALERT — Khaofox Official*`,
+      `🔔 *NEW ORDER ALERT — Chaskbox Official*`,
       `━━━━━━━━━━━━━━━━━━`,
       `*Order Code:* ${orderCode}`,
       `*Time (PKT):* ${placedAtPkt}`,
@@ -833,7 +833,7 @@ export async function POST(request: Request) {
 
     const customerMessage = [
       `Assalam-o-Alaikum ${customerName}!`,
-      `Your Khaofox order *${orderCode}* from *${restaurant.name}* has been placed.`,
+      `Your Chaskbox order *${orderCode}* from *${restaurant.name}* has been placed.`,
       `Total (${
         paymentMethod === "easypaisa"
           ? "EasyPaisa Transfer"
@@ -875,7 +875,7 @@ export async function POST(request: Request) {
         createdAt: new Date().toISOString(),
       }).catch(() => {});
 
-      // 1. Priority: Official Khaofox WhatsApp Order Alert to shop's registered WhatsApp number
+      // 1. Priority: Official Chaskbox WhatsApp Order Alert to shop's registered WhatsApp number
       if (restaurantPhone) {
         const ownerRes = await sendWhatsAppMessageWithRetry(
           restaurantPhone,
@@ -924,7 +924,7 @@ export async function POST(request: Request) {
         await new Promise((resolve) => setTimeout(resolve, 450));
         const refMsg = [
           `🎉 *Congratulations ${referrerReward.name}!*`,
-          `Your referred friend just placed their first Khaofox order!`,
+          `Your referred friend just placed their first Chaskbox order!`,
           `Use your reward promo code *${referrerReward.couponCode}* to get *Rs. ${referrerReward.rewardPkr} OFF* on your next order (min Rs. 500).`,
         ].join("\n");
         await sendWhatsAppMessageWithRetry(referrerReward.phone, refMsg, 1);

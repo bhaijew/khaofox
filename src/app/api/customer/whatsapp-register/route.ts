@@ -98,7 +98,7 @@ export async function POST(request: Request) {
     if (existingBlocked.rows[0]?.is_blocked) {
       await client.query("ROLLBACK");
       return NextResponse.json(
-        { error: "Your account has been blocked by Khaofox Admin." },
+        { error: "Your account has been blocked by Chaskbox Admin." },
         { status: 403 }
       );
     }

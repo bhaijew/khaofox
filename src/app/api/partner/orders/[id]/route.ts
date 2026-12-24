@@ -23,21 +23,21 @@ function buildStatusWhatsAppMessage(params: {
 }): string | null {
   const { customerName, orderCode, restaurantName, status, cancelReason } = params;
   if (status === "accepted") {
-    return `✅ Assalam-o-Alaikum ${customerName}! *${restaurantName}* has accepted your Khaofox order *${orderCode}*.`;
+    return `✅ Assalam-o-Alaikum ${customerName}! *${restaurantName}* has accepted your Chaskbox order *${orderCode}*.`;
   }
   if (status === "preparing") {
     return `👨‍🍳 Good news ${customerName}! *${restaurantName}* is now freshly preparing your order *${orderCode}*.`;
   }
   if (status === "out_for_delivery") {
-    return `🛵 Your Khaofox order *${orderCode}* from *${restaurantName}* is *Out for Delivery*! Please keep cash ready.`;
+    return `🛵 Your Chaskbox order *${orderCode}* from *${restaurantName}* is *Out for Delivery*! Please keep cash ready.`;
   }
   if (status === "delivered") {
-    return `🍽️ Your Khaofox order *${orderCode}* from *${restaurantName}* has been delivered. Enjoy your meal!`;
+    return `🍽️ Your Chaskbox order *${orderCode}* from *${restaurantName}* has been delivered. Enjoy your meal!`;
   }
   if (status === "cancelled") {
     return [
       `Assalam-o-Alaikum ${customerName},`,
-      `Your Khaofox order *${orderCode}* from *${restaurantName}* was cancelled.`,
+      `Your Chaskbox order *${orderCode}* from *${restaurantName}* was cancelled.`,
       ...(cancelReason ? [`*Reason:* ${cancelReason}`] : []),
       ``,
       `We apologize for the inconvenience.`,
@@ -158,7 +158,7 @@ export async function PATCH(
       });
       const waMsg =
         baseWaMsg && autoBlockInfo?.autoBlocked
-          ? `${baseWaMsg}\n\n⚠️ *Account Notice:* Due to ${autoBlockInfo.cancelledCount} cancelled orders, your Khaofox ordering access has been temporarily paused for 48 hours.`
+          ? `${baseWaMsg}\n\n⚠️ *Account Notice:* Due to ${autoBlockInfo.cancelledCount} cancelled orders, your Chaskbox ordering access has been temporarily paused for 48 hours.`
           : baseWaMsg;
 
       after(async () => {

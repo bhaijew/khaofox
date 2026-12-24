@@ -48,8 +48,8 @@ function ReferralContent() {
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3">
           <Link href="/" className="flex items-center">
             <Image
-              src="/khaofox-logo.png"
-              alt="Khaofox"
+              src="/chaskbox-logo.png"
+              alt="Chaskbox"
               width={150}
               height={46}
               priority
@@ -90,7 +90,7 @@ function ReferralContent() {
               Referral Program is Currently Paused
             </h1>
             <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
-              The Khaofox Refer &amp; Earn program is currently turned off by
+              The Chaskbox Refer &amp; Earn program is currently turned off by
               Admin. Check back soon or explore restaurants in your area!
             </p>
             <Link
@@ -108,13 +108,13 @@ function ReferralContent() {
               <div className="relative z-10">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider backdrop-blur-xs">
                   <Sparkles className="h-3.5 w-3.5" />
-                  Khaofox Refer &amp; Earn
+                  Chaskbox Refer &amp; Earn
                 </span>
                 <h1 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">
                   Invite a Friend, Get Rs. 150 OFF Each!
                 </h1>
                 <p className="mt-2 max-w-xl text-xs leading-relaxed text-white/90 sm:text-sm">
-                  Share your Khaofox referral code with friends &amp; family in
+                  Share your Chaskbox referral code with friends &amp; family in
                   Sohawa, Gujar Khan &amp; Dhok Amb. When they enter your code
                   during Sign Up, they get Rs. 150 OFF — and after their first
                   order, you unlock a Rs. 150 coupon too!
@@ -132,14 +132,14 @@ function ReferralContent() {
                   Log in to get your Personal Referral Code
                 </h2>
                 <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
-                  Sign in with WhatsApp or Email on Khaofox to generate your
+                  Sign in with WhatsApp or Email on Chaskbox to generate your
                   shareable code and track your Rs. 150 reward coupons.
                 </p>
                 <Link
                   href="/"
                   className="mt-5 inline-flex items-center justify-center rounded-xl bg-[#E4002B] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#C20024]"
                 >
-                  Log In / Sign Up on Khaofox →
+                  Log In / Sign Up on Chaskbox →
                 </Link>
               </section>
             ) : (
@@ -183,7 +183,7 @@ function ReferralContent() {
                   3. You Earn Rs. 150 Too!
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-zinc-500">
-                  When your friend places their first order, Khaofox
+                  When your friend places their first order, Chaskbox
                   automatically sends you a Rs. 150 coupon here &amp; on
                   WhatsApp!
                 </p>

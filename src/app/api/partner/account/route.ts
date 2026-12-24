@@ -246,12 +246,12 @@ export async function PATCH(request: Request) {
         if (wantsEmailChange) changes.push(`Email updated to *${finalEmail}*`);
         if (wantsPasswordChange) changes.push(`Password updated`);
         const msg = [
-          `✅ *Khaofox Partner Account Updated*`,
+          `✅ *Chaskbox Partner Account Updated*`,
           ``,
           `Restaurant: *${rest.name}*`,
           `Changes: ${changes.join(" • ")}`,
           ``,
-          `If you did not make this change, contact Khaofox Admin immediately.`,
+          `If you did not make this change, contact Chaskbox Admin immediately.`,
         ].join("\n");
         await sendWhatsAppMessage(normalizedPhone, msg);
       } catch {

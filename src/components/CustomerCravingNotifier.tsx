@@ -82,7 +82,7 @@ export function CustomerCravingNotifier({
                   window.localStorage.setItem(seenKey, "1");
                   new Notification(latestUnread.title, {
                     body: latestUnread.body,
-                    icon: "/icons/khaofox-app-192.png",
+                    icon: "/icons/chaskbox-app-192.png",
                   });
                 }
               } catch {

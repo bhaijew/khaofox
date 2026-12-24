@@ -1663,8 +1663,8 @@ export function PartnerDashboard({
           <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
             <Link href="/" className="flex items-center">
               <Image
-                src="/khaofox-logo.png"
-                alt="Khaofox"
+                src="/chaskbox-logo.png"
+                alt="Chaskbox"
                 width={150}
                 height={47}
                 className="h-9 w-auto object-contain"
@@ -1902,7 +1902,7 @@ export function PartnerDashboard({
               className="flex w-full items-center gap-2.5 rounded-[5px] px-3.5 py-2.5 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-100"
             >
               <Bike className="h-4 w-4" />
-              <span>Khaofox Marketplace</span>
+              <span>Chaskbox Marketplace</span>
             </Link>
           </nav>
 
@@ -3833,7 +3833,7 @@ export function PartnerDashboard({
                   </h3>
                   <p className="mt-1 text-xs text-zinc-600">
                     Request permanent deletion of{" "}
-                    <strong>{session.restaurantName}</strong> from Khaofox.
+                    <strong>{session.restaurantName}</strong> from Chaskbox.
                     Deletion only happens after{" "}
                     <strong>Super Admin approves</strong> your request.
                   </p>
@@ -4101,7 +4101,7 @@ export function PartnerDashboard({
 
                 <div className="rounded-[5px] border border-zinc-200 bg-white p-5">
                   <h3 className="text-sm font-bold text-zinc-900">
-                    Default Khaofox Categories
+                    Default Chaskbox Categories
                   </h3>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {PRESET_CATEGORIES.map((cat) => {
@@ -5433,10 +5433,10 @@ export function PartnerDashboard({
                     Launch Offer Active — FREE
                   </span>
                   <h2 className="mt-3 text-xl font-extrabold text-zinc-900">
-                    Khaofox Monthly Partner Plan
+                    Chaskbox Monthly Partner Plan
                   </h2>
                   <p className="mt-1 text-sm text-zinc-600">
-                    First 6–8 months are completely free for Khaofox partner
+                    First 6–8 months are completely free for Chaskbox partner
                     restaurants. After the free launch period, the standard plan
                     is only <strong>Rs. 1,500 / month</strong>.
                   </p>
@@ -5586,7 +5586,7 @@ export function PartnerDashboard({
                 Your restaurant is pinned at the top of{" "}
                 <strong>Popular Restaurants</strong> &amp;{" "}
                 <strong>All Restaurants</strong> only for customers in your own
-                city on Khaofox. Automatically turns off after the duration
+                city on Chaskbox. Automatically turns off after the duration
                 ends.
               </p>
             </div>

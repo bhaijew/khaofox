@@ -3,7 +3,7 @@ import { InfoPageShell } from "@/components/InfoPageShell";
 
 export const metadata: Metadata = {
   title: "Terms & Conditions",
-  description: "Terms and conditions for ordering food or operating a restaurant storefront on Khaofox.",
+  description: "Terms and conditions for ordering food or operating a restaurant storefront on Chaskbox.",
   alternates: { canonical: "/terms" },
 };
 
@@ -11,7 +11,7 @@ export default function TermsPage() {
   return (
     <InfoPageShell
       title="Terms & Conditions"
-      subtitle="Rules and guidelines for using Khaofox as a customer or restaurant partner."
+      subtitle="Rules and guidelines for using Chaskbox as a customer or restaurant partner."
     >
       <section className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-600">
         <div>
@@ -19,7 +19,7 @@ export default function TermsPage() {
             1. Marketplace &amp; Delivery
           </h2>
           <p className="mt-1">
-            Khaofox connects customers with independent local restaurants in
+            Chaskbox connects customers with independent local restaurants in
             Sohawa, Gujar Khan, and Dhok Amb. Each restaurant prepares and self-delivers
             its own orders, with Cash on Delivery or Self-Pickup.
           </p>
@@ -52,16 +52,16 @@ export default function TermsPage() {
             4. Restaurant Owner Tax &amp; Legal Responsibility
           </h2>
           <p className="mt-1">
-            Khaofox is solely a digital ordering technology platform. Every
+            Chaskbox is solely a digital ordering technology platform. Every
             registered restaurant operates as an independent business and
             receives customer payments directly. Upon opening a Partner
             Dashboard account, each restaurant owner digitally signs the{" "}
-            <strong>Khaofox Shop Tax Responsibility Declaration</strong>{" "}
+            <strong>Chaskbox Shop Tax Responsibility Declaration</strong>{" "}
             confirming that they are 100% solely responsible for filing and
             paying all applicable Federal, Provincial, and Local taxes in
             Pakistan (including FBR Income Tax, Provincial Sales Tax on Services
             such as PRA / SRB / KPRA / BRA, and Food Authority licensing) on
-            their own sales and revenue. Khaofox bears zero liability for any
+            their own sales and revenue. Chaskbox bears zero liability for any
             restaurant&apos;s taxes.
           </p>
         </div>

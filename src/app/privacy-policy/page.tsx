@@ -3,7 +3,7 @@ import { InfoPageShell } from "@/components/InfoPageShell";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
-  description: "How Khaofox collects, uses, and protects your order and account information.",
+  description: "How Chaskbox collects, uses, and protects your order and account information.",
   alternates: { canonical: "/privacy-policy" },
 };
 
@@ -11,7 +11,7 @@ export default function PrivacyPolicyPage() {
   return (
     <InfoPageShell
       title="Privacy Policy"
-      subtitle="How Khaofox collects, uses, and protects your information."
+      subtitle="How Chaskbox collects, uses, and protects your information."
     >
       <section className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-6 text-sm leading-relaxed text-zinc-600">
         <div>
@@ -19,7 +19,7 @@ export default function PrivacyPolicyPage() {
             1. Information We Collect
           </h2>
           <p className="mt-1">
-            When you place an order or create an account on Khaofox, we collect
+            When you place an order or create an account on Chaskbox, we collect
             your name, phone number, email (optional), delivery address, and
             order details solely to deliver your food and provide order updates.
           </p>

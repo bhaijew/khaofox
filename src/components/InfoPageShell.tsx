@@ -15,8 +15,8 @@ export function InfoPageShell({ title, subtitle, children }: InfoPageShellProps)
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3.5">
           <Link href="/" className="flex items-center">
             <Image
-              src="/khaofox-logo.png"
-              alt="Khaofox"
+              src="/chaskbox-logo.png"
+              alt="Chaskbox"
               width={150}
               height={47}
               className="h-9 w-auto object-contain sm:h-10"
@@ -46,7 +46,7 @@ export function InfoPageShell({ title, subtitle, children }: InfoPageShellProps)
 
       <footer className="mt-12 border-t border-zinc-200 bg-white">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-6 text-xs text-zinc-500">
-          <span>Khaofox — Dil Se, Ghar Tak</span>
+          <span>Chaskbox — Dil Se, Ghar Tak</span>
           <div className="flex flex-wrap gap-4">
             <Link href="/about" className="hover:text-[#E4002B]">
               About

@@ -51,15 +51,15 @@ export async function POST() {
     });
 
     const testMessage = [
-      `🔔 *TEST ORDER ALERT — Khaofox Official*`,
+      `🔔 *TEST ORDER ALERT — Chaskbox Official*`,
       `━━━━━━━━━━━━━━━━━━`,
       `*Shop:* ${shop.name}`,
       `*Time (PKT):* ${nowPkt}`,
       ``,
-      `✅ Aap ka registered WhatsApp number Khaofox Official Order Automation se successfully connected hai!`,
+      `✅ Aap ka registered WhatsApp number Chaskbox Official Order Automation se successfully connected hai!`,
       `Ab har naye customer order ka real-time alert isi number par khud-ba-khud aayega.`,
       `━━━━━━━━━━━━━━━━━━`,
-      `Powered by Khaofox • Dil Se, Ghar Tak`,
+      `Powered by Chaskbox • Dil Se, Ghar Tak`,
     ].join("\n");
 
     const result = await sendWhatsAppMessageWithRetry(normalizedPhone, testMessage, 2);

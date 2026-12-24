@@ -1,4 +1,4 @@
-export const SITE_NAME = "Khaofox";
+export const SITE_NAME = "Chaskbox";
 export const SITE_TAGLINE = "Dil Se, Ghar Tak";
 export const DEFAULT_SITE_URL = "https://khaofox.vercel.app";
 
@@ -11,8 +11,8 @@ export function getSiteUrl(): string {
 }
 
 export const SEO_KEYWORDS = [
-  "Khaofox",
-  "Khaofox food delivery",
+  "Chaskbox",
+  "Chaskbox food delivery",
   "Sohawa food delivery",
   "Gujar Khan food delivery",
   "Dhok Amb food delivery",

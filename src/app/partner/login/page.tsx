@@ -44,8 +44,8 @@ export default function PartnerLoginPage() {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
           <Link href="/" className="flex items-center">
             <Image
-              src="/khaofox-logo.png"
-              alt="Khaofox"
+              src="/chaskbox-logo.png"
+              alt="Chaskbox"
               width={150}
               height={47}
               className="h-9 w-auto object-contain"
@@ -90,7 +90,7 @@ export default function PartnerLoginPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="kitchen@khaofox.pk"
+                  placeholder="kitchen@chaskbox.pk"
                   className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E4002B]"
                 />
               </div>

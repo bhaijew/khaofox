@@ -202,8 +202,8 @@ export default function CustomerProfilePage() {
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3">
           <Link href="/" className="flex items-center">
             <Image
-              src="/khaofox-logo.png"
-              alt="Khaofox"
+              src="/chaskbox-logo.png"
+              alt="Chaskbox"
               width={150}
               height={46}
               priority
@@ -246,14 +246,14 @@ export default function CustomerProfilePage() {
               Sign in to view your Profile
             </h1>
             <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
-              Log in with WhatsApp or Email on Khaofox to manage your saved
+              Log in with WhatsApp or Email on Chaskbox to manage your saved
               delivery addresses, view past orders, and earn Rs. 150 referral rewards.
             </p>
             <Link
               href="/"
               className="mt-5 inline-flex w-full items-center justify-center rounded-xl bg-[#E4002B] py-2.5 text-sm font-bold text-white transition hover:bg-[#C20024]"
             >
-              Go to Khaofox Home &amp; Log In
+              Go to Chaskbox Home &amp; Log In
             </Link>
           </div>
         ) : (
@@ -269,7 +269,7 @@ export default function CustomerProfilePage() {
                     {user.name}
                   </h1>
                   <p className="text-xs font-medium text-zinc-500">
-                    Khaofox Member • {orders.length}{" "}
+                    Chaskbox Member • {orders.length}{" "}
                     {orders.length === 1 ? "order" : "orders"} placed
                   </p>
                 </div>

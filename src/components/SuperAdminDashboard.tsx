@@ -460,8 +460,8 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
       }
       setSettingsNotice(
         next
-          ? "Referral Program is now LIVE across Khaofox (Signup, Profile & Referral page)."
-          : "Referral Program is now TURNED OFF across Khaofox."
+          ? "Referral Program is now LIVE across Chaskbox (Signup, Profile & Referral page)."
+          : "Referral Program is now TURNED OFF across Chaskbox."
       );
     } catch {
       setReferralEnabled(prev);
@@ -857,8 +857,8 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
           <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
             <Link href="/" className="flex items-center">
               <Image
-                src="/khaofox-logo.png"
-                alt="Khaofox"
+                src="/chaskbox-logo.png"
+                alt="Chaskbox"
                 width={150}
                 height={47}
                 className="h-9 w-auto object-contain"

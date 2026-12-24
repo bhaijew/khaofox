@@ -80,7 +80,7 @@ export function FooterInstallAppButton() {
     return (
       <div className="mt-4 inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-700">
         <CheckCircle2 className="h-4 w-4 shrink-0" />
-        <span>Khaofox App Installed</span>
+        <span>Chaskbox App Installed</span>
       </div>
     );
   }
@@ -94,8 +94,8 @@ export function FooterInstallAppButton() {
       <span className="flex items-center gap-2.5">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-0.5 shadow-2xs">
           <Image
-            src="/icons/khaofox-app-192.png"
-            alt="Khaofox App"
+            src="/icons/chaskbox-app-192.png"
+            alt="Chaskbox App"
             width={36}
             height={36}
             className="h-full w-full object-contain"
@@ -103,7 +103,7 @@ export function FooterInstallAppButton() {
         </span>
         <span>
           <span className="block text-xs font-extrabold leading-tight">
-            Install Khaofox App
+            Install Chaskbox App
           </span>
           <span className="mt-0.5 block text-[10px] font-medium text-rose-100">
             1-tap mobile &amp; desktop app
@@ -249,7 +249,7 @@ export function PwaInstallPrompt() {
   return (
     <div
       role="dialog"
-      aria-label="Install Khaofox App"
+      aria-label="Install Chaskbox App"
       className="fixed right-3 bottom-4 left-3 z-50 mx-auto max-w-md sm:right-5 sm:bottom-5 sm:left-auto"
     >
       <div className="overflow-hidden rounded-2xl border border-rose-200/80 bg-white p-4 shadow-[0_14px_40px_rgba(15,23,42,0.18)]">
@@ -257,8 +257,8 @@ export function PwaInstallPrompt() {
           {/* App Icon */}
           <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl shadow-sm">
             <Image
-              src="/icons/khaofox-app-192.png"
-              alt="Khaofox App Icon"
+              src="/icons/chaskbox-app-192.png"
+              alt="Chaskbox App Icon"
               width={56}
               height={56}
               className="h-full w-full object-contain"
@@ -270,7 +270,7 @@ export function PwaInstallPrompt() {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="text-sm font-extrabold text-zinc-900">
-                  Install Khaofox App
+                  Install Chaskbox App
                 </p>
                 <p className="mt-0.5 text-xs leading-snug text-zinc-500">
                   Order faster like a mobile app with 1-tap home screen access.

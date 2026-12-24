@@ -156,8 +156,8 @@ export default function PartnerRegisterPage() {
         <div className="flex w-full items-center justify-between px-4 py-2.5 sm:px-6 lg:px-8">
           <Link href="/" className="flex items-center">
             <Image
-              src="/khaofox-logo.png"
-              alt="Khaofox"
+              src="/chaskbox-logo.png"
+              alt="Chaskbox"
               width={150}
               height={47}
               className="h-8 w-auto object-contain sm:h-9"
@@ -191,7 +191,7 @@ export default function PartnerRegisterPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3.5">
             <div>
               <span className="inline-block rounded-[5px] bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-[#E4002B]">
-                Partner with Khaofox
+                Partner with Chaskbox
               </span>
               <h1 className="mt-1 text-xl font-extrabold tracking-tight text-zinc-900 sm:text-2xl">
                 Register your Restaurant

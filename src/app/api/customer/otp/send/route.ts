@@ -90,7 +90,7 @@ export async function POST(request: Request) {
     if (channel === "whatsapp") {
       await sendWhatsAppMessage(
         target,
-        `Assalam-o-Alaikum! Your Khaofox verification code is: *${code}*\nValid for 10 minutes.`
+        `Assalam-o-Alaikum! Your Chaskbox verification code is: *${code}*\nValid for 10 minutes.`
       );
       return NextResponse.json({ ok: true, channel: "whatsapp", target });
     }
@@ -105,10 +105,10 @@ export async function POST(request: Request) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          from: process.env.EMAIL_FROM ?? "Khaofox <onboarding@resend.dev>",
+          from: process.env.EMAIL_FROM ?? "Chaskbox <onboarding@resend.dev>",
           to: [target],
-          subject: "Your Khaofox Verification Code",
-          text: `Your 4-digit Khaofox verification code is: ${code} (valid for 10 minutes).`,
+          subject: "Your Chaskbox Verification Code",
+          text: `Your 4-digit Chaskbox verification code is: ${code} (valid for 10 minutes).`,
         }),
       });
       if (!res.ok) {

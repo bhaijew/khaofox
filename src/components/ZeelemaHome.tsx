@@ -85,9 +85,9 @@ const COPY = {
     login: "Log in",
     signup: "Sign up for free delivery",
     langCode: "EN",
-    heroBadge: "Khaofox • Cash on Delivery",
+    heroBadge: "Chaskbox • Cash on Delivery",
     heroTitlePrefix: "Order with",
-    heroTitleBrand: "Khaofox",
+    heroTitleBrand: "Chaskbox",
     heroSubtitle:
       "Dil Se, Ghar Tak — Fresh Pizza, Burgers, Shawarma & Nuggets delivered straight from your favorite local restaurants.",
     findFood: "Find Food",
@@ -104,7 +104,7 @@ const COPY = {
     codBadge: "Cash on Delivery",
     noResults: "No restaurants found for your search.",
     partnerNote: "Restaurant owner? Partner Dashboard coming in Step 3.",
-    footerAbout: "Local food marketplace on Khaofox. Cash on Delivery directly to the restaurant.",
+    footerAbout: "Local food marketplace on Chaskbox. Cash on Delivery directly to the restaurant.",
     footerCities: "Cities",
     footerPartner: "For Restaurants",
     footerPartnerLink: "Register as a Partner",
@@ -1349,7 +1349,7 @@ export function ZeelemaHome({
     >
       {/* MOBILE NATIVE-APP FIERY RED-ORANGE CURVED HEADER + HERO */}
       <section className="relative bg-gradient-to-br from-[#E4002B] via-[#E4002B] to-[#FF6A00] px-4 pt-3 pb-10 text-white md:hidden">
-        {/* Row 1: Real Khaofox Logo + Favorite Heart + Language */}
+        {/* Row 1: Real Chaskbox Logo + Favorite Heart + Language */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <a
@@ -1357,8 +1357,8 @@ export function ZeelemaHome({
               className="flex shrink-0 items-center rounded-full bg-white px-2.5 py-1 shadow-xs"
             >
               <Image
-                src="/khaofox-logo.png"
-                alt="Khaofox"
+                src="/chaskbox-logo.png"
+                alt="Chaskbox"
                 width={108}
                 height={32}
                 priority
@@ -1448,7 +1448,7 @@ export function ZeelemaHome({
           <span className="truncate">
             {searchQuery.trim()
               ? searchQuery
-              : "Search Khaofox — Pizza, Zinger, Deals..."}
+              : "Search Chaskbox — Pizza, Zinger, Deals..."}
           </span>
         </button>
 
@@ -1501,11 +1501,11 @@ export function ZeelemaHome({
       {/* DESKTOP TOP NAVBAR (Clean White Header) */}
       <header className="sticky top-0 z-20 hidden border-b border-zinc-200/80 bg-white/95 shadow-2xs backdrop-blur-md md:block">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-1.5 px-3 py-2 sm:gap-4 sm:px-4 sm:py-3">
-          {/* Left: Khaofox Mascot Brand Logo */}
+          {/* Left: Chaskbox Mascot Brand Logo */}
           <a href="#" className="flex shrink-0 items-center">
             <Image
-              src="/khaofox-logo.png"
-              alt="Khaofox"
+              src="/chaskbox-logo.png"
+              alt="Chaskbox"
               width={180}
               height={56}
               priority
@@ -2475,7 +2475,7 @@ export function ZeelemaHome({
         )}
       </main>
 
-      {/* New Landing Section: How Khaofox Works + Partner CTA (Hidden on Mobile) */}
+      {/* New Landing Section: How Chaskbox Works + Partner CTA (Hidden on Mobile) */}
       <section className="mx-auto mt-6 mb-14 hidden max-w-6xl px-4 md:block">
         <div className="rounded-3xl border border-rose-100 bg-gradient-to-br from-rose-50/70 via-white to-amber-50/60 p-6 sm:p-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -2485,7 +2485,7 @@ export function ZeelemaHome({
                 Dil Se, Ghar Tak
               </span>
               <h2 className="mt-2 text-xl font-extrabold tracking-tight text-zinc-900 sm:text-2xl">
-                How Khaofox Works
+                How Chaskbox Works
               </h2>
               <p className="mt-1 text-xs text-zinc-600 sm:text-sm">
                 Fresh food from Sohawa, Gujar Khan, Dhok Amb, Jhelum, Chakwal &amp; Dina&apos;s best local kitchens —
@@ -2573,7 +2573,7 @@ export function ZeelemaHome({
                     <div className="mt-6 overflow-hidden rounded-2xl border border-white/10 bg-zinc-900 shadow-lg">
                       <Image
                         src="/categories/karahi.jpg"
-                        alt="Fresh local food on Khaofox"
+                        alt="Fresh local food on Chaskbox"
                         width={320}
                         height={220}
                         className="h-44 w-full object-cover"
@@ -2614,15 +2614,15 @@ export function ZeelemaHome({
 
                   <div className="mb-3 flex items-center md:hidden">
                     <Image
-                      src="/khaofox-logo.png"
-                      alt="Khaofox"
+                      src="/chaskbox-logo.png"
+                      alt="Chaskbox"
                       width={126}
                       height={38}
                       className="h-8 w-auto object-contain"
                     />
                   </div>
                   <h2 className="text-2xl font-extrabold tracking-tight text-zinc-900">
-                    Welcome to Khaofox!
+                    Welcome to Chaskbox!
                   </h2>
                   <p className="mt-1 text-sm text-zinc-500">
                     Sign up or log in with WhatsApp or Email to continue
@@ -2697,7 +2697,7 @@ export function ZeelemaHome({
                   </div>
 
                   <p className="mt-5 text-[11px] leading-relaxed text-zinc-500">
-                    By signing up, you agree to Khaofox&apos;s{" "}
+                    By signing up, you agree to Chaskbox&apos;s{" "}
                     <span className="font-semibold text-[#E4002B]">
                       Terms and Conditions
                     </span>{" "}
@@ -3671,7 +3671,7 @@ export function ZeelemaHome({
                     {authSubmitting
                       ? "Please wait..."
                       : authStep === "login"
-                      ? "Log in to Khaofox"
+                      ? "Log in to Chaskbox"
                       : "Create Account"}
                   </button>
                 </form>

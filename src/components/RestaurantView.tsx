@@ -167,8 +167,8 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     try {
       if (typeof navigator !== "undefined" && navigator.share) {
         await navigator.share({
-          title: `${restaurant.name} — Khaofox`,
-          text: `Order fresh food from ${restaurant.name} (${restaurant.areaName}) on Khaofox!`,
+          title: `${restaurant.name} — Chaskbox`,
+          text: `Order fresh food from ${restaurant.name} (${restaurant.areaName}) on Chaskbox!`,
           url: shareUrl,
         });
         return;
@@ -2045,8 +2045,8 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
           <Link href="/" className="flex shrink-0 items-center">
             <Image
-              src="/khaofox-logo.png"
-              alt="Khaofox"
+              src="/chaskbox-logo.png"
+              alt="Chaskbox"
               width={160}
               height={50}
               priority
@@ -2115,7 +2115,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
             <div className="absolute top-3.5 left-3.5 z-10 flex items-center gap-2 sm:top-4 sm:left-4">
               <Link
                 href="/"
-                aria-label="Back to Khaofox Home"
+                aria-label="Back to Chaskbox Home"
                 className="flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-zinc-900 shadow-md backdrop-blur-md transition hover:bg-white active:scale-95"
               >
                 <ArrowLeft className="h-5 w-5" strokeWidth={2.4} />

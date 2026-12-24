@@ -23,7 +23,7 @@ const bricolageGrotesque = Bricolage_Grotesque({
 const siteUrl = getSiteUrl();
 const defaultTitle = `${SITE_NAME} — Food Delivery in Sohawa, Gujar Khan, Dhok Amb, Jhelum, Chakwal & Dina | ${SITE_TAGLINE}`;
 const defaultDescription =
-  "Order fresh Pizza, Burgers, Shawarma, Nuggets & Biryani online from top local restaurants in Sohawa, Gujar Khan, Dhok Amb, Jhelum, Chakwal & Dina on Khaofox. Fast local delivery, live order tracking & Cash on Delivery.";
+  "Order fresh Pizza, Burgers, Shawarma, Nuggets & Biryani online from top local restaurants in Sohawa, Gujar Khan, Dhok Amb, Jhelum, Chakwal & Dina on Chaskbox. Fast local delivery, live order tracking & Cash on Delivery.";
 
 export const viewport: Viewport = {
   themeColor: "#E4002B",
@@ -89,13 +89,13 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
-      { url: "/icons/khaofox-favicon-32.png", sizes: "32x32", type: "image/png" },
-      { url: "/icons/khaofox-app-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icons/khaofox-app-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/icons/chaskbox-favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/icons/chaskbox-app-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/chaskbox-app-512.png", sizes: "512x512", type: "image/png" },
     ],
     shortcut: ["/favicon.ico"],
     apple: [
-      { url: "/icons/khaofox-apple-180.png", sizes: "180x180", type: "image/png" },
+      { url: "/icons/chaskbox-apple-180.png", sizes: "180x180", type: "image/png" },
     ],
   },
 };
@@ -110,7 +110,7 @@ const jsonLdGraph = {
       url: siteUrl,
       logo: {
         "@type": "ImageObject",
-        url: `${siteUrl}/icons/khaofox-app-512.png`,
+        url: `${siteUrl}/icons/chaskbox-app-512.png`,
         width: 512,
         height: 512,
       },

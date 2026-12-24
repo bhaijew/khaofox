@@ -41,3 +41,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .neon
+
+# Prevent accidental local downloads folder from being deployed publicly
+public/Downloads/

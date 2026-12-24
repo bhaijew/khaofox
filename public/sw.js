@@ -6,13 +6,13 @@ const ACTIVE_CACHES = [STATIC_CACHE, PAGE_CACHE, ASSET_CACHE];
 const PRECACHE_ASSETS = [
   "/offline.html",
   "/favicon.ico",
-  "/icons/khaofox-favicon-32.png",
-  "/icons/khaofox-app-192.png",
-  "/icons/khaofox-app-512.png",
-  "/icons/khaofox-maskable-512.png",
-  "/icons/khaofox-apple-180.png",
+  "/icons/chaskbox-favicon-32.png",
+  "/icons/chaskbox-app-192.png",
+  "/icons/chaskbox-app-512.png",
+  "/icons/chaskbox-maskable-512.png",
+  "/icons/chaskbox-apple-180.png",
   "/khaofox.png",
-  "/khaofox-logo.png",
+  "/chaskbox-logo.png",
   "/categories/all.jpg",
   "/categories/bbq.jpg",
   "/categories/biryani.jpg",
@@ -120,7 +120,7 @@ self.addEventListener("fetch", (event) => {
     }
 
     // Any OTHER page (/restaurants/*, /track, /about, /partner/*, etc.):
-    // Always require live internet; when offline, show branded Khaofox No Internet screen!
+    // Always require live internet; when offline, show branded Chaskbox No Internet screen!
     event.respondWith(
       fetch(request).catch(async () => {
         const offlinePage = await caches.match("/offline.html");
@@ -142,7 +142,7 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/categories/") ||
     url.pathname === "/favicon.ico" ||
     url.pathname === "/khaofox.png" ||
-    url.pathname === "/khaofox-logo.png";
+    url.pathname === "/chaskbox-logo.png";
 
   if (isStaticAsset) {
     event.respondWith(
@@ -187,10 +187,10 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("push", (event) => {
   if (!event.data) return;
   let data = {
-    title: "Khaofox Order Update",
+    title: "Chaskbox Order Update",
     body: "Your order status has been updated.",
-    icon: "/icons/khaofox-app-192.png",
-    badge: "/icons/khaofox-favicon-32.png",
+    icon: "/icons/chaskbox-app-192.png",
+    badge: "/icons/chaskbox-favicon-32.png",
     tag: "khaofox-order",
     url: "/track",
   };

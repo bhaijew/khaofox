@@ -172,7 +172,7 @@ function buildNotificationMessage(params: {
       title: `Pizza tumhein miss kar raha hai 👀🍕`,
       body: `${firstName}, ${params.areaName} mein ${openCount} ${
         openCount === 1 ? "kitchen" : "kitchens"
-      } abhi OPEN hain (${shopNames}). Let's order on Khaofox!`,
+      } abhi OPEN hain (${shopNames}). Let's order on Chaskbox!`,
     },
     {
       title: `Aaj kitchen ko chhutti de do 😉🛵`,
@@ -198,7 +198,7 @@ function buildNotificationMessage(params: {
     },
     {
       title: `Doston ya family ke sath party mood? 🎉🍔`,
-      body: `${shopNames} par Family & Super Deals abhi live hain ${params.areaName} mein — abhi Khaofox par order karo!`,
+      body: `${shopNames} par Family & Super Deals abhi live hain ${params.areaName} mein — abhi Chaskbox par order karo!`,
     },
   ];
 
@@ -296,7 +296,7 @@ async function deliverNotificationToCustomer(params: {
 
 /**
  * Real-time per-customer engagement evaluation (called when a logged-in customer
- * visits Khaofox — sends their welcome "Let's Order!" or 24h daily craving nudge
+ * visits Chaskbox — sends their welcome "Let's Order!" or 24h daily craving nudge
  * if shops in their area are OPEN and they haven't received one in 24 hours).
  */
 export async function evaluateCustomerEngagementRealtime(

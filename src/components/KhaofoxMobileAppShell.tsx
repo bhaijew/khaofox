@@ -209,7 +209,7 @@ export function KhaofoxMobileAppShell({
                     saveRecentSearch(searchQuery);
                   }
                 }}
-                placeholder="Search Khaofox — Pizza, Zinger, Deals..."
+                placeholder="Search Chaskbox — Pizza, Zinger, Deals..."
                 className="w-full rounded-full border border-zinc-200 bg-zinc-50 py-2.5 pr-9 pl-10 text-sm font-medium text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-[#E4002B] focus:bg-white"
               />
               {searchQuery && (
@@ -413,7 +413,7 @@ export function KhaofoxMobileAppShell({
                 {/* Popular Searches Chips */}
                 <div>
                   <h2 className="text-base font-extrabold text-zinc-900">
-                    Popular searches on Khaofox
+                    Popular searches on Chaskbox
                   </h2>
                   <div className="mt-2.5 flex flex-wrap gap-2">
                     {POPULAR_SEARCH_TERMS.map((term) => (
@@ -453,8 +453,8 @@ export function KhaofoxMobileAppShell({
               </button>
             </div>
             <Image
-              src="/khaofox-logo.png"
-              alt="Khaofox"
+              src="/chaskbox-logo.png"
+              alt="Chaskbox"
               width={110}
               height={34}
               className="h-7 w-auto object-contain"
@@ -466,8 +466,8 @@ export function KhaofoxMobileAppShell({
               <div className="my-auto flex flex-col items-center justify-center px-6 text-center">
                 <div className="relative flex h-28 w-28 items-center justify-center rounded-3xl bg-gradient-to-br from-rose-50 via-white to-amber-50 shadow-inner ring-1 ring-rose-100">
                   <Image
-                    src="/khaofox-logo.png"
-                    alt="Khaofox"
+                    src="/chaskbox-logo.png"
+                    alt="Chaskbox"
                     width={96}
                     height={32}
                     className="h-8 w-auto object-contain"
@@ -546,8 +546,8 @@ export function KhaofoxMobileAppShell({
           <div className="flex items-center justify-between border-b border-zinc-200/80 bg-white px-4 pt-4 pb-3.5">
             <div className="flex items-center gap-2.5">
               <Image
-                src="/khaofox-logo.png"
-                alt="Khaofox"
+                src="/chaskbox-logo.png"
+                alt="Chaskbox"
                 width={110}
                 height={34}
                 className="h-7 w-auto object-contain"
@@ -591,7 +591,7 @@ export function KhaofoxMobileAppShell({
             ) : (
               <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xs">
                 <h2 className="text-lg font-extrabold text-zinc-900">
-                  Welcome to Khaofox!
+                  Welcome to Chaskbox!
                 </h2>
                 <p className="mt-0.5 text-xs text-zinc-500">
                   Sign in with WhatsApp or Email to place fast orders and track live delivery.
@@ -615,12 +615,12 @@ export function KhaofoxMobileAppShell({
               </div>
             )}
 
-            {/* Signature Khaofox Promo Banner Card */}
+            {/* Signature Chaskbox Promo Banner Card */}
             <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#E4002B] via-[#E4002B] to-[#FF6A00] p-4 text-white shadow-md">
               <div className="relative z-10 max-w-[78%]">
                 <p className="text-sm font-extrabold leading-snug">
                   {referralEnabled
-                    ? "Invite friends & earn Rs. 150 OFF on Khaofox!"
+                    ? "Invite friends & earn Rs. 150 OFF on Chaskbox!"
                     : "Order direct from local kitchens — Zero hidden fees!"}
                 </p>
                 <Link

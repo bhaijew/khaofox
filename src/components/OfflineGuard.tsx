@@ -30,7 +30,7 @@ function OfflineGuardInner() {
     }
 
     // Intercept client-side clicks to OTHER pages while offline and immediately show
-    // our branded Khaofox No Internet Connection screen (/offline.html)
+    // our branded Chaskbox No Internet Connection screen (/offline.html)
     const handleOfflineLinkClick = (e: MouseEvent) => {
       if (window.navigator.onLine) return;
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {

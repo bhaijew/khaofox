@@ -50,7 +50,7 @@ const STATUS_COPY: Record<
   },
   delivered: {
     title: "Order Delivered — Enjoy!",
-    body: (r, c) => `Your Khaofox order ${c} from ${r} has been delivered.`,
+    body: (r, c) => `Your Chaskbox order ${c} from ${r} has been delivered.`,
   },
   cancelled: {
     title: "Order Cancelled",
@@ -91,8 +91,8 @@ export async function sendOrderStatusPush(params: {
   const payload = JSON.stringify({
     title: copy.title,
     body: copy.body(params.restaurantName, params.orderCode, params.cancelReason),
-    icon: "/icons/khaofox-app-192.png",
-    badge: "/icons/khaofox-favicon-32.png",
+    icon: "/icons/chaskbox-app-192.png",
+    badge: "/icons/chaskbox-favicon-32.png",
     tag: `order-${params.orderCode}`,
     url: `/track?code=${encodeURIComponent(params.orderCode)}&phone=${encodeURIComponent(
       params.customerPhone
@@ -154,8 +154,8 @@ export async function sendCustomerPush(params: {
   const payload = JSON.stringify({
     title: params.title,
     body: params.body,
-    icon: "/icons/khaofox-app-192.png",
-    badge: "/icons/khaofox-favicon-32.png",
+    icon: "/icons/chaskbox-app-192.png",
+    badge: "/icons/chaskbox-favicon-32.png",
     tag: params.tag ?? "khaofox-craving",
     url: params.url ?? "/",
   });

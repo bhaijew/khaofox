@@ -3,9 +3,9 @@ import { Mail, MapPin, MessageCircle } from "lucide-react";
 import { InfoPageShell } from "@/components/InfoPageShell";
 
 export const metadata: Metadata = {
-  title: "Contact Khaofox — Order Support & Restaurant Onboarding",
+  title: "Contact Chaskbox — Order Support & Restaurant Onboarding",
   description:
-    "Contact Khaofox for order support or register your restaurant in Sohawa, Gujar Khan & Dhok Amb on our local food delivery marketplace.",
+    "Contact Chaskbox for order support or register your restaurant in Sohawa, Gujar Khan & Dhok Amb on our local food delivery marketplace.",
   alternates: { canonical: "/contact" },
 };
 
@@ -25,7 +25,7 @@ export default function ContactPage() {
             Quick support for customers &amp; restaurant partners.
           </p>
           <p className="mt-2 text-sm font-extrabold text-zinc-900">
-            @khaofox
+            @chaskbox
           </p>
         </div>
 
@@ -36,7 +36,7 @@ export default function ContactPage() {
             Partner inquiries, feedback &amp; account support.
           </p>
           <p className="mt-2 text-sm font-extrabold text-zinc-900">
-            support@khaofox.com
+            support@chaskbox.com
           </p>
         </div>
 

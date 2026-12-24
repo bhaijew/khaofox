@@ -28,7 +28,7 @@ const PRESET_BANNER_IMAGES = [
 ];
 
 const GRADIENT_OPTIONS = [
-  { id: "crimson", label: "Khaofox Crimson", preview: "from-[#E4002B] to-[#FF6A00]" },
+  { id: "crimson", label: "Chaskbox Crimson", preview: "from-[#E4002B] to-[#FF6A00]" },
   { id: "amber", label: "Warm Gold / Amber", preview: "from-amber-500 to-orange-600" },
   { id: "emerald", label: "Fresh Emerald", preview: "from-emerald-600 to-teal-700" },
   { id: "indigo", label: "Royal Indigo", preview: "from-indigo-600 to-purple-700" },
@@ -154,7 +154,7 @@ export function AdminBannersManager() {
           <span>Create Homepage Flash Deal Banner</span>
         </h2>
         <p className="mt-0.5 text-xs text-zinc-500">
-          Shown in the top auto-sliding promotional banner carousel on the Khaofox homepage.
+          Shown in the top auto-sliding promotional banner carousel on the Chaskbox homepage.
         </p>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">

@@ -43,8 +43,8 @@ export default function SuperAdminLoginPage() {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-3 py-2.5 sm:px-4 sm:py-3">
           <Link href="/" className="flex items-center">
             <Image
-              src="/khaofox-logo.png"
-              alt="Khaofox"
+              src="/chaskbox-logo.png"
+              alt="Chaskbox"
               width={150}
               height={47}
               className="h-8 w-auto object-contain sm:h-9"
@@ -65,7 +65,7 @@ export default function SuperAdminLoginPage() {
         <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-8">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-[#E4002B]">
             <ShieldCheck className="h-3.5 w-3.5" />
-            Khaofox Super Admin
+            Chaskbox Super Admin
           </span>
           <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-zinc-900">
             Super Admin Login
@@ -90,7 +90,7 @@ export default function SuperAdminLoginPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@khaofox.pk"
+                  placeholder="admin@chaskbox.pk"
                   className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E4002B]"
                 />
               </div>
