@@ -70,6 +70,7 @@ interface KhaofoxMobileAppShellProps {
   onOpenAuth: (mode: "login" | "signup") => void;
   onLogout: () => void;
   onOpenLocationSheet: () => void;
+  hideBottomNav?: boolean;
 }
 
 function readAllSavedCarts(restaurants: PublicRestaurant[]): SavedShopCart[] {
@@ -123,6 +124,7 @@ export function KhaofoxMobileAppShell({
   onOpenAuth,
   onLogout,
   onOpenLocationSheet,
+  hideBottomNav = false,
 }: KhaofoxMobileAppShellProps) {
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [savedCarts, setSavedCarts] = useState<SavedShopCart[]>([]);
@@ -763,68 +765,70 @@ export function KhaofoxMobileAppShell({
         </div>
       )}
 
-      {/* NATIVE-APP FLOATING PILL BOTTOM NAVIGATION BAR (Clean 4-Tab Mobile Bar) */}
-      <nav
-        aria-label="Mobile app navigation"
-        className="fixed right-3 bottom-3 left-3 z-50 grid grid-cols-4 items-center rounded-full border border-zinc-200/80 bg-white/95 px-2 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.13)] backdrop-blur-md md:hidden"
-      >
-        <button
-          type="button"
-          onClick={() => onTabChange("food")}
-          className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10.5px] font-bold transition ${
-            activeTab === "food"
-              ? "bg-rose-50 text-[#E11D48]"
-              : "text-zinc-500 hover:text-zinc-900"
-          }`}
+      {/* NATIVE-APP FLOATING PILL BOTTOM NAVIGATION BAR (Hidden when popups/sheets are open) */}
+      {!hideBottomNav && (
+        <nav
+          aria-label="Mobile app navigation"
+          className="fixed right-3 bottom-3 left-3 z-50 grid grid-cols-4 items-center rounded-full border border-zinc-200/80 bg-white/95 px-2 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.13)] backdrop-blur-md md:hidden"
         >
-          <UtensilsCrossed className="h-4 w-4" strokeWidth={2.2} />
-          <span>Food</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => onTabChange("food")}
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10.5px] font-bold transition ${
+              activeTab === "food"
+                ? "bg-rose-50 text-[#E11D48]"
+                : "text-zinc-500 hover:text-zinc-900"
+            }`}
+          >
+            <UtensilsCrossed className="h-4 w-4" strokeWidth={2.2} />
+            <span>Food</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => onTabChange("search")}
-          className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10.5px] font-bold transition ${
-            activeTab === "search"
-              ? "bg-rose-50 text-[#E11D48]"
-              : "text-zinc-500 hover:text-zinc-900"
-          }`}
-        >
-          <Search className="h-4 w-4" strokeWidth={2.2} />
-          <span>Search</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => onTabChange("search")}
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10.5px] font-bold transition ${
+              activeTab === "search"
+                ? "bg-rose-50 text-[#E11D48]"
+                : "text-zinc-500 hover:text-zinc-900"
+            }`}
+          >
+            <Search className="h-4 w-4" strokeWidth={2.2} />
+            <span>Search</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => onTabChange("carts")}
-          className={`relative flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10.5px] font-bold transition ${
-            activeTab === "carts"
-              ? "bg-rose-50 text-[#E11D48]"
-              : "text-zinc-500 hover:text-zinc-900"
-          }`}
-        >
-          <ShoppingBag className="h-4 w-4" strokeWidth={2.2} />
-          <span>Carts</span>
-          {totalCartItems > 0 && (
-            <span className="absolute top-0.5 right-4 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#E11D48] px-1 text-[9px] font-extrabold text-white">
-              {totalCartItems}
-            </span>
-          )}
-        </button>
+          <button
+            type="button"
+            onClick={() => onTabChange("carts")}
+            className={`relative flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10.5px] font-bold transition ${
+              activeTab === "carts"
+                ? "bg-rose-50 text-[#E11D48]"
+                : "text-zinc-500 hover:text-zinc-900"
+            }`}
+          >
+            <ShoppingBag className="h-4 w-4" strokeWidth={2.2} />
+            <span>Carts</span>
+            {totalCartItems > 0 && (
+              <span className="absolute top-0.5 right-4 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#E11D48] px-1 text-[9px] font-extrabold text-white">
+                {totalCartItems}
+              </span>
+            )}
+          </button>
 
-        <button
-          type="button"
-          onClick={() => onTabChange("account")}
-          className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10.5px] font-bold transition ${
-            activeTab === "account"
-              ? "bg-rose-50 text-[#E11D48]"
-              : "text-zinc-500 hover:text-zinc-900"
-          }`}
-        >
-          <User className="h-4 w-4" strokeWidth={2.2} />
-          <span>Account</span>
-        </button>
-      </nav>
+          <button
+            type="button"
+            onClick={() => onTabChange("account")}
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10.5px] font-bold transition ${
+              activeTab === "account"
+                ? "bg-rose-50 text-[#E11D48]"
+                : "text-zinc-500 hover:text-zinc-900"
+            }`}
+          >
+            <User className="h-4 w-4" strokeWidth={2.2} />
+            <span>Account</span>
+          </button>
+        </nav>
+      )}
     </>
   );
 }

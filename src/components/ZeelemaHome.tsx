@@ -2546,7 +2546,7 @@ export function ZeelemaHome({
       {/* Beautiful Multi-Step Customer Login & Sign Up Popup Modal (Google Only, No Apple/Facebook) */}
       {authModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+          className="fixed inset-0 z-[60] flex items-end justify-center bg-black/55 p-0 backdrop-blur-xs sm:items-center sm:p-4"
           onClick={() => setAuthModalOpen(false)}
         >
           <div
@@ -3787,7 +3787,7 @@ export function ZeelemaHome({
       {/* Slide-Over Restaurant Filter Drawer */}
       <div
         aria-hidden={!filterDrawerOpen}
-        className={`fixed inset-0 z-50 flex justify-end transition-opacity duration-200 ${
+        className={`fixed inset-0 z-[60] flex justify-end transition-opacity duration-200 ${
           filterDrawerOpen
             ? "pointer-events-auto bg-black/45 opacity-100 backdrop-blur-[2px]"
             : "pointer-events-none bg-black/0 opacity-0"
@@ -3925,7 +3925,7 @@ export function ZeelemaHome({
 
       {/* Mobile Delivery Location Bottom Sheet */}
       {mobileLocationSheetOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] md:hidden">
+        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/45 backdrop-blur-[2px] md:hidden">
           <button
             type="button"
             aria-label="Close location picker"
@@ -4114,6 +4114,7 @@ export function ZeelemaHome({
         }}
         onLogout={() => void handleCustomerLogout()}
         onOpenLocationSheet={() => setMobileLocationSheetOpen(true)}
+        hideBottomNav={authModalOpen || mobileLocationSheetOpen || filterDrawerOpen}
       />
     </div>
   );
