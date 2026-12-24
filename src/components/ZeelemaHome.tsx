@@ -2036,15 +2036,14 @@ export function ZeelemaHome({
 
       {/* CURVED WHITE APP SHEET RISING OVER MOBILE HERO */}
       <div className="relative z-10 -mt-5 rounded-t-[26px] bg-white pt-4 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] md:mt-0 md:rounded-none md:pt-0 md:shadow-none">
-        {/* Mobile Quick Service / Filter Rich App Icons Strip */}
+        {/* Mobile Quick Service / Filter Colorful 3D App Icons Strip */}
         <section className="mx-auto max-w-6xl px-3 pt-1 pb-2 md:hidden">
-          <div className="no-scrollbar -mx-3 flex items-start gap-3 overflow-x-auto px-4 pt-1 pb-1.5">
+          <div className="no-scrollbar -mx-3 flex items-start gap-2.5 overflow-x-auto px-4 pt-1.5 pb-2">
             {[
               {
                 id: "deals" as const,
                 label: "Offers",
-                icon: BadgePercent,
-                grad: "from-[#FF2E63] to-[#E11D48] shadow-rose-500/25",
+                image: "/icons/quick/offers.jpg",
                 active: smartFilter === "deals",
                 badge: null as number | null,
                 onClick: () =>
@@ -2053,8 +2052,7 @@ export function ZeelemaHome({
               {
                 id: "favorites" as const,
                 label: "Favourites",
-                icon: Heart,
-                grad: "from-[#F43F5E] to-[#BE123C] shadow-pink-500/25",
+                image: "/icons/quick/favorites.jpg",
                 active: smartFilter === "favorites",
                 badge: favoriteIds.length > 0 ? favoriteIds.length : null,
                 onClick: () =>
@@ -2065,8 +2063,7 @@ export function ZeelemaHome({
               {
                 id: "free_delivery" as const,
                 label: "Free Delivery",
-                icon: Bike,
-                grad: "from-emerald-500 to-teal-600 shadow-emerald-500/25",
+                image: "/icons/quick/free-delivery.jpg",
                 active: smartFilter === "free_delivery",
                 badge: null as number | null,
                 onClick: () =>
@@ -2077,8 +2074,7 @@ export function ZeelemaHome({
               {
                 id: "open" as const,
                 label: "Open Now",
-                icon: Clock,
-                grad: "from-green-500 to-emerald-600 shadow-green-500/25",
+                image: "/icons/quick/open-now.jpg",
                 active: smartFilter === "open",
                 badge: null as number | null,
                 onClick: () =>
@@ -2087,8 +2083,7 @@ export function ZeelemaHome({
               {
                 id: "under_500" as const,
                 label: "Under 500",
-                icon: Flame,
-                grad: "from-amber-500 to-orange-500 shadow-amber-500/25",
+                image: "/icons/quick/under-500.jpg",
                 active: smartFilter === "under_500",
                 badge: null as number | null,
                 onClick: () =>
@@ -2099,8 +2094,7 @@ export function ZeelemaHome({
               {
                 id: "pickup" as const,
                 label: "Pick-up",
-                icon: Store,
-                grad: "from-indigo-500 to-violet-600 shadow-indigo-500/25",
+                image: "/icons/quick/pickup.jpg",
                 active: fulfillmentMode === "pickup",
                 badge: null as number | null,
                 onClick: () =>
@@ -2108,44 +2102,42 @@ export function ZeelemaHome({
                     prev === "pickup" ? "delivery" : "pickup"
                   ),
               },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={item.onClick}
-                  className="flex w-[66px] shrink-0 flex-col items-center gap-1.5 text-center transition active:scale-95"
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={item.onClick}
+                className="flex w-[68px] shrink-0 flex-col items-center gap-1 text-center transition active:scale-95"
+              >
+                <span
+                  className={`relative flex h-14 w-14 items-center justify-center rounded-2xl bg-white p-0.5 transition ${
+                    item.active
+                      ? "ring-2 ring-[#E11D48] ring-offset-2 shadow-md shadow-rose-500/15"
+                      : "shadow-[0_2px_10px_rgba(0,0,0,0.06)] ring-1 ring-zinc-100"
+                  }`}
                 >
-                  <span
-                    className={`relative flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br text-white shadow-md transition ${
-                      item.grad
-                    } ${
-                      item.active ? "ring-2 ring-zinc-900 ring-offset-2" : ""
-                    }`}
-                  >
-                    <Icon
-                      className={`h-5 w-5 ${
-                        item.id === "favorites" ? "fill-white" : ""
-                      }`}
-                      strokeWidth={2.3}
-                    />
-                    {item.badge !== null && (
-                      <span className="absolute -top-1 -right-1 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-amber-400 px-1 text-[9px] font-extrabold text-zinc-900 ring-2 ring-white">
-                        {item.badge}
-                      </span>
-                    )}
-                  </span>
-                  <span
-                    className={`text-[11px] font-bold leading-tight ${
-                      item.active ? "text-[#E11D48]" : "text-zinc-800"
-                    }`}
-                  >
-                    {item.label}
-                  </span>
-                </button>
-              );
-            })}
+                  <Image
+                    src={item.image}
+                    alt={item.label}
+                    width={56}
+                    height={56}
+                    className="h-full w-full rounded-[14px] object-cover"
+                  />
+                  {item.badge !== null && (
+                    <span className="absolute -top-1 -right-1 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-[#E11D48] px-1 text-[9px] font-extrabold text-white shadow-xs ring-2 ring-white">
+                      {item.badge}
+                    </span>
+                  )}
+                </span>
+                <span
+                  className={`text-[11px] font-bold leading-tight ${
+                    item.active ? "text-[#E11D48]" : "text-zinc-800"
+                  }`}
+                >
+                  {item.label}
+                </span>
+              </button>
+            ))}
           </div>
         </section>
 

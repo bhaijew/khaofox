@@ -11,24 +11,29 @@ import {
   type AuthenticatedCustomer,
 } from "@/components/CustomerQuickLoginModal";
 import {
+  ArrowLeft,
+  BadgePercent,
   Bike,
   CalendarClock,
+  Check,
   CheckCircle2,
   ChevronRight,
   Clock,
   Copy,
   CreditCard,
   Flame,
+  Heart,
   LocateFixed,
   Lock,
   MapPin,
   Minus,
   Plus,
   Search,
+  Share2,
   ShoppingBag,
   SlidersHorizontal,
   Star,
-  Tag,
+  Store,
   UploadCloud,
   User,
   X,
@@ -123,6 +128,60 @@ function getRestaurantLogoImage(categories: string[]): string {
 export function RestaurantView({ restaurant }: RestaurantViewProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [menuSearch, setMenuSearch] = useState<string>("");
+  const [isFavorite, setIsFavorite] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      const raw = window.localStorage.getItem("khaofox_favorites");
+      if (!raw) return false;
+      const parsed = JSON.parse(raw) as unknown;
+      return Array.isArray(parsed) && parsed.includes(restaurant.id);
+    } catch {
+      return false;
+    }
+  });
+  const [shareCopied, setShareCopied] = useState<boolean>(false);
+
+  const toggleFavoriteRestaurant = () => {
+    setIsFavorite((prev) => {
+      const next = !prev;
+      try {
+        const raw = window.localStorage.getItem("khaofox_favorites");
+        const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+        const list = Array.isArray(parsed)
+          ? parsed.filter((x): x is string => typeof x === "string")
+          : [];
+        const updated = next
+          ? Array.from(new Set([...list, restaurant.id]))
+          : list.filter((id) => id !== restaurant.id);
+        window.localStorage.setItem("khaofox_favorites", JSON.stringify(updated));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const handleShareRestaurant = async () => {
+    const shareUrl =
+      typeof window !== "undefined" ? window.location.href : "";
+    try {
+      if (typeof navigator !== "undefined" && navigator.share) {
+        await navigator.share({
+          title: `${restaurant.name} — Khaofox`,
+          text: `Order fresh food from ${restaurant.name} (${restaurant.areaName}) on Khaofox!`,
+          url: shareUrl,
+        });
+        return;
+      }
+      if (typeof navigator !== "undefined" && navigator.clipboard && shareUrl) {
+        await navigator.clipboard.writeText(shareUrl);
+        setShareCopied(true);
+        window.setTimeout(() => setShareCopied(false), 2200);
+      }
+    } catch {
+      // User cancelled share sheet
+    }
+  };
   const [orderType, setOrderType] = useState<"delivery" | "pickup">(() => {
     if (!restaurant.deliveryEnabled && restaurant.pickupEnabled) return "pickup";
     if (restaurant.deliveryEnabled && !restaurant.pickupEnabled) return "delivery";
@@ -1974,11 +2033,16 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     );
   }
 
+  const heroCoverImage =
+    restaurant.bannerUrl ?? getRestaurantLogoImage(restaurant.categories);
+  const heroLogoImage =
+    restaurant.logoUrl ?? getRestaurantLogoImage(restaurant.categories);
+
   return (
     <div className="min-h-screen bg-white text-zinc-900">
-      {/* Top White Header */}
-      <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-4 sm:py-3">
+      {/* Desktop Top Sticky White Navbar (Mobile uses full-bleed Hero Banner with floating buttons) */}
+      <header className="sticky top-0 z-30 hidden border-b border-zinc-200/80 bg-white/95 backdrop-blur-md md:block">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
           <Link href="/" className="flex shrink-0 items-center">
             <Image
               src="/khaofox-logo.png"
@@ -1986,18 +2050,18 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               width={160}
               height={50}
               priority
-              className="h-8 w-auto object-contain sm:h-11"
+              className="h-10 w-auto object-contain"
             />
           </Link>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {loggedInCustomer ? (
               <Link
                 href="/profile"
-                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold text-zinc-800 transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E11D48] sm:px-3"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-bold text-zinc-800 transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E11D48]"
               >
                 <User className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
-                <span className="max-w-[68px] truncate sm:max-w-[110px]">
+                <span className="max-w-[110px] truncate">
                   {loggedInCustomer.name.split(" ")[0]}
                 </span>
               </Link>
@@ -2005,7 +2069,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               <button
                 type="button"
                 onClick={() => setLoginModalOpen(true)}
-                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#E11D48] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#BE123C]"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#E11D48] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#BE123C]"
               >
                 <Lock className="h-3.5 w-3.5 shrink-0" />
                 <span>Login</span>
@@ -2015,7 +2079,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
             <button
               type="button"
               onClick={() => setIsMobileCartOpen(true)}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-200/80 bg-zinc-100 px-3 py-1.5 text-xs font-bold text-zinc-900 transition hover:bg-zinc-200 lg:pointer-events-none"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-200/80 bg-zinc-100 px-3.5 py-1.5 text-xs font-bold text-zinc-900 transition hover:bg-zinc-200 lg:pointer-events-none"
             >
               <ShoppingBag className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
               <span className="whitespace-nowrap">
@@ -2027,177 +2091,376 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
         </div>
       </header>
 
-      {/* Breadcrumb + Restaurant Info Header */}
-      <section className="border-b border-zinc-200/80 bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-5">
-          {/* Breadcrumb */}
-          <nav
-            aria-label="Breadcrumb"
-            className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-zinc-500"
-          >
-            <Link href="/" className="underline hover:text-zinc-900">
-              Homepage
-            </Link>
-            <ChevronRight className="h-3.5 w-3.5" />
-            <Link href="/" className="underline hover:text-zinc-900">
-              {restaurant.areaName}
-            </Link>
-            <ChevronRight className="h-3.5 w-3.5" />
-            <span className="text-zinc-800">{restaurant.name}</span>
-          </nav>
+      {/* Full-Bleed Cover Banner + Centered Overlapping Logo + Store Info (Foodpanda-style) */}
+      <section className="bg-white pb-3">
+        {/* Cover Banner Image + Floating Action Controls */}
+        <div className="relative mx-auto max-w-6xl md:px-4 md:pt-4">
+          <div className="relative h-48 w-full overflow-hidden bg-zinc-900 sm:h-56 md:h-64 md:rounded-3xl">
+            <Image
+              src={heroCoverImage}
+              alt={`${restaurant.name} cover banner`}
+              fill
+              priority
+              sizes="(max-width: 768px) 100vw, 1152px"
+              unoptimized={Boolean(
+                heroCoverImage.startsWith("data:") ||
+                  heroCoverImage.startsWith("/api/media/")
+              )}
+              className="h-full w-full object-cover"
+            />
+            {/* Subtle top & bottom gradient scrims for crisp floating buttons */}
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-black/10 to-black/35" />
 
-          {/* Structured Restaurant Profile Card */}
-          <div className="mt-4">
-            {/* Top Row: Logo + Name + Live Status + Rating */}
-            <div className="flex items-center gap-3.5 sm:gap-5">
-              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-1 shadow-xs sm:h-24 sm:w-24">
-                <Image
-                  src={restaurant.logoUrl ?? getRestaurantLogoImage(restaurant.categories)}
-                  alt={restaurant.name}
-                  width={120}
-                  height={120}
-                  unoptimized={Boolean(
-                    restaurant.logoUrl?.startsWith("data:") ||
-                      restaurant.logoUrl?.startsWith("/api/media/")
-                  )}
-                  className="h-full w-full rounded-xl object-cover"
-                />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <h1
-                  className={`truncate font-extrabold leading-tight tracking-tight text-zinc-900 ${
-                    restaurant.name.length > 26
-                      ? "text-lg sm:text-2xl"
-                      : restaurant.name.length > 16
-                      ? "text-xl sm:text-3xl"
-                      : "text-2xl sm:text-4xl"
-                  }`}
-                >
-                  {restaurant.name}
-                </h1>
-
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 sm:gap-2">
-                  {liveIsOpen ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-700 ring-1 ring-emerald-200/70 sm:text-xs">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                      Open Now
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-extrabold text-[#E11D48] ring-1 ring-rose-200/80 sm:text-xs">
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#E11D48]" />
-                      Closed
-                    </span>
-                  )}
-
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-800 ring-1 ring-amber-200/70 sm:text-xs">
-                    <Star
-                      className={`h-3 w-3 sm:h-3.5 sm:w-3.5 ${
-                        liveReviewCount > 0
-                          ? "fill-amber-400 text-amber-400"
-                          : "text-amber-400"
-                      }`}
-                    />
-                    <span>{liveRating.toFixed(1)}</span>
-                    <span className="font-semibold text-amber-700/80">
-                      ({liveReviewCount})
-                    </span>
-                  </span>
-
-                  {liveBusyMode && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-800 sm:text-xs">
-                      <Flame className="h-3 w-3 text-amber-600" />
-                      Busy (+{liveBusyExtraMins}m)
-                    </span>
-                  )}
-                </div>
-
-                <p className="mt-1.5 flex items-center gap-1.5 truncate text-[11px] font-medium text-zinc-500 sm:text-xs">
-                  <MapPin className="h-3 w-3 shrink-0 text-zinc-400" />
-                  <span className="truncate">
-                    {restaurant.areaName} • Self-delivery • Cash on Delivery
-                  </span>
-                </p>
-              </div>
+            {/* Floating Top-Left Back Button */}
+            <div className="absolute top-3.5 left-3.5 z-10 flex items-center gap-2 sm:top-4 sm:left-4">
+              <Link
+                href="/"
+                aria-label="Back to Khaofox Home"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-zinc-900 shadow-md backdrop-blur-md transition hover:bg-white active:scale-95"
+              >
+                <ArrowLeft className="h-5 w-5" strokeWidth={2.4} />
+              </Link>
             </div>
 
-            {/* Structured 3-Column Store Highlights Strip (All 3 Columns Evenly Aligned) */}
-            <div className="mt-4 overflow-hidden rounded-2xl border border-zinc-200/80 bg-zinc-50/80 sm:max-w-2xl">
-              <div className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,0.95fr)_minmax(0,1.45fr)] items-center divide-x divide-zinc-200/80 py-2.5 text-center sm:grid-cols-3 sm:text-left">
-                <div className="px-2 sm:px-4">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
-                    Delivery
-                  </p>
-                  <p className="mt-0.5 flex items-center justify-center gap-1 whitespace-nowrap text-xs font-extrabold text-zinc-900 sm:justify-start sm:text-sm">
-                    <Clock className="hidden h-3.5 w-3.5 shrink-0 text-[#E11D48] sm:inline" />
-                    <span>{effectiveDeliveryTimeMins} mins</span>
-                  </p>
-                </div>
+            {/* Floating Top-Right Actions (Login/Profile on mobile, Heart, Share, Cart) */}
+            <div className="absolute top-3.5 right-3.5 z-10 flex items-center gap-2 sm:top-4 sm:right-4">
+              {loggedInCustomer ? (
+                <Link
+                  href="/profile"
+                  aria-label="My Profile"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-[#E11D48] shadow-md backdrop-blur-md transition hover:bg-white active:scale-95 md:hidden"
+                >
+                  <User className="h-4.5 w-4.5" strokeWidth={2.3} />
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setLoginModalOpen(true)}
+                  aria-label="Login"
+                  className="flex h-10 items-center gap-1 rounded-full bg-white/95 px-3 text-xs font-extrabold text-[#E11D48] shadow-md backdrop-blur-md transition hover:bg-white active:scale-95 md:hidden"
+                >
+                  <Lock className="h-3.5 w-3.5" />
+                  <span>Login</span>
+                </button>
+              )}
 
-                <div className="px-2 sm:px-4">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
-                    Delivery Fee
-                  </p>
-                  <p className="mt-0.5 flex items-center justify-center gap-1 whitespace-nowrap text-xs font-extrabold text-[#E11D48] sm:justify-start sm:text-sm">
-                    <Bike className="hidden h-3.5 w-3.5 shrink-0 sm:inline" />
-                    <span className="truncate">
-                      {!liveDeliveryEnabled
-                        ? "Pickup Only"
-                        : restaurant.deliveryFeePkr > 0
-                        ? `Rs. ${restaurant.deliveryFeePkr}${
-                            restaurant.distancePricingEnabled && restaurant.perKmFeePkr > 0
-                              ? ` +${restaurant.perKmFeePkr}/km`
-                              : ""
-                          }`
-                        : "Free"}
-                    </span>
-                  </p>
-                </div>
+              <button
+                type="button"
+                onClick={toggleFavoriteRestaurant}
+                aria-label={isFavorite ? "Remove from favourites" : "Add to favourites"}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-zinc-800 shadow-md backdrop-blur-md transition hover:bg-white active:scale-95"
+              >
+                <Heart
+                  className={`h-5 w-5 transition ${
+                    isFavorite
+                      ? "fill-[#E11D48] text-[#E11D48]"
+                      : "text-zinc-800"
+                  }`}
+                  strokeWidth={2.2}
+                />
+              </button>
 
-                <div className="px-2 sm:px-4">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
-                    Timings
-                  </p>
-                  <p className="mt-0.5 whitespace-nowrap text-[10.5px] font-extrabold tracking-tight text-zinc-800 sm:text-xs sm:tracking-normal">
-                    {formatStoreHours(liveOpeningTime, liveClosingTime)}
-                  </p>
-                </div>
-              </div>
+              <button
+                type="button"
+                onClick={() => void handleShareRestaurant()}
+                aria-label="Share restaurant"
+                className="relative flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-zinc-800 shadow-md backdrop-blur-md transition hover:bg-white active:scale-95"
+              >
+                {shareCopied ? (
+                  <Check className="h-5 w-5 text-emerald-600" strokeWidth={2.5} />
+                ) : (
+                  <Share2 className="h-4.5 w-4.5" strokeWidth={2.2} />
+                )}
+              </button>
 
-              {(restaurant.minOrderPkr > 0 ||
-                restaurant.offerText ||
-                (restaurant.freeDeliveryMinPkr > 0 && liveDeliveryEnabled)) && (
-                <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-zinc-200/70 bg-white/80 px-3 py-2 text-[11px] font-semibold sm:justify-start sm:px-4 sm:text-xs">
-                  {restaurant.minOrderPkr > 0 && (
-                    <span className="inline-flex items-center gap-1 whitespace-nowrap text-zinc-700">
-                      <ShoppingBag className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-                      Min. Order:{" "}
-                      <strong className="font-extrabold text-zinc-900">
-                        Rs. {restaurant.minOrderPkr.toLocaleString()}
-                      </strong>
-                    </span>
-                  )}
-                  {restaurant.freeDeliveryMinPkr > 0 && liveDeliveryEnabled && (
-                    <span className="inline-flex items-center gap-1 whitespace-nowrap font-bold text-emerald-700">
-                      <Bike className="h-3.5 w-3.5 shrink-0" />
-                      Free above Rs.{" "}
-                      {restaurant.freeDeliveryMinPkr.toLocaleString()}
-                    </span>
-                  )}
-                  {restaurant.offerText && (
-                    <span className="inline-flex items-center gap-1 font-bold text-[#E11D48]">
-                      <Tag className="h-3.5 w-3.5 shrink-0" />
-                      <span>{restaurant.offerText}</span>
-                    </span>
-                  )}
-                </div>
+              {totalCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setIsMobileCartOpen(true)}
+                  aria-label="Open Cart"
+                  className="relative flex h-10 w-10 items-center justify-center rounded-full bg-[#E11D48] text-white shadow-md transition hover:bg-[#BE123C] active:scale-95 lg:hidden"
+                >
+                  <ShoppingBag className="h-4.5 w-4.5" strokeWidth={2.3} />
+                  <span className="absolute -top-1 -right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-extrabold text-zinc-900 ring-2 ring-white">
+                    {totalCount}
+                  </span>
+                </button>
               )}
             </div>
           </div>
 
+          {/* Centered Overlapping White-Card Logo */}
+          <div className="relative z-10 -mt-10 flex justify-center sm:-mt-12">
+            <div className="h-20 w-20 overflow-hidden rounded-2xl border-4 border-white bg-white p-0.5 shadow-[0_8px_24px_rgba(0,0,0,0.14)] sm:h-24 sm:w-24">
+              <Image
+                src={heroLogoImage}
+                alt={restaurant.name}
+                width={120}
+                height={120}
+                unoptimized={Boolean(
+                  heroLogoImage.startsWith("data:") ||
+                    heroLogoImage.startsWith("/api/media/")
+                )}
+                className="h-full w-full rounded-xl object-cover"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Centered Restaurant Identity + Rating + Controls */}
+        <div className="mx-auto max-w-6xl px-4">
+          <div className="mt-2.5 text-center">
+            <h1 className="font-display text-[22px] font-extrabold leading-tight tracking-tight text-zinc-900 sm:text-3xl">
+              {restaurant.name}
+            </h1>
+
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+              {liveIsOpen ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-extrabold text-emerald-700 ring-1 ring-emerald-200/80">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  Open Now
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-extrabold text-[#E11D48] ring-1 ring-rose-200/80">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#E11D48]" />
+                  Closed
+                </span>
+              )}
+
+              <a
+                href="#reviews-section"
+                className="inline-flex items-center gap-1 rounded-full bg-amber-50/90 px-2.5 py-0.5 text-xs font-extrabold text-zinc-900 ring-1 ring-amber-200/70 transition hover:bg-amber-100/80"
+              >
+                <Star
+                  className={`h-3.5 w-3.5 ${
+                    liveReviewCount > 0
+                      ? "fill-amber-400 text-amber-400"
+                      : "text-amber-400"
+                  }`}
+                />
+                <span>{liveRating.toFixed(1)}</span>
+                <span className="font-semibold text-zinc-500 underline decoration-zinc-300 underline-offset-2">
+                  ({liveReviewCount} {liveReviewCount === 1 ? "rating" : "ratings"})
+                </span>
+              </a>
+
+              {liveBusyMode && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-800">
+                  <Flame className="h-3 w-3 text-amber-600" />
+                  Busy (+{liveBusyExtraMins}m)
+                </span>
+              )}
+            </div>
+
+            <p className="mt-1.5 inline-flex items-center justify-center gap-1 text-xs font-medium text-zinc-500">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
+              <span>
+                {restaurant.areaName} • {formatStoreHours(liveOpeningTime, liveClosingTime)}
+              </span>
+            </p>
+          </div>
+
+          {/* Delivery / Pick-up Pill Toggle + Compact Info Card */}
+          <div className="mx-auto mt-4 max-w-2xl">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex rounded-full bg-zinc-100 p-1">
+                <button
+                  type="button"
+                  disabled={!liveDeliveryEnabled}
+                  onClick={() => liveDeliveryEnabled && setOrderType("delivery")}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-extrabold transition ${
+                    orderType === "delivery"
+                      ? "bg-white text-zinc-900 shadow-xs"
+                      : !liveDeliveryEnabled
+                      ? "cursor-not-allowed text-zinc-400 line-through"
+                      : "text-zinc-600 hover:text-zinc-900"
+                  }`}
+                >
+                  <Bike className="h-3.5 w-3.5 text-[#E11D48]" />
+                  <span>{liveDeliveryEnabled ? "Delivery" : "Delivery Off"}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!livePickupEnabled}
+                  onClick={() => livePickupEnabled && setOrderType("pickup")}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-extrabold transition ${
+                    orderType === "pickup"
+                      ? "bg-white text-zinc-900 shadow-xs"
+                      : !livePickupEnabled
+                      ? "cursor-not-allowed text-zinc-400 line-through"
+                      : "text-zinc-600 hover:text-zinc-900"
+                  }`}
+                >
+                  <Store className="h-3.5 w-3.5 text-[#E11D48]" />
+                  <span>{livePickupEnabled ? "Pick-up" : "Pick-up Off"}</span>
+                </button>
+              </div>
+
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-600">
+                <Clock className="h-3.5 w-3.5 text-zinc-400" />
+                <span>{formatStoreHours(liveOpeningTime, liveClosingTime)}</span>
+              </span>
+            </div>
+
+            {/* Rounded White Delivery Details Card (Screenshot 1 Style) */}
+            <div className="mt-3 rounded-2xl border border-zinc-200/90 bg-white px-4 py-3 shadow-2xs">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-extrabold text-zinc-900">
+                    {orderType === "pickup"
+                      ? `Self Pick-up • Ready in ${effectiveDeliveryTimeMins} min`
+                      : `Delivery ${effectiveDeliveryTimeMins} min`}
+                  </p>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-semibold text-zinc-500">
+                    <span className="font-bold text-[#E11D48]">
+                      {orderType === "pickup"
+                        ? "Zero delivery fee"
+                        : !liveDeliveryEnabled
+                        ? "Pickup Only"
+                        : restaurant.deliveryFeePkr > 0
+                        ? `Delivery Rs. ${restaurant.deliveryFeePkr}${
+                            restaurant.distancePricingEnabled &&
+                            restaurant.perKmFeePkr > 0
+                              ? ` +${restaurant.perKmFeePkr}/km`
+                              : ""
+                          }`
+                        : "Free delivery"}
+                    </span>
+                    {restaurant.minOrderPkr > 0 && (
+                      <>
+                        <span>•</span>
+                        <span>
+                          Min. order Rs. {restaurant.minOrderPkr.toLocaleString()}
+                        </span>
+                      </>
+                    )}
+                    {orderType === "delivery" &&
+                      restaurant.freeDeliveryMinPkr > 0 &&
+                      liveDeliveryEnabled && (
+                        <>
+                          <span>•</span>
+                          <span className="font-bold text-emerald-700">
+                            Free above Rs.{" "}
+                            {restaurant.freeDeliveryMinPkr.toLocaleString()}
+                          </span>
+                        </>
+                      )}
+                  </p>
+                </div>
+
+                {liveDeliveryEnabled && livePickupEnabled && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOrderType((prev) =>
+                        prev === "delivery" ? "pickup" : "delivery"
+                      )
+                    }
+                    className="shrink-0 rounded-full px-2.5 py-1 text-xs font-extrabold text-zinc-800 transition hover:bg-zinc-100"
+                  >
+                    Change
+                  </button>
+                )}
+              </div>
+
+              {/* Live Free Delivery Progress Bar */}
+              {orderType === "delivery" &&
+                liveDeliveryEnabled &&
+                restaurant.freeDeliveryMinPkr > 0 && (
+                  <div
+                    className={`mt-2.5 rounded-xl border p-2.5 ${
+                      pricing.freeDeliveryUnlocked
+                        ? "border-emerald-200 bg-emerald-50/90"
+                        : "border-rose-100 bg-rose-50/60"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                      {pricing.freeDeliveryUnlocked ? (
+                        <span className="text-emerald-700">
+                          FREE Delivery unlocked on your order!
+                        </span>
+                      ) : (
+                        <span className="text-zinc-800">
+                          Add{" "}
+                          <span className="text-[#E11D48]">
+                            Rs. {pricing.amountToFreeDeliveryPkr.toLocaleString()}
+                          </span>{" "}
+                          more for{" "}
+                          <strong className="text-emerald-700">FREE Delivery</strong>
+                        </span>
+                      )}
+                      <span className="shrink-0 text-[10px] font-extrabold text-zinc-500">
+                        {pricing.freeDeliveryProgressPct}%
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/90">
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${
+                          pricing.freeDeliveryUnlocked
+                            ? "bg-emerald-500"
+                            : "bg-gradient-to-r from-[#E11D48] to-amber-500"
+                        }`}
+                        style={{ width: `${pricing.freeDeliveryProgressPct}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+              {/* Out-of-Range Warning when Distance Exceeds Max Delivery Radius */}
+              {pricing.outOfRange && (
+                <div className="mt-2.5 rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs font-semibold text-rose-700">
+                  Your GPS pin is ~{pricing.distanceKm} km away, outside this
+                  kitchen&apos;s {restaurant.maxDeliveryKm} km delivery limit.
+                  {livePickupEnabled
+                    ? " Switch to Self-Pickup or update your GPS pin."
+                    : " Please update your delivery address/GPS pin."}
+                </div>
+              )}
+            </div>
+
+            {/* Horizontal Pink Promo / Offer Cards (Screenshot 1 Style) */}
+            {(restaurant.offerText ||
+              (restaurant.freeDeliveryMinPkr > 0 && liveDeliveryEnabled)) && (
+              <div className="no-scrollbar -mx-4 mt-3 flex gap-2.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+                {restaurant.offerText && (
+                  <div className="flex min-w-[235px] shrink-0 items-start gap-2.5 rounded-2xl border border-rose-200/80 bg-[#FFF1F5] px-3.5 py-3 shadow-2xs">
+                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E11D48] text-white">
+                      <BadgePercent className="h-3.5 w-3.5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-zinc-900">
+                        {restaurant.offerText}
+                      </p>
+                      <p className="mt-0.5 text-[11px] leading-snug text-zinc-600">
+                        Valid on Cash on Delivery in {restaurant.areaName}.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {restaurant.freeDeliveryMinPkr > 0 && liveDeliveryEnabled && (
+                  <div className="flex min-w-[225px] shrink-0 items-start gap-2.5 rounded-2xl border border-zinc-200 bg-white px-3.5 py-3 shadow-2xs">
+                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                      <Bike className="h-3.5 w-3.5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-zinc-900">
+                        Free Delivery
+                      </p>
+                      <p className="mt-0.5 text-[11px] leading-snug text-zinc-600">
+                        Auto-applied on orders Rs.{" "}
+                        {restaurant.freeDeliveryMinPkr.toLocaleString()}+
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           {/* Real-Time Store Closed Alert Banner */}
           {!liveIsOpen && (
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-800">
+            <div className="mx-auto mt-4 flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-800">
               <div className="flex items-start gap-2.5">
                 <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#E11D48]" />
                 <div>
@@ -2216,158 +2479,48 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                       : "Want food later? Switch to Schedule Pre-Order!"}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = scheduleMode === "later" ? "now" : "later";
-                    setScheduleMode(next);
-                    if (next === "later" && !scheduledForInput) {
-                      const d = new Date(Date.now() + 2 * 60 * 60 * 1000);
-                      const pad = (n: number) => String(n).padStart(2, "0");
-                      setScheduledForInput(
-                        `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(
-                          d.getDate()
-                        )}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-                      );
-                    }
-                  }}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#E11D48] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#BE123C]"
-                >
-                  <CalendarClock className="h-3.5 w-3.5" />
-                  <span>
-                    {scheduleMode === "later"
-                      ? "Pre-Order Active ✓"
-                      : "Pre-Order for Later"}
-                  </span>
-                </button>
               </div>
-              <span className="rounded-full bg-white px-3 py-1 text-[11px] font-bold text-[#E11D48] shadow-2xs">
-                Live Status
-              </span>
-            </div>
-          )}
-
-          {/* Available Deals */}
-          {restaurant.offerText && (
-            <div className="mt-6">
-              <h2 className="text-base font-bold text-zinc-900">
-                Available deals
-              </h2>
-              <div className="mt-2.5 inline-flex w-full items-start gap-2.5 rounded-xl bg-[#2B2B30] px-4 py-3 text-white shadow-xs sm:max-w-xs">
-                <Tag className="mt-0.5 h-4 w-4 shrink-0 text-[#FF4D94]" />
-                <div>
-                  <p className="text-xs font-bold text-[#FF85B8]">
-                    {restaurant.offerText}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-zinc-300">
-                    Valid on Cash on Delivery orders in {restaurant.areaName}.
-                  </p>
-                </div>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = scheduleMode === "later" ? "now" : "later";
+                  setScheduleMode(next);
+                  if (next === "later" && !scheduledForInput) {
+                    const d = new Date(Date.now() + 2 * 60 * 60 * 1000);
+                    const pad = (n: number) => String(n).padStart(2, "0");
+                    setScheduledForInput(
+                      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(
+                        d.getDate()
+                      )}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+                    );
+                  }
+                }}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#E11D48] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#BE123C]"
+              >
+                <CalendarClock className="h-3.5 w-3.5" />
+                <span>
+                  {scheduleMode === "later"
+                    ? "Pre-Order Active ✓"
+                    : "Pre-Order for Later"}
+                </span>
+              </button>
             </div>
           )}
         </div>
       </section>
 
-      {/* Mobile Delivery / Pick-up Toggle (above Search in menu) */}
-      <div className="border-b border-zinc-100 bg-white px-4 py-2.5 lg:hidden">
-        <div className="mx-auto grid max-w-6xl grid-cols-2 rounded-xl bg-zinc-100 p-1">
-          <button
-            type="button"
-            disabled={!liveDeliveryEnabled}
-            onClick={() => liveDeliveryEnabled && setOrderType("delivery")}
-            className={`rounded-lg py-2 text-xs font-bold transition ${
-              orderType === "delivery"
-                ? "bg-white text-zinc-900 shadow-xs"
-                : !liveDeliveryEnabled
-                ? "cursor-not-allowed text-zinc-400 line-through"
-                : "text-zinc-600 hover:text-zinc-900"
-            }`}
-          >
-            {liveDeliveryEnabled ? "Delivery" : "Delivery Off"}
-          </button>
-          <button
-            type="button"
-            disabled={!livePickupEnabled}
-            onClick={() => livePickupEnabled && setOrderType("pickup")}
-            className={`rounded-lg py-2 text-xs font-bold transition ${
-              orderType === "pickup"
-                ? "bg-white text-zinc-900 shadow-xs"
-                : !livePickupEnabled
-                ? "cursor-not-allowed text-zinc-400 line-through"
-                : "text-zinc-600 hover:text-zinc-900"
-            }`}
-          >
-            {livePickupEnabled ? "Pick-up" : "Pick-up Off"}
-          </button>
-        </div>
-
-        {/* Live Free Delivery Progress Bar */}
-        {orderType === "delivery" &&
-          liveDeliveryEnabled &&
-          restaurant.freeDeliveryMinPkr > 0 && (
-            <div
-              className={`mt-3 rounded-xl border p-2.5 ${
-                pricing.freeDeliveryUnlocked
-                  ? "border-emerald-200 bg-emerald-50/90"
-                  : "border-rose-100 bg-rose-50/60"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
-                {pricing.freeDeliveryUnlocked ? (
-                  <span className="text-emerald-700">
-                    FREE Delivery unlocked on your order!
-                  </span>
-                ) : (
-                  <span className="text-zinc-800">
-                    Add{" "}
-                    <span className="text-[#E11D48]">
-                      Rs. {pricing.amountToFreeDeliveryPkr.toLocaleString()}
-                    </span>{" "}
-                    more for <strong className="text-emerald-700">FREE Delivery</strong>
-                  </span>
-                )}
-                <span className="shrink-0 text-[10px] font-extrabold text-zinc-500">
-                  {pricing.freeDeliveryProgressPct}%
-                </span>
-              </div>
-              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/90">
-                <div
-                  className={`h-full rounded-full transition-all duration-300 ${
-                    pricing.freeDeliveryUnlocked
-                      ? "bg-emerald-500"
-                      : "bg-gradient-to-r from-[#E11D48] to-amber-500"
-                  }`}
-                  style={{ width: `${pricing.freeDeliveryProgressPct}%` }}
-                />
-              </div>
-            </div>
-          )}
-
-        {/* Out-of-Range Warning when Distance Exceeds Max Delivery Radius */}
-        {pricing.outOfRange && (
-          <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">
-            Your GPS pin is ~{pricing.distanceKm} km away, outside this kitchen&apos;s{" "}
-            {restaurant.maxDeliveryKm} km delivery limit.
-            {livePickupEnabled
-              ? " Switch to Self-Pickup or update your GPS pin."
-              : " Please update your delivery address/GPS pin."}
-          </div>
-        )}
-      </div>
-
-      {/* Sticky Search in Menu + Top 3 Categories + Category Filter Slider Trigger */}
-      <div className="sticky top-[56px] z-20 border-b border-zinc-200 bg-white sm:top-[64px]">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
+      {/* Sticky Pill Search Menu Bar + Category Strip (Screenshot 1 Style) */}
+      <div className="sticky top-0 z-20 border-y border-zinc-200/80 bg-white/95 backdrop-blur-md md:top-[64px]">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2.5 px-4 py-2.5 sm:flex-row sm:items-center sm:gap-3 sm:py-3">
           <div className="relative w-full shrink-0 sm:w-72 md:w-80">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-zinc-500" />
             <input
               type="search"
               value={menuSearch}
               onChange={(e) => setMenuSearch(e.target.value)}
-              placeholder="Search pizza, deals, burger..."
+              placeholder="Search menu"
               maxLength={60}
-              className="w-full rounded-[5px] border border-zinc-200 bg-zinc-100/90 py-2 pr-4 pl-10 text-sm text-zinc-900 placeholder:text-zinc-500 outline-none transition focus:border-[#E11D48]/50 focus:bg-white focus:ring-2 focus:ring-[#E11D48]/20"
+              className="w-full rounded-full border border-transparent bg-zinc-100 py-2.5 pr-4 pl-10 text-sm font-medium text-zinc-900 placeholder:text-zinc-500 outline-none transition focus:border-[#E11D48]/40 focus:bg-white focus:ring-2 focus:ring-[#E11D48]/15"
             />
           </div>
 
@@ -2585,7 +2738,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
           )}
 
           {/* Customer Ratings & Reviews (Horizontal Card Strip) */}
-          <div className="border-t border-zinc-200 pt-8">
+          <div id="reviews-section" className="scroll-mt-24 border-t border-zinc-200 pt-8">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-extrabold tracking-tight text-zinc-900 sm:text-2xl">
                 What customers say
