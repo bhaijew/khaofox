@@ -191,14 +191,17 @@ function RestaurantCard({
   minsLabel,
   codLabel,
   fulfillmentMode,
+  isFavorite,
+  onToggleFavorite,
 }: {
   restaurant: PublicRestaurant;
   sponsoredLabel: string;
   minsLabel: string;
   codLabel: string;
   fulfillmentMode: "delivery" | "pickup";
+  isFavorite: boolean;
+  onToggleFavorite: (id: string) => void;
 }) {
-  const [liked, setLiked] = useState(false);
   const coverImage =
     restaurant.bannerUrl ??
     restaurant.logoUrl ??
@@ -255,13 +258,13 @@ function RestaurantCard({
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            setLiked((prev) => !prev);
+            onToggleFavorite(restaurant.id);
           }}
           className="absolute top-2 right-2 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-white/95 text-zinc-700 shadow-xs transition hover:scale-105"
         >
           <Heart
             className={`h-3.5 w-3.5 ${
-              liked ? "fill-[#E11D48] text-[#E11D48]" : "text-zinc-700"
+              isFavorite ? "fill-[#E11D48] text-[#E11D48]" : "text-zinc-700"
             }`}
             strokeWidth={2.2}
           />
@@ -398,8 +401,16 @@ export function ZeelemaHome({
   const [lang, setLang] = useState<"en" | "ur">("en");
   const [selectedArea, setSelectedArea] = useState<string>("all");
   const [smartFilter, setSmartFilter] = useState<
-    "all" | "open" | "free_delivery" | "fastest" | "top_rated" | "under_500" | "deals"
+    | "all"
+    | "open"
+    | "free_delivery"
+    | "fastest"
+    | "top_rated"
+    | "under_500"
+    | "deals"
+    | "favorites"
   >("all");
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [areaMenuOpen, setAreaMenuOpen] = useState(false);
   const [mobileLocationSheetOpen, setMobileLocationSheetOpen] = useState(false);
@@ -734,6 +745,42 @@ export function ZeelemaHome({
   const [showAllMatchedDishes, setShowAllMatchedDishes] = useState(false);
   const [mobileAppTab, setMobileAppTab] = useState<MobileAppTab>("food");
   const searchBoxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active || typeof window === "undefined") return;
+      try {
+        const raw = window.localStorage.getItem("khaofox_favorites");
+        if (raw) {
+          const parsed = JSON.parse(raw) as unknown;
+          if (Array.isArray(parsed)) {
+            setFavoriteIds(parsed.filter((x): x is string => typeof x === "string"));
+          }
+        }
+      } catch {
+        // Ignore
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function handleToggleFavorite(restaurantId: string) {
+    setFavoriteIds((prev) => {
+      const exists = prev.includes(restaurantId);
+      const next = exists
+        ? prev.filter((id) => id !== restaurantId)
+        : [...prev, restaurantId];
+      try {
+        window.localStorage.setItem("khaofox_favorites", JSON.stringify(next));
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+  }
   const areaDropdownRef = useRef<HTMLDivElement>(null);
   const userDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -1160,6 +1207,9 @@ export function ZeelemaHome({
         return false;
       }
       if (smartFilter === "deals" && !restaurant.hasDeals) return false;
+      if (smartFilter === "favorites" && !favoriteIds.includes(restaurant.id)) {
+        return false;
+      }
 
       if (!q) return true;
 
@@ -1178,7 +1228,7 @@ export function ZeelemaHome({
       return [...list].sort((a, b) => b.rating - a.rating);
     }
     return list;
-  }, [restaurants, restaurantSearchIndex, selectedArea, selectedCategory, searchQuery, smartFilter]);
+  }, [restaurants, restaurantSearchIndex, selectedArea, selectedCategory, searchQuery, smartFilter, favoriteIds]);
 
 
   const areaRestaurantCounts = useMemo(() => {
@@ -1280,31 +1330,74 @@ export function ZeelemaHome({
       dir={lang === "ur" ? "rtl" : "ltr"}
       className="min-h-screen overflow-x-clip bg-white pb-24 text-zinc-900 md:pb-0"
     >
-      {/* MOBILE NATIVE-APP CRIMSON CURVED HEADER + HERO (Screenshots 1 Style) */}
-      <section className="relative bg-gradient-to-b from-[#E11D48] via-[#E11D48] to-[#C81340] px-4 pt-3.5 pb-10 text-white md:hidden">
-        {/* Top Row: Location Selector + GPS + Language */}
+      {/* MOBILE NATIVE-APP CRIMSON CURVED HEADER + HERO */}
+      <section className="relative bg-gradient-to-b from-[#E11D48] via-[#E11D48] to-[#C81340] px-4 pt-3 pb-10 text-white md:hidden">
+        {/* Row 1: Real Khaofox Logo + Favorite Heart + Language */}
         <div className="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => setMobileLocationSheetOpen(true)}
-            className="flex min-w-0 flex-1 items-center gap-1.5 text-left active:opacity-80"
-          >
-            <span className="relative flex shrink-0 items-center">
-              <MapPin className="h-4 w-4 text-white" strokeWidth={2.4} />
-              {isLiveLocation && (
-                <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-[#E11D48]" />
-              )}
-            </span>
-            <span className="truncate text-[13px] font-bold tracking-tight text-white">
-              <span className="font-semibold text-white/85">
-                {isLiveLocation ? "Live Location," : "Delivering to,"}
-              </span>{" "}
-              {selectedAreaLabel}
-            </span>
-            <ChevronDown className="h-4 w-4 shrink-0 text-white/90" strokeWidth={2.5} />
-          </button>
+          <div className="flex min-w-0 items-center gap-2">
+            <a
+              href="#"
+              className="flex shrink-0 items-center rounded-full bg-white px-2.5 py-1 shadow-xs"
+            >
+              <Image
+                src="/khaofox-logo.png"
+                alt="Khaofox"
+                width={108}
+                height={32}
+                priority
+                className="h-5 w-auto object-contain"
+              />
+            </a>
+            <button
+              type="button"
+              onClick={() => setMobileLocationSheetOpen(true)}
+              className="flex min-w-0 items-center gap-1 text-left active:opacity-80"
+            >
+              <span className="relative flex shrink-0 items-center">
+                <MapPin className="h-3.5 w-3.5 text-white" strokeWidth={2.5} />
+                {isLiveLocation && (
+                  <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-[#E11D48]" />
+                )}
+              </span>
+              <span className="truncate text-xs font-bold tracking-tight text-white">
+                {selectedAreaLabel}
+              </span>
+              <ChevronDown
+                className="h-3.5 w-3.5 shrink-0 text-white/90"
+                strokeWidth={2.6}
+              />
+            </button>
+          </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() =>
+                setSmartFilter((prev) =>
+                  prev === "favorites" ? "all" : "favorites"
+                )
+              }
+              aria-label="Favourite restaurants"
+              className={`relative flex h-8 w-8 items-center justify-center rounded-full transition active:scale-95 ${
+                smartFilter === "favorites"
+                  ? "bg-white text-[#E11D48] shadow-sm"
+                  : "bg-white/15 text-white backdrop-blur-xs"
+              }`}
+            >
+              <Heart
+                className={`h-4 w-4 ${
+                  smartFilter === "favorites" || favoriteIds.length > 0
+                    ? "fill-current"
+                    : ""
+                }`}
+                strokeWidth={2.2}
+              />
+              {favoriteIds.length > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-400 px-1 text-[9px] font-extrabold text-zinc-900">
+                  {favoriteIds.length}
+                </span>
+              )}
+            </button>
             <button
               type="button"
               onClick={() => handleAutoDetectLocation(false)}
@@ -1332,7 +1425,7 @@ export function ZeelemaHome({
         <button
           type="button"
           onClick={() => setMobileAppTab("search")}
-          className="mt-3.5 flex w-full items-center gap-2.5 rounded-full bg-white px-4 py-2.5 text-left text-sm font-medium text-zinc-500 shadow-[0_6px_20px_rgba(0,0,0,0.12)] transition active:scale-[0.99]"
+          className="mt-3 flex w-full items-center gap-2.5 rounded-full bg-white px-4 py-2.5 text-left text-sm font-medium text-zinc-500 shadow-[0_6px_20px_rgba(0,0,0,0.12)] transition active:scale-[0.99]"
         >
           <Search className="h-4 w-4 shrink-0 text-zinc-500" strokeWidth={2.3} />
           <span className="truncate">
@@ -1345,7 +1438,7 @@ export function ZeelemaHome({
         {/* Bold App Promo Strip inside Crimson Hero */}
         <div className="mt-4 flex items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <h1 className="text-[20px] font-extrabold leading-[1.2] tracking-tight text-white">
+            <h1 className="text-[19px] font-extrabold leading-[1.2] tracking-tight text-white">
               {selectedArea !== "all"
                 ? `Fresh local deals in ${selectedAreaLabel} — Cash on Delivery!`
                 : "Fresh local pizza, burgers & free delivery deals!"}
@@ -1943,25 +2036,39 @@ export function ZeelemaHome({
 
       {/* CURVED WHITE APP SHEET RISING OVER MOBILE HERO */}
       <div className="relative z-10 -mt-5 rounded-t-[26px] bg-white pt-4 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] md:mt-0 md:rounded-none md:pt-0 md:shadow-none">
-        {/* Mobile Quick Service / Filter Icons Strip (Screenshot 1 Row 1) */}
+        {/* Mobile Quick Service / Filter Rich App Icons Strip */}
         <section className="mx-auto max-w-6xl px-3 pt-1 pb-2 md:hidden">
-          <div className="no-scrollbar flex items-start gap-3 overflow-x-auto pb-1">
+          <div className="no-scrollbar -mx-3 flex items-start gap-3 overflow-x-auto px-4 pt-1 pb-1.5">
             {[
               {
                 id: "deals" as const,
                 label: "Offers",
                 icon: BadgePercent,
-                bg: "bg-rose-50 text-[#E11D48]",
+                grad: "from-[#FF2E63] to-[#E11D48] shadow-rose-500/25",
                 active: smartFilter === "deals",
+                badge: null as number | null,
                 onClick: () =>
                   setSmartFilter((prev) => (prev === "deals" ? "all" : "deals")),
+              },
+              {
+                id: "favorites" as const,
+                label: "Favourites",
+                icon: Heart,
+                grad: "from-[#F43F5E] to-[#BE123C] shadow-pink-500/25",
+                active: smartFilter === "favorites",
+                badge: favoriteIds.length > 0 ? favoriteIds.length : null,
+                onClick: () =>
+                  setSmartFilter((prev) =>
+                    prev === "favorites" ? "all" : "favorites"
+                  ),
               },
               {
                 id: "free_delivery" as const,
                 label: "Free Delivery",
                 icon: Bike,
-                bg: "bg-emerald-50 text-emerald-600",
+                grad: "from-emerald-500 to-teal-600 shadow-emerald-500/25",
                 active: smartFilter === "free_delivery",
+                badge: null as number | null,
                 onClick: () =>
                   setSmartFilter((prev) =>
                     prev === "free_delivery" ? "all" : "free_delivery"
@@ -1971,8 +2078,9 @@ export function ZeelemaHome({
                 id: "open" as const,
                 label: "Open Now",
                 icon: Clock,
-                bg: "bg-teal-50 text-teal-600",
+                grad: "from-green-500 to-emerald-600 shadow-green-500/25",
                 active: smartFilter === "open",
+                badge: null as number | null,
                 onClick: () =>
                   setSmartFilter((prev) => (prev === "open" ? "all" : "open")),
               },
@@ -1980,8 +2088,9 @@ export function ZeelemaHome({
                 id: "under_500" as const,
                 label: "Under 500",
                 icon: Flame,
-                bg: "bg-amber-50 text-amber-600",
+                grad: "from-amber-500 to-orange-500 shadow-amber-500/25",
                 active: smartFilter === "under_500",
+                badge: null as number | null,
                 onClick: () =>
                   setSmartFilter((prev) =>
                     prev === "under_500" ? "all" : "under_500"
@@ -1991,22 +2100,12 @@ export function ZeelemaHome({
                 id: "pickup" as const,
                 label: "Pick-up",
                 icon: Store,
-                bg: "bg-indigo-50 text-indigo-600",
+                grad: "from-indigo-500 to-violet-600 shadow-indigo-500/25",
                 active: fulfillmentMode === "pickup",
+                badge: null as number | null,
                 onClick: () =>
                   setFulfillmentMode((prev) =>
                     prev === "pickup" ? "delivery" : "pickup"
-                  ),
-              },
-              {
-                id: "top_rated" as const,
-                label: "Top Rated",
-                icon: Star,
-                bg: "bg-yellow-50 text-amber-500",
-                active: smartFilter === "top_rated",
-                onClick: () =>
-                  setSmartFilter((prev) =>
-                    prev === "top_rated" ? "all" : "top_rated"
                   ),
               },
             ].map((item) => {
@@ -2016,16 +2115,26 @@ export function ZeelemaHome({
                   key={item.id}
                   type="button"
                   onClick={item.onClick}
-                  className="flex w-[64px] shrink-0 flex-col items-center gap-1.5 text-center transition active:scale-95"
+                  className="flex w-[66px] shrink-0 flex-col items-center gap-1.5 text-center transition active:scale-95"
                 >
                   <span
-                    className={`flex h-12 w-12 items-center justify-center rounded-2xl shadow-2xs transition ${
-                      item.active
-                        ? "bg-[#E11D48] text-white ring-2 ring-[#E11D48] ring-offset-2"
-                        : item.bg
+                    className={`relative flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br text-white shadow-md transition ${
+                      item.grad
+                    } ${
+                      item.active ? "ring-2 ring-zinc-900 ring-offset-2" : ""
                     }`}
                   >
-                    <Icon className="h-5 w-5" strokeWidth={2.2} />
+                    <Icon
+                      className={`h-5 w-5 ${
+                        item.id === "favorites" ? "fill-white" : ""
+                      }`}
+                      strokeWidth={2.3}
+                    />
+                    {item.badge !== null && (
+                      <span className="absolute -top-1 -right-1 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-amber-400 px-1 text-[9px] font-extrabold text-zinc-900 ring-2 ring-white">
+                        {item.badge}
+                      </span>
+                    )}
                   </span>
                   <span
                     className={`text-[11px] font-bold leading-tight ${
@@ -2041,7 +2150,7 @@ export function ZeelemaHome({
         </section>
 
         {/* What are you craving? Category Section + Delivery / Pick-up Filter */}
-        <section className="mx-auto max-w-6xl px-3 pt-3 pb-2 sm:px-4 md:pt-8">
+        <section className="mx-auto max-w-6xl px-3 pt-2 pb-2 sm:px-4 md:pt-8">
           <div className="hidden flex-col gap-3 sm:flex-row sm:items-center sm:justify-between md:flex">
             <h2 className="text-lg font-extrabold tracking-tight text-zinc-900 sm:text-2xl">
               {t.cravingTitle}
@@ -2079,7 +2188,8 @@ export function ZeelemaHome({
             </div>
           </div>
 
-          <div className="no-scrollbar mt-1 flex gap-3 overflow-x-auto pb-1 md:mt-4 md:flex-wrap md:gap-4 md:overflow-visible">
+          {/* Generous padding prevents top & left ring clipping on the first "All" category tile */}
+          <div className="no-scrollbar -mx-3 mt-1 flex gap-3 overflow-x-auto px-4 pt-2 pb-2 md:mx-0 md:mt-4 md:flex-wrap md:gap-4 md:overflow-visible md:px-0 md:pt-1">
             {CATEGORIES.map((category) => {
               const active = selectedCategory === category.id;
               return (
@@ -2094,7 +2204,7 @@ export function ZeelemaHome({
                         ?.scrollIntoView({ behavior: "smooth", block: "start" });
                     }
                   }}
-                  className="group flex w-[70px] shrink-0 flex-col items-center text-center focus:outline-none md:w-24"
+                  className="group flex w-[72px] shrink-0 flex-col items-center text-center focus:outline-none md:w-24"
                 >
                   <div
                     className={`w-full overflow-hidden rounded-2xl bg-[#F5F5F5] transition ${
@@ -2284,6 +2394,8 @@ export function ZeelemaHome({
                     ? "Top Rated 4.5+"
                     : smartFilter === "under_500"
                     ? "Under Rs. 500"
+                    : smartFilter === "favorites"
+                    ? "Favourites"
                     : "Deals Only"}
                 </span>
                 <X className="h-3 w-3" />
@@ -2339,6 +2451,8 @@ export function ZeelemaHome({
                   minsLabel={t.mins}
                   codLabel={t.codBadge}
                   fulfillmentMode={fulfillmentMode}
+                  isFavorite={favoriteIds.includes(restaurant.id)}
+                  onToggleFavorite={handleToggleFavorite}
                 />
               ))}
             </div>
@@ -2414,10 +2528,10 @@ export function ZeelemaHome({
         </div>
       </section>
 
-      {/* Simple White Footer */}
-      <footer className="mt-10 border-t border-zinc-200 bg-white sm:mt-12">
-        <div className="mx-auto max-w-6xl px-4 py-8 sm:py-10">
-          <div className="grid grid-cols-2 gap-6 sm:gap-8 lg:grid-cols-4">
+      {/* Spacious, Clean Modern Footer */}
+      <footer className="mt-12 border-t border-zinc-200/90 bg-zinc-50/70 pt-10 pb-28 sm:mt-14 md:pb-12">
+        <div className="mx-auto max-w-6xl px-5 sm:px-6">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:gap-10 lg:grid-cols-4">
             <div className="col-span-2 lg:col-span-1">
               <Link href="/" className="inline-flex items-center">
                 <Image
@@ -2607,61 +2721,24 @@ export function ZeelemaHome({
                     <X className="h-4 w-4" />
                   </button>
 
+                  <div className="mb-3 flex items-center md:hidden">
+                    <Image
+                      src="/khaofox-logo.png"
+                      alt="Khaofox"
+                      width={126}
+                      height={38}
+                      className="h-8 w-auto object-contain"
+                    />
+                  </div>
                   <h2 className="text-2xl font-extrabold tracking-tight text-zinc-900">
-                    Welcome!
+                    Welcome to Khaofox!
                   </h2>
                   <p className="mt-1 text-sm text-zinc-500">
-                    Sign up or log in to continue
+                    Sign up or log in with WhatsApp or Email to continue
                   </p>
 
-                  {/* ONLY Google Login (No Apple, No Facebook) */}
+                  {/* WhatsApp (Official Logo) + Password/Email Login — No Google Login */}
                   <div className="mt-6 space-y-3">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        setAuthError(null);
-                        try {
-                          const res = await fetch("/api/customer/google");
-                          if (res.redirected) {
-                            window.location.href = res.url;
-                            return;
-                          }
-                          const data = (await res.json()) as { error?: string };
-                          setAuthError(
-                            data.error ??
-                              "Google Sign-In is not configured yet. Please continue with Email."
-                          );
-                        } catch {
-                          setAuthError("Could not connect to Google Sign-In.");
-                        }
-                      }}
-                      className="flex w-full items-center justify-center gap-3 rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm font-bold text-zinc-800 shadow-2xs transition hover:bg-zinc-50"
-                    >
-                      <svg
-                        viewBox="0 0 24 24"
-                        className="h-5 w-5"
-                        aria-hidden="true"
-                      >
-                        <path
-                          fill="#4285F4"
-                          d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-                        />
-                        <path
-                          fill="#34A853"
-                          d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
-                        />
-                        <path
-                          fill="#FBBC05"
-                          d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
-                        />
-                        <path
-                          fill="#EA4335"
-                          d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
-                        />
-                      </svg>
-                      <span>Continue with Google</span>
-                    </button>
-
                     <button
                       type="button"
                       onClick={() => {
@@ -2670,9 +2747,22 @@ export function ZeelemaHome({
                         setDevOtpHint(null);
                         setAuthStep("whatsapp_phone");
                       }}
-                      className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-[#16A34A] px-4 py-2.5 text-sm font-bold text-white shadow-2xs transition hover:bg-[#15803D]"
+                      className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-[#25D366] px-4 py-3 text-sm font-extrabold text-white shadow-md shadow-emerald-500/20 transition hover:bg-[#1EBE5D] active:scale-[0.99]"
                     >
-                      <MessageCircle className="h-4.5 w-4.5" />
+                      <svg
+                        viewBox="0 0 32 32"
+                        className="h-5 w-5 shrink-0"
+                        aria-hidden="true"
+                      >
+                        <path
+                          fill="#FFFFFF"
+                          d="M16 3C8.82 3 3 8.82 3 16c0 2.31.61 4.56 1.77 6.54L3 29l6.65-1.74A12.93 12.93 0 0 0 16 29c7.18 0 13-5.82 13-13S23.18 3 16 3Zm0 23.62a10.6 10.6 0 0 1-5.41-1.48l-.39-.23-3.95 1.03 1.05-3.85-.25-.4A10.56 10.56 0 0 1 5.38 16c0-5.86 4.76-10.62 10.62-10.62S26.62 10.14 26.62 16 21.86 26.62 16 26.62Z"
+                        />
+                        <path
+                          fill="#FFFFFF"
+                          d="M21.85 18.88c-.32-.16-1.9-.94-2.19-1.04-.29-.11-.51-.16-.72.16-.21.32-.83 1.04-1.02 1.26-.19.21-.37.24-.69.08-.32-.16-1.36-.5-2.59-1.6-.96-.85-1.6-1.91-1.79-2.23-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.56.16-.19.21-.32.32-.53.11-.21.05-.4-.03-.56-.08-.16-.72-1.74-.99-2.38-.26-.62-.53-.54-.72-.55h-.61c-.21 0-.56.08-.85.4-.29.32-1.12 1.1-1.12 2.68s1.15 3.11 1.31 3.33c.16.21 2.27 3.47 5.5 4.86.77.33 1.37.53 1.84.68.77.25 1.48.21 2.04.13.62-.09 1.9-.78 2.17-1.53.27-.75.27-1.39.19-1.53-.08-.13-.29-.21-.61-.37Z"
+                        />
+                      </svg>
                       <span>Continue with WhatsApp</span>
                     </button>
 
@@ -2684,8 +2774,8 @@ export function ZeelemaHome({
 
                     <div className="flex items-center gap-3 py-1">
                       <span className="h-px flex-1 bg-zinc-200" />
-                      <span className="text-xs font-medium text-zinc-400">
-                        or
+                      <span className="text-xs font-semibold text-zinc-400">
+                        or use Password / Email
                       </span>
                       <span className="h-px flex-1 bg-zinc-200" />
                     </div>
@@ -2697,7 +2787,7 @@ export function ZeelemaHome({
                         setAuthError(null);
                         setAuthStep("email");
                       }}
-                      className="w-full rounded-xl bg-[#E11D48] py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#BE123C]"
+                      className="w-full rounded-2xl bg-[#E11D48] py-3 text-sm font-extrabold text-white shadow-sm shadow-rose-500/20 transition hover:bg-[#BE123C] active:scale-[0.99]"
                     >
                       Log in
                     </button>
@@ -2709,9 +2799,9 @@ export function ZeelemaHome({
                         setAuthError(null);
                         setAuthStep("email");
                       }}
-                      className="w-full rounded-xl border border-zinc-900 bg-white py-2.5 text-sm font-bold text-zinc-900 transition hover:bg-zinc-50"
+                      className="w-full rounded-2xl border-2 border-zinc-900 bg-white py-2.5 text-sm font-extrabold text-zinc-900 transition hover:bg-zinc-50 active:scale-[0.99]"
                     >
-                      Sign up
+                      Create Account (Sign up)
                     </button>
                   </div>
 
@@ -4111,6 +4201,15 @@ export function ZeelemaHome({
         onSearchChange={setSearchQuery}
         categories={CATEGORIES}
         onSelectCategory={(catId) => setSelectedCategory(catId)}
+        onOpenFavorites={() => {
+          setSmartFilter("favorites");
+          setTimeout(() => {
+            document
+              .getElementById("restaurants-list")
+              ?.scrollIntoView({ behavior: "smooth" });
+          }, 80);
+        }}
+        favoritesCount={favoriteIds.length}
         restaurants={restaurants}
         matchingDishes={matchingDishes}
         customerUser={customerUser}

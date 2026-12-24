@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import {
   ChevronRight,
   Gift,
+  Heart,
   HelpCircle,
   LogOut,
   MapPin,
@@ -51,6 +52,8 @@ interface KhaofoxMobileAppShellProps {
   onSearchChange: (q: string) => void;
   categories: ReadonlyArray<{ id: string; label: string; image: string }>;
   onSelectCategory: (catId: string) => void;
+  onOpenFavorites: () => void;
+  favoritesCount: number;
   restaurants: PublicRestaurant[];
   matchingDishes: Array<{
     dish: PublicSearchDish;
@@ -110,6 +113,8 @@ export function KhaofoxMobileAppShell({
   onSearchChange,
   categories,
   onSelectCategory,
+  onOpenFavorites,
+  favoritesCount,
   restaurants,
   matchingDishes,
   customerUser,
@@ -121,6 +126,18 @@ export function KhaofoxMobileAppShell({
 }: KhaofoxMobileAppShellProps) {
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [savedCarts, setSavedCarts] = useState<SavedShopCart[]>([]);
+
+  // Lock background page scrolling whenever a full-screen mobile tab overlay is active
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (activeTab !== "food") {
+      const prev = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      return () => {
+        document.body.style.overflow = prev;
+      };
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     let active = true;
@@ -174,10 +191,10 @@ export function KhaofoxMobileAppShell({
 
   return (
     <>
-      {/* FULL-SCREEN MOBILE OVERLAY: SEARCH TAB */}
+      {/* FULL-SCREEN MOBILE OVERLAY: SEARCH TAB (100% Solid Opaque) */}
       {activeTab === "search" && (
-        <div className="fixed inset-0 z-30 flex flex-col bg-white pb-24 md:hidden">
-          <div className="border-b border-zinc-100 px-4 pt-4 pb-3">
+        <div className="fixed inset-0 z-40 flex flex-col bg-white pb-24 md:hidden">
+          <div className="border-b border-zinc-100 bg-white px-4 pt-4 pb-3">
             <div className="relative flex items-center">
               <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-zinc-400" />
               <input
@@ -287,12 +304,12 @@ export function KhaofoxMobileAppShell({
               </div>
             ) : (
               <>
-                {/* Cuisines Horizontal Strip */}
+                {/* Browse Food Horizontal Strip (Alternative to "Cuisines") */}
                 <div>
                   <h2 className="text-base font-extrabold text-zinc-900">
-                    Cuisines
+                    Browse Food
                   </h2>
-                  <div className="no-scrollbar mt-3 flex gap-3 overflow-x-auto pb-1">
+                  <div className="no-scrollbar -mx-4 mt-3 flex gap-3 overflow-x-auto px-4 pb-1">
                     {categories
                       .filter((c) => c.id !== "All")
                       .map((cat) => (
@@ -305,7 +322,7 @@ export function KhaofoxMobileAppShell({
                           }}
                           className="flex w-16 shrink-0 flex-col items-center gap-1.5 text-center"
                         >
-                          <div className="h-15 w-15 overflow-hidden rounded-2xl bg-[#F5F5F5] p-1">
+                          <div className="h-15 w-15 overflow-hidden rounded-2xl bg-[#F5F5F5] p-1 shadow-2xs">
                             <Image
                               src={cat.image}
                               alt={cat.label}
@@ -357,7 +374,7 @@ export function KhaofoxMobileAppShell({
                   <h2 className="text-base font-extrabold text-zinc-900">
                     Popular Kitchens
                   </h2>
-                  <div className="no-scrollbar mt-3 flex gap-3 overflow-x-auto pb-1">
+                  <div className="no-scrollbar -mx-4 mt-3 flex gap-3 overflow-x-auto px-4 pb-1">
                     {restaurants.slice(0, 8).map((r) => {
                       const img = r.logoUrl ?? r.bannerUrl ?? "/categories/pizza.jpg";
                       return (
@@ -418,34 +435,43 @@ export function KhaofoxMobileAppShell({
         </div>
       )}
 
-      {/* FULL-SCREEN MOBILE OVERLAY: ALL CARTS TAB */}
+      {/* FULL-SCREEN MOBILE OVERLAY: ALL CARTS TAB (100% Solid Opaque) */}
       {activeTab === "carts" && (
-        <div className="fixed inset-0 z-30 flex flex-col bg-white pb-24 md:hidden">
-          <div className="border-b border-zinc-100 px-4 pt-5 pb-3.5">
-            <h1 className="text-xl font-extrabold text-zinc-900">All carts</h1>
-            <button
-              type="button"
-              onClick={onOpenLocationSheet}
-              className="mt-0.5 flex items-center gap-1 text-xs text-zinc-500"
-            >
-              <span>Deliver to:</span>
-              <strong className="text-zinc-900">{selectedAreaLabel}</strong>
-            </button>
+        <div className="fixed inset-0 z-40 flex flex-col bg-white pb-24 md:hidden">
+          <div className="flex items-center justify-between border-b border-zinc-100 bg-white px-4 pt-5 pb-3.5">
+            <div>
+              <h1 className="text-xl font-extrabold text-zinc-900">All carts</h1>
+              <button
+                type="button"
+                onClick={onOpenLocationSheet}
+                className="mt-0.5 flex items-center gap-1 text-xs text-zinc-500"
+              >
+                <span>Deliver to:</span>
+                <strong className="text-zinc-900">{selectedAreaLabel}</strong>
+              </button>
+            </div>
+            <Image
+              src="/khaofox-logo.png"
+              alt="Khaofox"
+              width={110}
+              height={34}
+              className="h-7 w-auto object-contain"
+            />
           </div>
 
           <div className="flex flex-1 flex-col overflow-y-auto px-4 py-5">
             {savedCarts.length === 0 ? (
               <div className="my-auto flex flex-col items-center justify-center px-6 text-center">
-                <div className="relative flex h-28 w-28 items-center justify-center rounded-full bg-rose-50">
+                <div className="relative flex h-28 w-28 items-center justify-center rounded-3xl bg-gradient-to-br from-rose-50 via-white to-amber-50 shadow-inner ring-1 ring-rose-100">
                   <Image
-                    src="/icons/khaofox-app-192.png"
+                    src="/khaofox-logo.png"
                     alt="Khaofox"
-                    width={76}
-                    height={76}
-                    className="h-18 w-18 rounded-2xl object-contain shadow-sm"
+                    width={96}
+                    height={32}
+                    className="h-8 w-auto object-contain"
                   />
-                  <span className="absolute -right-1 -bottom-1 flex h-9 w-9 items-center justify-center rounded-full bg-[#E11D48] text-white shadow-md">
-                    <ShoppingBag className="h-4 w-4" />
+                  <span className="absolute -right-2 -bottom-2 flex h-10 w-10 items-center justify-center rounded-full bg-[#E11D48] text-white shadow-md">
+                    <ShoppingBag className="h-4.5 w-4.5" />
                   </span>
                 </div>
                 <h2 className="mt-5 text-2xl font-extrabold text-zinc-900">
@@ -457,7 +483,7 @@ export function KhaofoxMobileAppShell({
                 <button
                   type="button"
                   onClick={() => onTabChange("food")}
-                  className="mt-5 rounded-xl bg-[#E11D48] px-7 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#BE123C] active:scale-95"
+                  className="mt-5 rounded-full bg-[#E11D48] px-8 py-2.5 text-sm font-extrabold text-white shadow-md shadow-rose-500/20 transition hover:bg-[#BE123C] active:scale-95"
                 >
                   Browse Food
                 </button>
@@ -512,30 +538,50 @@ export function KhaofoxMobileAppShell({
         </div>
       )}
 
-      {/* FULL-SCREEN MOBILE OVERLAY: ACCOUNT TAB */}
+      {/* FULL-SCREEN MOBILE OVERLAY: ACCOUNT TAB (100% Solid Opaque — Zero Background Bleed!) */}
       {activeTab === "account" && (
-        <div className="fixed inset-0 z-30 flex flex-col bg-zinc-50/70 pb-24 md:hidden">
-          <div className="flex items-center justify-between border-b border-zinc-100 bg-white px-4 pt-5 pb-3.5">
-            <h1 className="text-xl font-extrabold text-zinc-900">Account</h1>
+        <div className="fixed inset-0 z-40 flex flex-col bg-[#F7F8FA] pb-24 md:hidden">
+          <div className="flex items-center justify-between border-b border-zinc-200/80 bg-white px-4 pt-4 pb-3.5">
+            <div className="flex items-center gap-2.5">
+              <Image
+                src="/khaofox-logo.png"
+                alt="Khaofox"
+                width={110}
+                height={34}
+                className="h-7 w-auto object-contain"
+              />
+              <span className="h-4 w-px bg-zinc-200" />
+              <h1 className="text-base font-extrabold text-zinc-900">Account</h1>
+            </div>
             <Link
               href="/profile"
               aria-label="Account settings"
-              className="rounded-full p-2 text-zinc-600 hover:bg-zinc-100"
+              className="rounded-full bg-zinc-100 p-2 text-zinc-700 transition hover:bg-rose-50 hover:text-[#E11D48]"
             >
-              <Settings className="h-5 w-5" />
+              <Settings className="h-4.5 w-4.5" />
             </Link>
           </div>
 
           <div className="flex-1 space-y-5 overflow-y-auto px-4 py-5">
-            {/* Greeting / Guest Sign-In */}
+            {/* Greeting / Guest Sign-In Card */}
             {customerUser ? (
-              <div>
-                <h2 className="text-2xl font-extrabold text-zinc-900">
-                  {customerUser.name}
-                </h2>
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-2xs">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#E11D48] to-[#9F1239] text-lg font-extrabold text-white shadow-sm">
+                    {customerUser.name.slice(0, 1).toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="truncate text-lg font-extrabold text-zinc-900">
+                      {customerUser.name}
+                    </h2>
+                    <p className="truncate text-xs font-medium text-zinc-500">
+                      {customerUser.phone}
+                    </p>
+                  </div>
+                </div>
                 <Link
                   href="/profile"
-                  className="mt-0.5 inline-flex items-center gap-1 text-xs font-bold text-zinc-600 underline underline-offset-4 hover:text-[#E11D48]"
+                  className="shrink-0 rounded-full bg-rose-50 px-3.5 py-1.5 text-xs font-extrabold text-[#E11D48] transition hover:bg-rose-100"
                 >
                   View profile
                 </Link>
@@ -548,7 +594,7 @@ export function KhaofoxMobileAppShell({
                 <p className="mt-0.5 text-xs text-zinc-500">
                   Sign in with WhatsApp or Email to place fast orders and track live delivery.
                 </p>
-                <div className="mt-3 grid grid-cols-2 gap-2">
+                <div className="mt-3 grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => onOpenAuth("login")}
@@ -559,7 +605,7 @@ export function KhaofoxMobileAppShell({
                   <button
                     type="button"
                     onClick={() => onOpenAuth("signup")}
-                    className="rounded-xl bg-[#E11D48] py-2.5 text-xs font-extrabold text-white"
+                    className="rounded-xl bg-[#E11D48] py-2.5 text-xs font-extrabold text-white shadow-sm"
                   >
                     Sign up
                   </button>
@@ -568,8 +614,8 @@ export function KhaofoxMobileAppShell({
             )}
 
             {/* Signature Khaofox Promo Banner Card */}
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#E11D48] via-[#BE123C] to-[#881337] p-4 text-white shadow-md">
-              <div className="relative z-10 max-w-[75%]">
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#E11D48] via-[#C81340] to-[#881337] p-4 text-white shadow-md">
+              <div className="relative z-10 max-w-[78%]">
                 <p className="text-sm font-extrabold leading-snug">
                   {referralEnabled
                     ? "Invite friends & earn Rs. 150 OFF on Khaofox!"
@@ -577,7 +623,7 @@ export function KhaofoxMobileAppShell({
                 </p>
                 <Link
                   href={referralEnabled ? "/referral" : "/track"}
-                  className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-rose-100 hover:text-white"
+                  className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold text-white backdrop-blur-xs"
                 >
                   <span>{referralEnabled ? "Invite now" : "Track live order"}</span>
                   <ChevronRight className="h-3.5 w-3.5" />
@@ -586,46 +632,72 @@ export function KhaofoxMobileAppShell({
               <Sparkles className="pointer-events-none absolute top-3 right-3 h-14 w-14 text-white/20" />
             </div>
 
-            {/* 3 Quick Action Square Tiles (Orders / Track / Addresses) */}
+            {/* 3 Quick Action Square Tiles (Orders / Favourites / Addresses) */}
             <div className="grid grid-cols-3 gap-2.5">
               <Link
                 href="/profile#orders"
-                className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-zinc-200 bg-white py-4 shadow-2xs transition active:scale-95"
+                className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-zinc-200/80 bg-white py-4 shadow-2xs transition active:scale-95"
               >
-                <ReceiptText className="h-5 w-5 text-zinc-800" />
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-[#E11D48]">
+                  <ReceiptText className="h-4.5 w-4.5" />
+                </span>
                 <span className="text-xs font-bold text-zinc-800">
                   Orders{pastOrdersCount > 0 ? ` (${pastOrdersCount})` : ""}
                 </span>
               </Link>
-              <Link
-                href="/track"
-                className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-zinc-200 bg-white py-4 shadow-2xs transition active:scale-95"
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenFavorites();
+                  onTabChange("food");
+                }}
+                className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-zinc-200/80 bg-white py-4 shadow-2xs transition active:scale-95"
               >
-                <Package className="h-5 w-5 text-zinc-800" />
-                <span className="text-xs font-bold text-zinc-800">Track</span>
-              </Link>
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-pink-50 text-[#E11D48]">
+                  <Heart className="h-4.5 w-4.5 fill-[#E11D48] text-[#E11D48]" />
+                </span>
+                <span className="text-xs font-bold text-zinc-800">
+                  Favourites{favoritesCount > 0 ? ` (${favoritesCount})` : ""}
+                </span>
+              </button>
               <Link
                 href="/profile"
-                className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-zinc-200 bg-white py-4 shadow-2xs transition active:scale-95"
+                className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-zinc-200/80 bg-white py-4 shadow-2xs transition active:scale-95"
               >
-                <MapPin className="h-5 w-5 text-zinc-800" />
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                  <MapPin className="h-4.5 w-4.5" />
+                </span>
                 <span className="text-xs font-bold text-zinc-800">Addresses</span>
               </Link>
             </div>
 
-            {/* Perks & More List */}
+            {/* Perks & Tools List (Includes Track Live Order here!) */}
             <div>
-              <h3 className="mb-2 text-sm font-extrabold text-zinc-900">
-                Perks &amp; More
+              <h3 className="mb-2 text-xs font-extrabold tracking-wider text-zinc-500 uppercase">
+                Orders &amp; Perks
               </h3>
-              <div className="divide-y divide-zinc-100 overflow-hidden rounded-2xl border border-zinc-200 bg-white">
+              <div className="divide-y divide-zinc-100 overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs">
+                <Link
+                  href="/track"
+                  className="flex items-center justify-between px-4 py-3.5 text-sm font-semibold text-zinc-800"
+                >
+                  <span className="flex items-center gap-3">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                      <Package className="h-4 w-4" />
+                    </span>
+                    <span>Track Live Order</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-zinc-400" />
+                </Link>
                 {referralEnabled && (
                   <Link
                     href="/referral"
                     className="flex items-center justify-between px-4 py-3.5 text-sm font-semibold text-zinc-800"
                   >
                     <span className="flex items-center gap-3">
-                      <Gift className="h-4 w-4 text-[#E11D48]" />
+                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-50 text-[#E11D48]">
+                        <Gift className="h-4 w-4" />
+                      </span>
                       <span>Invite friends (Rs. 150 OFF)</span>
                     </span>
                     <ChevronRight className="h-4 w-4 text-zinc-400" />
@@ -636,7 +708,9 @@ export function KhaofoxMobileAppShell({
                   className="flex items-center justify-between px-4 py-3.5 text-sm font-semibold text-zinc-800"
                 >
                   <span className="flex items-center gap-3">
-                    <Store className="h-4 w-4 text-[#E11D48]" />
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                      <Store className="h-4 w-4" />
+                    </span>
                     <span>Join as Restaurant (2 Months Free)</span>
                   </span>
                   <ChevronRight className="h-4 w-4 text-zinc-400" />
@@ -646,7 +720,9 @@ export function KhaofoxMobileAppShell({
                   className="flex items-center justify-between px-4 py-3.5 text-sm font-semibold text-zinc-800"
                 >
                   <span className="flex items-center gap-3">
-                    <UtensilsCrossed className="h-4 w-4 text-zinc-600" />
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-100 text-zinc-700">
+                      <UtensilsCrossed className="h-4 w-4" />
+                    </span>
                     <span>Partner Dashboard Login</span>
                   </span>
                   <ChevronRight className="h-4 w-4 text-zinc-400" />
@@ -656,7 +732,9 @@ export function KhaofoxMobileAppShell({
                   className="flex items-center justify-between px-4 py-3.5 text-sm font-semibold text-zinc-800"
                 >
                   <span className="flex items-center gap-3">
-                    <HelpCircle className="h-4 w-4 text-zinc-600" />
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-100 text-zinc-700">
+                      <HelpCircle className="h-4 w-4" />
+                    </span>
                     <span>Help &amp; FAQ</span>
                   </span>
                   <ChevronRight className="h-4 w-4 text-zinc-400" />
@@ -671,7 +749,9 @@ export function KhaofoxMobileAppShell({
                     className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-bold text-[#E11D48]"
                   >
                     <span className="flex items-center gap-3">
-                      <LogOut className="h-4 w-4" />
+                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-50 text-[#E11D48]">
+                        <LogOut className="h-4 w-4" />
+                      </span>
                       <span>Log out</span>
                     </span>
                     <ChevronRight className="h-4 w-4 text-rose-300" />
@@ -683,15 +763,15 @@ export function KhaofoxMobileAppShell({
         </div>
       )}
 
-      {/* NATIVE-APP FLOATING PILL BOTTOM NAVIGATION BAR (Mobile Only) */}
+      {/* NATIVE-APP FLOATING PILL BOTTOM NAVIGATION BAR (Clean 4-Tab Mobile Bar) */}
       <nav
         aria-label="Mobile app navigation"
-        className="fixed right-3 bottom-3 left-3 z-40 grid grid-cols-5 items-center rounded-full border border-zinc-200/80 bg-white/95 px-1.5 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.12)] backdrop-blur-md md:hidden"
+        className="fixed right-3 bottom-3 left-3 z-50 grid grid-cols-4 items-center rounded-full border border-zinc-200/80 bg-white/95 px-2 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.13)] backdrop-blur-md md:hidden"
       >
         <button
           type="button"
           onClick={() => onTabChange("food")}
-          className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-bold transition ${
+          className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10.5px] font-bold transition ${
             activeTab === "food"
               ? "bg-rose-50 text-[#E11D48]"
               : "text-zinc-500 hover:text-zinc-900"
@@ -704,7 +784,7 @@ export function KhaofoxMobileAppShell({
         <button
           type="button"
           onClick={() => onTabChange("search")}
-          className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-bold transition ${
+          className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10.5px] font-bold transition ${
             activeTab === "search"
               ? "bg-rose-50 text-[#E11D48]"
               : "text-zinc-500 hover:text-zinc-900"
@@ -717,7 +797,7 @@ export function KhaofoxMobileAppShell({
         <button
           type="button"
           onClick={() => onTabChange("carts")}
-          className={`relative flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-bold transition ${
+          className={`relative flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10.5px] font-bold transition ${
             activeTab === "carts"
               ? "bg-rose-50 text-[#E11D48]"
               : "text-zinc-500 hover:text-zinc-900"
@@ -726,24 +806,16 @@ export function KhaofoxMobileAppShell({
           <ShoppingBag className="h-4 w-4" strokeWidth={2.2} />
           <span>Carts</span>
           {totalCartItems > 0 && (
-            <span className="absolute top-0.5 right-3 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#E11D48] px-1 text-[9px] font-extrabold text-white">
+            <span className="absolute top-0.5 right-4 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#E11D48] px-1 text-[9px] font-extrabold text-white">
               {totalCartItems}
             </span>
           )}
         </button>
 
-        <Link
-          href="/track"
-          className="flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-bold text-zinc-500 transition hover:text-zinc-900"
-        >
-          <Package className="h-4 w-4" strokeWidth={2.2} />
-          <span>Track</span>
-        </Link>
-
         <button
           type="button"
           onClick={() => onTabChange("account")}
-          className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-bold transition ${
+          className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10.5px] font-bold transition ${
             activeTab === "account"
               ? "bg-rose-50 text-[#E11D48]"
               : "text-zinc-500 hover:text-zinc-900"

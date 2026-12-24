@@ -187,8 +187,18 @@ export default function CustomerProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-900">
-      <header className="sticky top-0 z-20 border-b border-zinc-200/80 bg-white/95 backdrop-blur-md">
+    <div className="relative min-h-screen overflow-x-clip bg-gradient-to-br from-rose-50/90 via-[#FFFDFD] to-amber-50/70 text-zinc-900">
+      {/* Subtle Ambient Glass Background Orbs */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed -top-24 -right-24 h-72 w-72 rounded-full bg-rose-300/25 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed bottom-0 -left-20 h-72 w-72 rounded-full bg-amber-300/20 blur-3xl"
+      />
+
+      <header className="sticky top-0 z-20 border-b border-white/70 bg-white/75 shadow-2xs backdrop-blur-xl">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3">
           <Link href="/" className="flex items-center">
             <Image
@@ -228,7 +238,7 @@ export default function CustomerProfilePage() {
             <CircleLoader />
           </div>
         ) : !user ? (
-          <div className="mx-auto max-w-md rounded-3xl border border-zinc-200 bg-white p-8 text-center shadow-xs">
+          <div className="mx-auto max-w-md rounded-3xl border border-white/80 bg-white/75 p-8 text-center shadow-[0_8px_32px_rgba(225,29,72,0.08)] backdrop-blur-xl">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-[#E11D48]">
               <User className="h-7 w-7" />
             </div>
@@ -248,8 +258,8 @@ export default function CustomerProfilePage() {
           </div>
         ) : (
           <div className="space-y-6">
-            {/* Profile Hero + Logout */}
-            <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xs sm:p-6">
+            {/* Profile Hero + Logout (Frosted Glass Card) */}
+            <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-white/80 bg-white/75 p-5 shadow-[0_8px_30px_rgba(225,29,72,0.07)] backdrop-blur-xl sm:p-6">
               <div className="flex items-center gap-3.5">
                 <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#E11D48] to-[#BE123C] text-xl font-extrabold text-white shadow-sm">
                   {user.name.slice(0, 1).toUpperCase()}
@@ -365,7 +375,7 @@ export default function CustomerProfilePage() {
                   </p>
                 )}
 
-                <section className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xs">
+                <section className="rounded-3xl border border-white/80 bg-white/75 p-5 shadow-[0_8px_28px_rgba(0,0,0,0.05)] backdrop-blur-xl">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-sm font-extrabold text-zinc-900">
                       Account Details
@@ -458,7 +468,7 @@ export default function CustomerProfilePage() {
                   </div>
                 </section>
 
-                <section className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xs">
+                <section className="rounded-3xl border border-white/80 bg-white/75 p-5 shadow-[0_8px_28px_rgba(0,0,0,0.05)] backdrop-blur-xl">
                   <CustomerAddressesPanel />
                 </section>
               </div>
@@ -467,7 +477,7 @@ export default function CustomerProfilePage() {
               <div className="space-y-6 lg:col-span-7">
               <section
                 id="orders"
-                className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xs"
+                className="rounded-3xl border border-white/80 bg-white/75 p-5 shadow-[0_8px_28px_rgba(0,0,0,0.05)] backdrop-blur-xl"
               >
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="flex items-center gap-2 text-base font-extrabold text-zinc-900">
