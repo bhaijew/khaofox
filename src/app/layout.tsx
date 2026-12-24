@@ -1,15 +1,23 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Bricolage_Grotesque, Poppins } from "next/font/google";
 import { OfflineGuard } from "@/components/OfflineGuard";
 import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 import { SitePresenceTracker } from "@/components/SitePresenceTracker";
 import { getSiteUrl, SEO_KEYWORDS, SITE_NAME, SITE_TAGLINE } from "@/lib/seo";
 import "./globals.css";
 
-const plusJakartaSans = Plus_Jakarta_Sans({
-  variable: "--font-plus-jakarta",
+const poppins = Poppins({
+  variable: "--font-poppins",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700", "800"],
+  display: "swap",
+});
+
+const bricolageGrotesque = Bricolage_Grotesque({
+  variable: "--font-display",
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
+  display: "swap",
 });
 
 const siteUrl = getSiteUrl();
@@ -132,7 +140,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${plusJakartaSans.variable} h-full antialiased`}
+      className={`${poppins.variable} ${bricolageGrotesque.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col font-sans">
         <script

@@ -9,6 +9,7 @@ import {
   Bike,
   Check,
   ChevronDown,
+  ChevronRight,
   Clock,
   Flame,
   Gift,
@@ -31,6 +32,10 @@ import {
 import type { CustomerPastOrder } from "@/app/api/customer/me/route";
 import { CustomerCravingNotifier } from "@/components/CustomerCravingNotifier";
 import { HomeBannerSlider } from "@/components/HomeBannerSlider";
+import {
+  KhaofoxMobileAppShell,
+  type MobileAppTab,
+} from "@/components/KhaofoxMobileAppShell";
 import { FooterInstallAppButton } from "@/components/PwaInstallPrompt";
 import type {
   AreaOption,
@@ -727,6 +732,7 @@ export function ZeelemaHome({
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [searchFocused, setSearchFocused] = useState(false);
   const [showAllMatchedDishes, setShowAllMatchedDishes] = useState(false);
+  const [mobileAppTab, setMobileAppTab] = useState<MobileAppTab>("food");
   const searchBoxRef = useRef<HTMLDivElement>(null);
   const areaDropdownRef = useRef<HTMLDivElement>(null);
   const userDropdownRef = useRef<HTMLDivElement>(null);
@@ -1272,10 +1278,118 @@ export function ZeelemaHome({
   return (
     <div
       dir={lang === "ur" ? "rtl" : "ltr"}
-      className="min-h-screen overflow-x-hidden bg-white text-zinc-900"
+      className="min-h-screen overflow-x-clip bg-white pb-24 text-zinc-900 md:pb-0"
     >
-      {/* Top Navbar (Foodpanda-style clean white header with real Lucide icons) */}
-      <header className="sticky top-0 z-20 border-b border-zinc-200/80 bg-white/95 shadow-2xs backdrop-blur-md">
+      {/* MOBILE NATIVE-APP CRIMSON CURVED HEADER + HERO (Screenshots 1 Style) */}
+      <section className="relative bg-gradient-to-b from-[#E11D48] via-[#E11D48] to-[#C81340] px-4 pt-3.5 pb-10 text-white md:hidden">
+        {/* Top Row: Location Selector + GPS + Language */}
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setMobileLocationSheetOpen(true)}
+            className="flex min-w-0 flex-1 items-center gap-1.5 text-left active:opacity-80"
+          >
+            <span className="relative flex shrink-0 items-center">
+              <MapPin className="h-4 w-4 text-white" strokeWidth={2.4} />
+              {isLiveLocation && (
+                <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-[#E11D48]" />
+              )}
+            </span>
+            <span className="truncate text-[13px] font-bold tracking-tight text-white">
+              <span className="font-semibold text-white/85">
+                {isLiveLocation ? "Live Location," : "Delivering to,"}
+              </span>{" "}
+              {selectedAreaLabel}
+            </span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-white/90" strokeWidth={2.5} />
+          </button>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => handleAutoDetectLocation(false)}
+              disabled={detectingLocation}
+              aria-label="Auto-detect GPS location"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-xs transition active:scale-95 disabled:opacity-60"
+            >
+              <LocateFixed
+                className={`h-4 w-4 ${detectingLocation ? "animate-spin" : ""}`}
+                strokeWidth={2.2}
+              />
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang((prev) => (prev === "en" ? "ur" : "en"))}
+              aria-label="Toggle language"
+              className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-xs active:scale-95"
+            >
+              {t.langCode}
+            </button>
+          </div>
+        </div>
+
+        {/* Pure-White Pill Search Bar (Opens Instant Dish Search Tab) */}
+        <button
+          type="button"
+          onClick={() => setMobileAppTab("search")}
+          className="mt-3.5 flex w-full items-center gap-2.5 rounded-full bg-white px-4 py-2.5 text-left text-sm font-medium text-zinc-500 shadow-[0_6px_20px_rgba(0,0,0,0.12)] transition active:scale-[0.99]"
+        >
+          <Search className="h-4 w-4 shrink-0 text-zinc-500" strokeWidth={2.3} />
+          <span className="truncate">
+            {searchQuery.trim()
+              ? searchQuery
+              : "Search Khaofox — Pizza, Zinger, Deals..."}
+          </span>
+        </button>
+
+        {/* Bold App Promo Strip inside Crimson Hero */}
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-[20px] font-extrabold leading-[1.2] tracking-tight text-white">
+              {selectedArea !== "all"
+                ? `Fresh local deals in ${selectedAreaLabel} — Cash on Delivery!`
+                : "Fresh local pizza, burgers & free delivery deals!"}
+            </h1>
+            <button
+              type="button"
+              onClick={() =>
+                document
+                  .getElementById("restaurants-list")
+                  ?.scrollIntoView({ behavior: "smooth" })
+              }
+              className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-white/95 hover:text-white"
+            >
+              <span>Order now</span>
+              <ChevronRight className="h-3.5 w-3.5" strokeWidth={2.8} />
+            </button>
+          </div>
+
+          {/* Layered Circular Food Visuals */}
+          <div className="relative h-20 w-24 shrink-0">
+            <div className="absolute top-0 right-0 h-16 w-16 overflow-hidden rounded-full border-2 border-white/80 bg-white shadow-lg">
+              <Image
+                src="/categories/pizza.jpg"
+                alt="Fresh Pizza"
+                width={64}
+                height={64}
+                className="h-full w-full object-cover"
+              />
+            </div>
+            <div className="absolute bottom-0 left-0 h-12 w-12 overflow-hidden rounded-full border-2 border-white bg-white shadow-md">
+              <Image
+                src="/categories/zinger.jpg"
+                alt="Crispy Zinger"
+                width={48}
+                height={48}
+                className="h-full w-full object-cover"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* DESKTOP TOP NAVBAR (Clean White Header) */}
+      <header className="sticky top-0 z-20 hidden border-b border-zinc-200/80 bg-white/95 shadow-2xs backdrop-blur-md md:block">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-1.5 px-3 py-2 sm:gap-4 sm:px-4 sm:py-3">
           {/* Left: Khaofox Mascot Brand Logo */}
           <a href="#" className="flex shrink-0 items-center">
@@ -1641,8 +1755,8 @@ export function ZeelemaHome({
         </div>
       </header>
 
-      {/* Compact Hero Section with Right-Side Blended & Blurred Background Image */}
-      <section className="relative border-b border-amber-200/70 bg-[#FFFDF9]">
+      {/* Compact Desktop Hero Section with Blended Right-Side Image */}
+      <section className="relative hidden border-b border-rose-100/80 bg-gradient-to-br from-[#FFF5F7] via-[#FFFFFF] to-[#FFF9F0] md:block">
         {/* Right-Side Background Image */}
         <div
           className="pointer-events-none absolute inset-y-0 right-0 hidden w-[62%] overflow-hidden md:block lg:w-[56%]"
@@ -1827,91 +1941,191 @@ export function ZeelemaHome({
         </div>
       </section>
 
-      {/* What are you craving? Category Section + Delivery / Pick-up Filter */}
-      <section className="mx-auto max-w-6xl px-3 pt-6 pb-2 sm:px-4 sm:pt-8">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="text-lg font-bold tracking-tight text-zinc-900 sm:text-2xl">
-            {t.cravingTitle}
-          </h2>
-
-          <div
-            className="grid w-full grid-cols-2 rounded-full border border-zinc-200 bg-zinc-100 p-1 sm:inline-flex sm:w-auto"
-            role="group"
-            aria-label="Order fulfillment filter"
-          >
-            <button
-              type="button"
-              onClick={() => setFulfillmentMode("delivery")}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
-                fulfillmentMode === "delivery"
-                  ? "bg-[#E11D48] text-white shadow-xs"
-                  : "text-zinc-700 hover:text-zinc-900"
-              }`}
-            >
-              <Bike className="h-3.5 w-3.5" />
-              <span>Delivery</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setFulfillmentMode("pickup")}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
-                fulfillmentMode === "pickup"
-                  ? "bg-[#E11D48] text-white shadow-xs"
-                  : "text-zinc-700 hover:text-zinc-900"
-              }`}
-            >
-              <Store className="h-3.5 w-3.5" />
-              <span>Pick-up</span>
-            </button>
+      {/* CURVED WHITE APP SHEET RISING OVER MOBILE HERO */}
+      <div className="relative z-10 -mt-5 rounded-t-[26px] bg-white pt-4 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] md:mt-0 md:rounded-none md:pt-0 md:shadow-none">
+        {/* Mobile Quick Service / Filter Icons Strip (Screenshot 1 Row 1) */}
+        <section className="mx-auto max-w-6xl px-3 pt-1 pb-2 md:hidden">
+          <div className="no-scrollbar flex items-start gap-3 overflow-x-auto pb-1">
+            {[
+              {
+                id: "deals" as const,
+                label: "Offers",
+                icon: BadgePercent,
+                bg: "bg-rose-50 text-[#E11D48]",
+                active: smartFilter === "deals",
+                onClick: () =>
+                  setSmartFilter((prev) => (prev === "deals" ? "all" : "deals")),
+              },
+              {
+                id: "free_delivery" as const,
+                label: "Free Delivery",
+                icon: Bike,
+                bg: "bg-emerald-50 text-emerald-600",
+                active: smartFilter === "free_delivery",
+                onClick: () =>
+                  setSmartFilter((prev) =>
+                    prev === "free_delivery" ? "all" : "free_delivery"
+                  ),
+              },
+              {
+                id: "open" as const,
+                label: "Open Now",
+                icon: Clock,
+                bg: "bg-teal-50 text-teal-600",
+                active: smartFilter === "open",
+                onClick: () =>
+                  setSmartFilter((prev) => (prev === "open" ? "all" : "open")),
+              },
+              {
+                id: "under_500" as const,
+                label: "Under 500",
+                icon: Flame,
+                bg: "bg-amber-50 text-amber-600",
+                active: smartFilter === "under_500",
+                onClick: () =>
+                  setSmartFilter((prev) =>
+                    prev === "under_500" ? "all" : "under_500"
+                  ),
+              },
+              {
+                id: "pickup" as const,
+                label: "Pick-up",
+                icon: Store,
+                bg: "bg-indigo-50 text-indigo-600",
+                active: fulfillmentMode === "pickup",
+                onClick: () =>
+                  setFulfillmentMode((prev) =>
+                    prev === "pickup" ? "delivery" : "pickup"
+                  ),
+              },
+              {
+                id: "top_rated" as const,
+                label: "Top Rated",
+                icon: Star,
+                bg: "bg-yellow-50 text-amber-500",
+                active: smartFilter === "top_rated",
+                onClick: () =>
+                  setSmartFilter((prev) =>
+                    prev === "top_rated" ? "all" : "top_rated"
+                  ),
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={item.onClick}
+                  className="flex w-[64px] shrink-0 flex-col items-center gap-1.5 text-center transition active:scale-95"
+                >
+                  <span
+                    className={`flex h-12 w-12 items-center justify-center rounded-2xl shadow-2xs transition ${
+                      item.active
+                        ? "bg-[#E11D48] text-white ring-2 ring-[#E11D48] ring-offset-2"
+                        : item.bg
+                    }`}
+                  >
+                    <Icon className="h-5 w-5" strokeWidth={2.2} />
+                  </span>
+                  <span
+                    className={`text-[11px] font-bold leading-tight ${
+                      item.active ? "text-[#E11D48]" : "text-zinc-800"
+                    }`}
+                  >
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-        </div>
+        </section>
 
-            <div className="mt-4 grid grid-cols-4 gap-2 sm:flex sm:flex-wrap sm:gap-4">
-          {CATEGORIES.map((category) => {
-            const active = selectedCategory === category.id;
-            return (
+        {/* What are you craving? Category Section + Delivery / Pick-up Filter */}
+        <section className="mx-auto max-w-6xl px-3 pt-3 pb-2 sm:px-4 md:pt-8">
+          <div className="hidden flex-col gap-3 sm:flex-row sm:items-center sm:justify-between md:flex">
+            <h2 className="text-lg font-extrabold tracking-tight text-zinc-900 sm:text-2xl">
+              {t.cravingTitle}
+            </h2>
+
+            <div
+              className="inline-flex rounded-full border border-zinc-200 bg-zinc-100 p-1"
+              role="group"
+              aria-label="Order fulfillment filter"
+            >
               <button
-                key={category.id}
                 type="button"
-                onClick={() => {
-                  setSelectedCategory(category.id);
-                  if (category.id !== "All") {
-                    document
-                      .getElementById("restaurants-list")
-                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
-                  }
-                }}
-                className="group flex w-full flex-col items-center text-center focus:outline-none sm:w-24"
+                onClick={() => setFulfillmentMode("delivery")}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                  fulfillmentMode === "delivery"
+                    ? "bg-[#E11D48] text-white shadow-xs"
+                    : "text-zinc-700 hover:text-zinc-900"
+                }`}
               >
-                <div
-                  className={`w-full overflow-hidden rounded-[12px] bg-[#F7F7F7] transition ${
-                    active
-                      ? "ring-2 ring-[#E11D48] ring-offset-2"
-                      : "hover:shadow-md"
-                  }`}
-                >
-                  <Image
-                    src={category.image}
-                    alt={category.label}
-                    width={160}
-                    height={160}
-                    className="aspect-square w-full rounded-[12px] object-cover transition duration-200 group-hover:scale-105"
-                  />
-                </div>
-                <span
-                  className={`mt-1.5 text-xs font-bold sm:text-[13px] ${
-                    active
-                      ? "text-[#E11D48] underline underline-offset-4"
-                      : "text-[#E11D48]"
-                  }`}
-                >
-                  {category.label}
-                </span>
+                <Bike className="h-3.5 w-3.5" />
+                <span>Delivery</span>
               </button>
-            );
-          })}
-        </div>
-      </section>
+              <button
+                type="button"
+                onClick={() => setFulfillmentMode("pickup")}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                  fulfillmentMode === "pickup"
+                    ? "bg-[#E11D48] text-white shadow-xs"
+                    : "text-zinc-700 hover:text-zinc-900"
+                }`}
+              >
+                <Store className="h-3.5 w-3.5" />
+                <span>Pick-up</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="no-scrollbar mt-1 flex gap-3 overflow-x-auto pb-1 md:mt-4 md:flex-wrap md:gap-4 md:overflow-visible">
+            {CATEGORIES.map((category) => {
+              const active = selectedCategory === category.id;
+              return (
+                <button
+                  key={category.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory(category.id);
+                    if (category.id !== "All") {
+                      document
+                        .getElementById("restaurants-list")
+                        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }
+                  }}
+                  className="group flex w-[70px] shrink-0 flex-col items-center text-center focus:outline-none md:w-24"
+                >
+                  <div
+                    className={`w-full overflow-hidden rounded-2xl bg-[#F5F5F5] transition ${
+                      active
+                        ? "ring-2 ring-[#E11D48] ring-offset-2"
+                        : "hover:shadow-md"
+                    }`}
+                  >
+                    <Image
+                      src={category.image}
+                      alt={category.label}
+                      width={160}
+                      height={160}
+                      className="aspect-square w-full rounded-2xl object-cover transition duration-200 group-hover:scale-105"
+                    />
+                  </div>
+                  <span
+                    className={`mt-1.5 text-[11.5px] font-bold md:text-[13px] ${
+                      active
+                        ? "text-[#E11D48] underline underline-offset-4"
+                        : "text-zinc-800"
+                    }`}
+                  >
+                    {category.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      </div>
 
       {/* Real-Time Customer Welcome ("Let's Order!") & 24h Location Craving Alert */}
       <CustomerCravingNotifier
@@ -3887,6 +4101,30 @@ export function ZeelemaHome({
           </div>
         </div>
       )}
+      {/* Native-App Floating Pill Bottom Nav + Search / Carts / Account Mobile Views */}
+      <KhaofoxMobileAppShell
+        activeTab={mobileAppTab}
+        onTabChange={setMobileAppTab}
+        selectedAreaLabel={selectedAreaLabel}
+        fulfillmentMode={fulfillmentMode}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        categories={CATEGORIES}
+        onSelectCategory={(catId) => setSelectedCategory(catId)}
+        restaurants={restaurants}
+        matchingDishes={matchingDishes}
+        customerUser={customerUser}
+        pastOrdersCount={pastOrders.length}
+        referralEnabled={referralEnabled}
+        onOpenAuth={(mode) => {
+          setAuthMode(mode);
+          setAuthStep("welcome");
+          setAuthError(null);
+          setAuthModalOpen(true);
+        }}
+        onLogout={() => void handleCustomerLogout()}
+        onOpenLocationSheet={() => setMobileLocationSheetOpen(true)}
+      />
     </div>
   );
 }

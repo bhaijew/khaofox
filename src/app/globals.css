@@ -8,13 +8,23 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-plus-jakarta), sans-serif;
+  --font-sans: var(--font-poppins), sans-serif;
+  --font-display: var(--font-display), var(--font-poppins), sans-serif;
 }
 
 body {
   background: #ffffff;
   color: #171717;
-  font-family: var(--font-plus-jakarta), Arial, Helvetica, sans-serif;
+  font-family: var(--font-poppins), Arial, Helvetica, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display), var(--font-poppins), sans-serif;
+  letter-spacing: -0.02em;
 }
 
 /* Custom Khaofox Rose-Red Scrollbar (excluded on .no-scrollbar strips) */
