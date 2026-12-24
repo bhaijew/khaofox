@@ -62,7 +62,7 @@ function ReferralContent() {
               href="/profile"
               className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
             >
-              <User className="h-3.5 w-3.5 text-[#E11D48]" />
+              <User className="h-3.5 w-3.5 text-[#E4002B]" />
               <span>Profile</span>
             </Link>
             <Link
@@ -95,7 +95,7 @@ function ReferralContent() {
             </p>
             <Link
               href="/"
-              className="mt-5 inline-flex items-center justify-center rounded-xl bg-[#E11D48] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C]"
+              className="mt-5 inline-flex items-center justify-center rounded-xl bg-[#E4002B] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#C20024]"
             >
               Explore Restaurants →
             </Link>
@@ -103,7 +103,7 @@ function ReferralContent() {
         ) : (
           <>
             {/* Referral Hero */}
-            <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#E11D48] via-[#BE123C] to-amber-600 p-6 text-white shadow-lg sm:p-8">
+            <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#E4002B] via-[#C20024] to-amber-600 p-6 text-white shadow-lg sm:p-8">
               <div className="pointer-events-none absolute -top-12 -right-12 h-44 w-44 rounded-full bg-white/10 blur-2xl" />
               <div className="relative z-10">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider backdrop-blur-xs">
@@ -125,7 +125,7 @@ function ReferralContent() {
             {/* Main Interactive Referral Card */}
             {!loggedIn ? (
               <section className="rounded-3xl border border-zinc-200 bg-white p-6 text-center shadow-2xs sm:p-8">
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-[#E11D48]">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-[#E4002B]">
                   <Gift className="h-7 w-7" />
                 </div>
                 <h2 className="mt-4 text-lg font-extrabold text-zinc-900">
@@ -137,7 +137,7 @@ function ReferralContent() {
                 </p>
                 <Link
                   href="/"
-                  className="mt-5 inline-flex items-center justify-center rounded-xl bg-[#E11D48] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C]"
+                  className="mt-5 inline-flex items-center justify-center rounded-xl bg-[#E4002B] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#C20024]"
                 >
                   Log In / Sign Up on Khaofox →
                 </Link>
@@ -149,7 +149,7 @@ function ReferralContent() {
             {/* How It Works — 3 Simple Steps */}
             <section className="grid gap-3 sm:grid-cols-3">
               <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xs">
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-[#E11D48]">
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-[#E4002B]">
                   <Share2 className="h-4 w-4" />
                 </span>
                 <h3 className="mt-3 text-sm font-extrabold text-zinc-900">

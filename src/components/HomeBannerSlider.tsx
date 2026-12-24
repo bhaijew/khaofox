@@ -13,7 +13,7 @@ interface HomeBannerSliderProps {
 }
 
 const OVERLAY_MAP: Record<string, string> = {
-  crimson: "from-[#9F1239]/92 via-[#BE123C]/80 to-[#881337]/45",
+  crimson: "from-[#FF6A00]/92 via-[#C20024]/80 to-[#FF6A00]/45",
   amber: "from-zinc-950/88 via-amber-900/78 to-orange-700/45",
   emerald: "from-emerald-950/90 via-emerald-800/78 to-teal-700/45",
   indigo: "from-indigo-950/90 via-indigo-800/78 to-purple-700/45",

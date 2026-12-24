@@ -162,7 +162,7 @@ export function CustomerCravingNotifier({
       <div className="relative overflow-hidden rounded-[5px] border border-rose-200 bg-gradient-to-r from-rose-50 via-white to-amber-50 p-3.5 shadow-xs sm:px-5 sm:py-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
-            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] bg-[#E11D48] text-white shadow-xs">
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] bg-[#E4002B] text-white shadow-xs">
               {activeNotif.kind === "welcome_no_order" ? (
                 <Flame className="h-4 w-4" />
               ) : (
@@ -189,7 +189,7 @@ export function CustomerCravingNotifier({
                       .getElementById("restaurants-list")
                       ?.scrollIntoView({ behavior: "smooth" });
                   }}
-                  className="inline-flex items-center gap-1 rounded-[5px] bg-[#E11D48] px-3 py-1.5 text-xs font-extrabold text-white transition hover:bg-[#BE123C]"
+                  className="inline-flex items-center gap-1 rounded-[5px] bg-[#E4002B] px-3 py-1.5 text-xs font-extrabold text-white transition hover:bg-[#C20024]"
                 >
                   <span>Let&apos;s Order →</span>
                 </button>
@@ -199,9 +199,9 @@ export function CustomerCravingNotifier({
                     type="button"
                     disabled={pushState === "enabling"}
                     onClick={() => void handleEnablePush()}
-                    className="inline-flex items-center gap-1 rounded-[5px] border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold text-zinc-700 transition hover:border-rose-200 hover:text-[#E11D48] disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-[5px] border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-bold text-zinc-700 transition hover:border-rose-200 hover:text-[#E4002B] disabled:opacity-50"
                   >
-                    <Bell className="h-3.5 w-3.5 text-[#E11D48]" />
+                    <Bell className="h-3.5 w-3.5 text-[#E4002B]" />
                     <span>
                       {pushState === "enabling"
                         ? "Enabling..."

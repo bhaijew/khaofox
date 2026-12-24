@@ -192,7 +192,7 @@ function AddonsBuilder({
                   }
                 }}
                 placeholder={group.placeholder}
-                className="min-w-0 w-full rounded-[5px] border border-zinc-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#E11D48]"
+                className="min-w-0 w-full rounded-[5px] border border-zinc-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#E4002B]"
               />
               <input
                 type="number"
@@ -203,7 +203,7 @@ function AddonsBuilder({
                   setDraftPrices((prev) => ({ ...prev, [group.key]: e.target.value }))
                 }
                 placeholder="+Rs."
-                className="min-w-0 w-full rounded-[5px] border border-zinc-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-[#E11D48]"
+                className="min-w-0 w-full rounded-[5px] border border-zinc-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-[#E4002B]"
               />
               <button
                 type="button"
@@ -1698,7 +1698,7 @@ export function PartnerDashboard({
               onClick={() => navigateTab("orders", "/partner")}
               className={`flex w-full items-center justify-between rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
                 activeTab === "orders"
-                  ? "bg-rose-50 text-[#E11D48]"
+                  ? "bg-rose-50 text-[#E4002B]"
                   : "text-zinc-700 hover:bg-zinc-100"
               }`}
             >
@@ -1716,7 +1716,7 @@ export function PartnerDashboard({
               onClick={() => navigateTab("history", "/partner/history")}
               className={`flex w-full items-center justify-between rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
                 activeTab === "history"
-                  ? "bg-rose-50 text-[#E11D48]"
+                  ? "bg-rose-50 text-[#E4002B]"
                   : "text-zinc-700 hover:bg-zinc-100"
               }`}
             >
@@ -1734,7 +1734,7 @@ export function PartnerDashboard({
               onClick={() => navigateTab("reviews", "/partner/reviews")}
               className={`flex w-full items-center gap-2.5 rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
                 activeTab === "reviews"
-                  ? "bg-rose-50 text-[#E11D48]"
+                  ? "bg-rose-50 text-[#E4002B]"
                   : "text-zinc-700 hover:bg-zinc-100"
               }`}
             >
@@ -1747,7 +1747,7 @@ export function PartnerDashboard({
               onClick={() => navigateTab("categories", "/partner/categories")}
               className={`flex w-full items-center justify-between rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
                 activeTab === "categories"
-                  ? "bg-rose-50 text-[#E11D48]"
+                  ? "bg-rose-50 text-[#E4002B]"
                   : "text-zinc-700 hover:bg-zinc-100"
               }`}
             >
@@ -1765,7 +1765,7 @@ export function PartnerDashboard({
               onClick={() => navigateTab("products", "/partner/products")}
               className={`flex w-full items-center justify-between rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
                 activeTab === "products" || activeTab === "menu"
-                  ? "bg-rose-50 text-[#E11D48]"
+                  ? "bg-rose-50 text-[#E4002B]"
                   : "text-zinc-700 hover:bg-zinc-100"
               }`}
             >
@@ -1783,7 +1783,7 @@ export function PartnerDashboard({
               onClick={() => navigateTab("deals", "/partner/deals")}
               className={`flex w-full items-center justify-between rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
                 activeTab === "deals"
-                  ? "bg-rose-50 text-[#E11D48]"
+                  ? "bg-rose-50 text-[#E4002B]"
                   : "text-zinc-700 hover:bg-zinc-100"
               }`}
             >
@@ -1801,7 +1801,7 @@ export function PartnerDashboard({
               onClick={() => navigateTab("catalog", "/partner/catalog")}
               className={`flex w-full items-center justify-between rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
                 activeTab === "catalog"
-                  ? "bg-rose-50 text-[#E11D48]"
+                  ? "bg-rose-50 text-[#E4002B]"
                   : "text-zinc-700 hover:bg-zinc-100"
               }`}
             >
@@ -1819,7 +1819,7 @@ export function PartnerDashboard({
               onClick={() => navigateTab("coupons", "/partner/coupons")}
               className={`flex w-full items-center justify-between rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
                 activeTab === "coupons"
-                  ? "bg-rose-50 text-[#E11D48]"
+                  ? "bg-rose-50 text-[#E4002B]"
                   : "text-zinc-700 hover:bg-zinc-100"
               }`}
             >
@@ -1840,7 +1840,7 @@ export function PartnerDashboard({
               }}
               className={`flex w-full items-center gap-2.5 rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
                 activeTab === "branding"
-                  ? "bg-rose-50 text-[#E11D48]"
+                  ? "bg-rose-50 text-[#E4002B]"
                   : "text-zinc-700 hover:bg-zinc-100"
               }`}
             >
@@ -1853,7 +1853,7 @@ export function PartnerDashboard({
               onClick={() => navigateTab("account", "/partner/account")}
               className={`flex w-full items-center gap-2.5 rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
                 activeTab === "account"
-                  ? "bg-rose-50 text-[#E11D48]"
+                  ? "bg-rose-50 text-[#E4002B]"
                   : "text-zinc-700 hover:bg-zinc-100"
               }`}
             >
@@ -1866,7 +1866,7 @@ export function PartnerDashboard({
               onClick={() => navigateTab("subscription", "/partner/subscription")}
               className={`flex w-full items-center gap-2.5 rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
                 activeTab === "subscription"
-                  ? "bg-rose-50 text-[#E11D48]"
+                  ? "bg-rose-50 text-[#E4002B]"
                   : "text-zinc-700 hover:bg-zinc-100"
               }`}
             >
@@ -1879,7 +1879,7 @@ export function PartnerDashboard({
               onClick={() => navigateTab("promotions", "/partner/promotions")}
               className={`flex w-full items-center gap-2.5 rounded-[5px] px-3.5 py-2.5 text-sm font-semibold transition ${
                 activeTab === "promotions"
-                  ? "bg-rose-50 text-[#E11D48]"
+                  ? "bg-rose-50 text-[#E4002B]"
                   : "text-zinc-700 hover:bg-zinc-100"
               }`}
             >
@@ -1918,10 +1918,10 @@ export function PartnerDashboard({
                   ?.scrollIntoView({ behavior: "smooth" });
               }, 120);
             }}
-            className="flex w-full items-center justify-between rounded-[5px] px-3.5 py-2 text-xs font-semibold text-zinc-600 transition hover:bg-rose-50 hover:text-[#E11D48]"
+            className="flex w-full items-center justify-between rounded-[5px] px-3.5 py-2 text-xs font-semibold text-zinc-600 transition hover:bg-rose-50 hover:text-[#E4002B]"
           >
             <span className="flex items-center gap-2.5">
-              <Trash2 className="h-3.5 w-3.5 text-[#E11D48]" />
+              <Trash2 className="h-3.5 w-3.5 text-[#E4002B]" />
               <span>Delete Restaurant</span>
             </span>
             {deletionRequest?.status === "pending" && (
@@ -1934,7 +1934,7 @@ export function PartnerDashboard({
           <button
             type="button"
             onClick={handleLogout}
-            className="flex w-full items-center gap-2.5 rounded-[5px] px-3.5 py-2.5 text-sm font-semibold text-[#E11D48] transition hover:bg-rose-50"
+            className="flex w-full items-center gap-2.5 rounded-[5px] px-3.5 py-2.5 text-sm font-semibold text-[#E4002B] transition hover:bg-rose-50"
           >
             <LogOut className="h-4 w-4" />
             <span>Log out</span>
@@ -1993,9 +1993,9 @@ export function PartnerDashboard({
                 type="button"
                 onClick={() => setActiveTab("branding")}
                 title="Edit restaurant opening & closing time"
-                className="hidden items-center gap-1.5 rounded-[5px] border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E11D48] xl:inline-flex"
+                className="hidden items-center gap-1.5 rounded-[5px] border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E4002B] xl:inline-flex"
               >
-                <Clock className="h-3.5 w-3.5 text-[#E11D48]" />
+                <Clock className="h-3.5 w-3.5 text-[#E4002B]" />
                 <span>{formatStoreHours(openingTime, closingTime)}</span>
               </button>
 
@@ -2035,7 +2035,7 @@ export function PartnerDashboard({
                     ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                     : enforceSchedule && isOpen
                     ? "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
-                    : "border-rose-200 bg-rose-50 text-[#E11D48] hover:bg-rose-100"
+                    : "border-rose-200 bg-rose-50 text-[#E4002B] hover:bg-rose-100"
                 }`}
               >
                 <span
@@ -2044,7 +2044,7 @@ export function PartnerDashboard({
                       ? "bg-emerald-500"
                       : enforceSchedule && isOpen
                       ? "bg-amber-500"
-                      : "bg-[#E11D48]"
+                      : "bg-[#E4002B]"
                   }`}
                 />
                 <span>
@@ -2080,7 +2080,7 @@ export function PartnerDashboard({
                   ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                   : enforceSchedule && isOpen
                   ? "border-amber-200 bg-amber-50 text-amber-800"
-                  : "border-rose-200 bg-rose-50 text-[#E11D48]"
+                  : "border-rose-200 bg-rose-50 text-[#E4002B]"
               }`}
             >
               <span
@@ -2089,7 +2089,7 @@ export function PartnerDashboard({
                     ? "bg-emerald-500"
                     : enforceSchedule && isOpen
                     ? "bg-amber-500"
-                    : "bg-[#E11D48]"
+                    : "bg-[#E4002B]"
                 }`}
               />
               <span>
@@ -2148,7 +2148,7 @@ export function PartnerDashboard({
                 <button
                   type="button"
                   onClick={() => setQuickStockOpen((p) => !p)}
-                  className="rounded-[5px] border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-bold text-zinc-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E11D48]"
+                  className="rounded-[5px] border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-bold text-zinc-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E4002B]"
                 >
                   {quickStockOpen ? "Close Stock Panel" : "Quick Stock Toggle"}
                 </button>
@@ -2160,7 +2160,7 @@ export function PartnerDashboard({
                     value={quickStockSearch}
                     onChange={(e) => setQuickStockSearch(e.target.value)}
                     placeholder="Filter dish name (e.g. Biryani, Pizza)..."
-                    className="mb-2.5 w-full rounded-[5px] border border-zinc-200 px-3 py-1.5 text-xs outline-none focus:border-[#E11D48]"
+                    className="mb-2.5 w-full rounded-[5px] border border-zinc-200 px-3 py-1.5 text-xs outline-none focus:border-[#E4002B]"
                   />
                   <div className="flex max-h-48 flex-wrap gap-1.5 overflow-y-auto">
                     {menuItems
@@ -2197,13 +2197,13 @@ export function PartnerDashboard({
             {/* Shift Window & Timings Info Banner */}
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-zinc-200 bg-white px-4 py-3">
               <div className="flex items-start gap-2.5">
-                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] bg-rose-50 text-[#E11D48]">
+                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] bg-rose-50 text-[#E4002B]">
                   <Clock className="h-4 w-4" />
                 </span>
                 <div>
                   <p className="text-xs font-bold text-zinc-900">
                     Store Timings:{" "}
-                    <span className="text-[#E11D48]">
+                    <span className="text-[#E4002B]">
                       {shiftInfo?.hoursLabel ??
                         formatStoreHours(openingTime, closingTime)}
                     </span>
@@ -2236,7 +2236,7 @@ export function PartnerDashboard({
                 <button
                   type="button"
                   onClick={() => setActiveTab("branding")}
-                  className="inline-flex items-center gap-1.5 rounded-[5px] border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E11D48]"
+                  className="inline-flex items-center gap-1.5 rounded-[5px] border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E4002B]"
                 >
                   <Clock className="h-3.5 w-3.5" />
                   <span>Set Timings</span>
@@ -2244,7 +2244,7 @@ export function PartnerDashboard({
                 <Link
                   href="/partner/history"
                   onClick={() => setActiveTab("history")}
-                  className="inline-flex items-center gap-1.5 rounded-[5px] border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E11D48]"
+                  className="inline-flex items-center gap-1.5 rounded-[5px] border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E4002B]"
                 >
                   <History className="h-3.5 w-3.5" />
                   <span>All Previous Orders ({totalHistoryCount})</span>
@@ -2269,7 +2269,7 @@ export function PartnerDashboard({
               </div>
               <div className="rounded-[5px] border border-zinc-200 bg-white p-4">
                 <p className="text-xs font-medium text-zinc-500">In Progress</p>
-                <p className="mt-1 text-2xl font-extrabold text-[#E11D48]">
+                <p className="mt-1 text-2xl font-extrabold text-[#E4002B]">
                   {activeCount}
                 </p>
               </div>
@@ -2292,7 +2292,7 @@ export function PartnerDashboard({
                       onClick={() => setStatusFilter(tab.id)}
                       className={`shrink-0 whitespace-nowrap rounded-[5px] px-3 py-1.5 text-xs font-semibold transition sm:px-3.5 ${
                         active
-                          ? "bg-[#E11D48] text-white"
+                          ? "bg-[#E4002B] text-white"
                           : "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100"
                       }`}
                     >
@@ -2371,7 +2371,7 @@ export function PartnerDashboard({
             <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {loadingOrders ? (
                 <div className="col-span-full flex justify-center py-12">
-                  <div className="h-9 w-9 animate-spin rounded-[5px] border-4 border-zinc-200 border-t-[#E11D48]" />
+                  <div className="h-9 w-9 animate-spin rounded-[5px] border-4 border-zinc-200 border-t-[#E4002B]" />
                 </div>
               ) : visibleOrders.length === 0 ? (
                 <div className="col-span-full rounded-[5px] border border-zinc-200 bg-white p-10 text-center">
@@ -2387,7 +2387,7 @@ export function PartnerDashboard({
                     <Link
                       href="/partner/history"
                       onClick={() => setActiveTab("history")}
-                      className="mt-3 inline-flex items-center gap-1.5 rounded-[5px] bg-rose-50 px-3.5 py-2 text-xs font-bold text-[#E11D48] transition hover:bg-rose-100"
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-[5px] bg-rose-50 px-3.5 py-2 text-xs font-bold text-[#E4002B] transition hover:bg-rose-100"
                     >
                       <History className="h-3.5 w-3.5" />
                       <span>Search {totalHistoryCount} Saved Previous Orders</span>
@@ -2483,7 +2483,7 @@ export function PartnerDashboard({
                               </button>
                             )}
                           </div>
-                          <span className="text-base font-extrabold text-[#E11D48]">
+                          <span className="text-base font-extrabold text-[#E4002B]">
                             Rs. {order.totalPkr.toLocaleString()}
                           </span>
                         </div>
@@ -2497,7 +2497,7 @@ export function PartnerDashboard({
                             <span>{order.customerPhone}</span>
                           </p>
                           <p className="flex items-start gap-1 text-zinc-600">
-                            <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-[#E11D48]" />
+                            <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-[#E4002B]" />
                             <span className="line-clamp-2">
                               {order.deliveryAddress}
                             </span>
@@ -2650,10 +2650,10 @@ export function PartnerDashboard({
                 </p>
               </div>
               <div className="rounded-[5px] border border-rose-200 bg-white p-4">
-                <p className="text-xs font-medium text-[#E11D48]">
+                <p className="text-xs font-medium text-[#E4002B]">
                   Total Sales
                 </p>
-                <p className="mt-1 text-2xl font-extrabold text-[#E11D48]">
+                <p className="mt-1 text-2xl font-extrabold text-[#E4002B]">
                   Rs. {historySummary.totalRevenuePkr.toLocaleString()}
                 </p>
               </div>
@@ -2691,7 +2691,7 @@ export function PartnerDashboard({
                     value={historyQuery}
                     onChange={(e) => setHistoryQuery(e.target.value)}
                     placeholder="Search Order Code (ZLM-...), Name, Phone, Address, Dish..."
-                    className="w-full rounded-[5px] border border-zinc-200 py-2 pr-3 pl-9 text-xs outline-none focus:border-[#E11D48] sm:text-sm"
+                    className="w-full rounded-[5px] border border-zinc-200 py-2 pr-3 pl-9 text-xs outline-none focus:border-[#E4002B] sm:text-sm"
                   />
                 </div>
 
@@ -2703,7 +2703,7 @@ export function PartnerDashboard({
                       setHistoryStatus(next);
                       void loadOrderHistory({ status: next });
                     }}
-                    className="w-full rounded-[5px] border border-zinc-200 bg-white px-2.5 py-2 text-xs font-medium text-zinc-700 outline-none focus:border-[#E11D48] sm:text-sm"
+                    className="w-full rounded-[5px] border border-zinc-200 bg-white px-2.5 py-2 text-xs font-medium text-zinc-700 outline-none focus:border-[#E4002B] sm:text-sm"
                   >
                     <option value="all">All Statuses</option>
                     <option value="pending">Pending</option>
@@ -2726,7 +2726,7 @@ export function PartnerDashboard({
                       setHistoryFrom(next);
                       void loadOrderHistory({ from: next });
                     }}
-                    className="w-full rounded-[5px] border border-zinc-200 py-2 pr-2 pl-8 text-xs outline-none focus:border-[#E11D48]"
+                    className="w-full rounded-[5px] border border-zinc-200 py-2 pr-2 pl-8 text-xs outline-none focus:border-[#E4002B]"
                   />
                 </div>
 
@@ -2741,7 +2741,7 @@ export function PartnerDashboard({
                       setHistoryTo(next);
                       void loadOrderHistory({ to: next });
                     }}
-                    className="w-full rounded-[5px] border border-zinc-200 py-2 pr-2 pl-8 text-xs outline-none focus:border-[#E11D48]"
+                    className="w-full rounded-[5px] border border-zinc-200 py-2 pr-2 pl-8 text-xs outline-none focus:border-[#E4002B]"
                   />
                 </div>
 
@@ -2749,7 +2749,7 @@ export function PartnerDashboard({
                   <button
                     type="submit"
                     disabled={historyLoading}
-                    className="w-full rounded-[5px] bg-[#E11D48] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                    className="w-full rounded-[5px] bg-[#E4002B] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#C20024] disabled:opacity-50"
                   >
                     Find
                   </button>
@@ -2844,7 +2844,7 @@ export function PartnerDashboard({
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {historyLoading ? (
                 <div className="col-span-full flex justify-center py-12">
-                  <div className="h-9 w-9 animate-spin rounded-[5px] border-4 border-zinc-200 border-t-[#E11D48]" />
+                  <div className="h-9 w-9 animate-spin rounded-[5px] border-4 border-zinc-200 border-t-[#E4002B]" />
                 </div>
               ) : historyOrders.length === 0 ? (
                 <div className="col-span-full rounded-[5px] border border-zinc-200 bg-white p-10 text-center text-sm text-zinc-500">
@@ -2948,7 +2948,7 @@ export function PartnerDashboard({
                               </button>
                             )}
                           </div>
-                          <span className="text-base font-extrabold text-[#E11D48]">
+                          <span className="text-base font-extrabold text-[#E4002B]">
                             Rs. {order.totalPkr.toLocaleString()}
                           </span>
                         </div>
@@ -2962,7 +2962,7 @@ export function PartnerDashboard({
                             <span>{order.customerPhone}</span>
                           </p>
                           <p className="flex items-start gap-1 text-zinc-600">
-                            <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-[#E11D48]" />
+                            <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-[#E4002B]" />
                             <span className="line-clamp-2">
                               {order.deliveryAddress}
                             </span>
@@ -3059,7 +3059,7 @@ export function PartnerDashboard({
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h2 className="flex items-center gap-2 text-base font-bold text-zinc-900">
-                    <Clock className="h-4 w-4 text-[#E11D48]" />
+                    <Clock className="h-4 w-4 text-[#E4002B]" />
                     <span>Restaurant Opening &amp; Closing Timings</span>
                   </h2>
                   <p className="mt-0.5 text-xs text-zinc-600">
@@ -3068,7 +3068,7 @@ export function PartnerDashboard({
                     (e.g. 11:00 AM – 1:00 AM overnight supported).
                   </p>
                 </div>
-                <span className="rounded-full bg-white px-3 py-1 text-xs font-extrabold text-[#E11D48] shadow-2xs">
+                <span className="rounded-full bg-white px-3 py-1 text-xs font-extrabold text-[#E4002B] shadow-2xs">
                   {formatStoreHours(openingTime, closingTime)}
                 </span>
               </div>
@@ -3087,7 +3087,7 @@ export function PartnerDashboard({
                     required
                     value={openingTime}
                     onChange={(e) => setOpeningTime(e.target.value)}
-                    className="mt-1 w-full rounded-[5px] border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-[#E11D48]"
+                    className="mt-1 w-full rounded-[5px] border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-[#E4002B]"
                   />
                 </div>
 
@@ -3104,7 +3104,7 @@ export function PartnerDashboard({
                     required
                     value={closingTime}
                     onChange={(e) => setClosingTime(e.target.value)}
-                    className="mt-1 w-full rounded-[5px] border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-[#E11D48]"
+                    className="mt-1 w-full rounded-[5px] border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-[#E4002B]"
                   />
                 </div>
               </div>
@@ -3118,7 +3118,7 @@ export function PartnerDashboard({
                     setEnforceSchedule(checked);
                     if (checked) setIsOpen(true);
                   }}
-                  className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-[#E11D48] focus:ring-[#E11D48]"
+                  className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-[#E4002B] focus:ring-[#E4002B]"
                 />
                 <span className="text-xs text-zinc-700">
                   <strong className="block text-zinc-900">
@@ -3132,7 +3132,7 @@ export function PartnerDashboard({
                       className={`mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                         liveEffectiveIsOpen
                           ? "bg-emerald-50 text-emerald-700"
-                          : "bg-rose-50 text-[#E11D48]"
+                          : "bg-rose-50 text-[#E4002B]"
                       }`}
                     >
                       <span>Now (PKT): {currentPktLabel}</span>
@@ -3183,7 +3183,7 @@ export function PartnerDashboard({
                 <span className="block text-xs font-semibold text-zinc-700">
                   Restaurant Logo (Square)
                 </span>
-                <label className="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-[5px] border-2 border-dashed border-zinc-300 bg-zinc-50 p-5 text-center transition hover:border-[#E11D48] hover:bg-rose-50/30">
+                <label className="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-[5px] border-2 border-dashed border-zinc-300 bg-zinc-50 p-5 text-center transition hover:border-[#E4002B] hover:bg-rose-50/30">
                   {logoUrl ? (
                     <Image
                       src={logoUrl}
@@ -3195,7 +3195,7 @@ export function PartnerDashboard({
                     />
                   ) : (
                     <>
-                      <UploadCloud className="h-7 w-7 text-[#E11D48]" />
+                      <UploadCloud className="h-7 w-7 text-[#E4002B]" />
                       <span className="mt-2 text-xs font-bold text-zinc-800">
                         Click to upload Logo
                       </span>
@@ -3227,7 +3227,7 @@ export function PartnerDashboard({
                 <span className="block text-xs font-semibold text-zinc-700">
                   Cover Banner (Wide)
                 </span>
-                <label className="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-[5px] border-2 border-dashed border-zinc-300 bg-zinc-50 p-5 text-center transition hover:border-[#E11D48] hover:bg-rose-50/30">
+                <label className="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-[5px] border-2 border-dashed border-zinc-300 bg-zinc-50 p-5 text-center transition hover:border-[#E4002B] hover:bg-rose-50/30">
                   {bannerUrl ? (
                     <Image
                       src={bannerUrl}
@@ -3239,7 +3239,7 @@ export function PartnerDashboard({
                     />
                   ) : (
                     <>
-                      <ImagePlus className="h-7 w-7 text-[#E11D48]" />
+                      <ImagePlus className="h-7 w-7 text-[#E4002B]" />
                       <span className="mt-2 text-xs font-bold text-zinc-800">
                         Click to upload Cover Banner
                       </span>
@@ -3284,7 +3284,7 @@ export function PartnerDashboard({
                     value={offerText}
                     onChange={(e) => setOfferText(e.target.value)}
                     placeholder="e.g. Free Delivery"
-                    className="w-full rounded-[5px] border border-zinc-200 py-2 pr-3 pl-9 text-sm outline-none focus:border-[#E11D48]"
+                    className="w-full rounded-[5px] border border-zinc-200 py-2 pr-3 pl-9 text-sm outline-none focus:border-[#E4002B]"
                   />
                 </div>
               </div>
@@ -3304,7 +3304,7 @@ export function PartnerDashboard({
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="03XXXXXXXXX"
-                  className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                  className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                 />
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-[5px] border border-emerald-200 bg-emerald-50/70 px-2.5 py-2">
                   <div className="min-w-0">
@@ -3378,7 +3378,7 @@ export function PartnerDashboard({
                   onChange={(e) =>
                     setDeliveryTimeMins(Number(e.target.value) || 30)
                   }
-                  className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                  className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                 />
               </div>
 
@@ -3398,7 +3398,7 @@ export function PartnerDashboard({
                   onChange={(e) =>
                     setDeliveryFeePkr(Math.max(0, Number(e.target.value) || 0))
                   }
-                  className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                  className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                 />
               </div>
 
@@ -3418,7 +3418,7 @@ export function PartnerDashboard({
                   onChange={(e) =>
                     setMinOrderPkr(Math.max(0, Number(e.target.value) || 0))
                   }
-                  className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                  className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                 />
               </div>
 
@@ -3439,7 +3439,7 @@ export function PartnerDashboard({
                     setFreeDeliveryMinPkr(Math.max(0, Number(e.target.value) || 0))
                   }
                   placeholder="e.g. 1500"
-                  className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                  className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                 />
                 <p className="mt-1 text-[11px] text-zinc-500">
                   Customers see a live progress bar at checkout when set.
@@ -3451,7 +3451,7 @@ export function PartnerDashboard({
             <div className="space-y-4 rounded-[5px] border border-zinc-200 bg-zinc-50/70 p-4">
               <div>
                 <h3 className="flex items-center gap-2 text-sm font-extrabold text-zinc-900">
-                  <Package className="h-4 w-4 text-[#E11D48]" />
+                  <Package className="h-4 w-4 text-[#E4002B]" />
                   <span>Delivery Modes, Packaging, KM Rates &amp; Busy Mode</span>
                 </h3>
                 <p className="mt-0.5 text-xs text-zinc-500">
@@ -3481,7 +3481,7 @@ export function PartnerDashboard({
                       }
                       setDeliveryEnabled(next);
                     }}
-                    className="h-4 w-4 accent-[#E11D48]"
+                    className="h-4 w-4 accent-[#E4002B]"
                   />
                 </label>
 
@@ -3505,7 +3505,7 @@ export function PartnerDashboard({
                       }
                       setPickupEnabled(next);
                     }}
-                    className="h-4 w-4 accent-[#E11D48]"
+                    className="h-4 w-4 accent-[#E4002B]"
                   />
                 </label>
 
@@ -3525,7 +3525,7 @@ export function PartnerDashboard({
                     onChange={(e) =>
                       setPackagingFeePkr(Math.max(0, Number(e.target.value) || 0))
                     }
-                    className="mt-1 w-full rounded border border-zinc-200 px-2.5 py-1 text-sm outline-none focus:border-[#E11D48]"
+                    className="mt-1 w-full rounded border border-zinc-200 px-2.5 py-1 text-sm outline-none focus:border-[#E4002B]"
                   />
                 </div>
               </div>
@@ -3545,7 +3545,7 @@ export function PartnerDashboard({
                     type="checkbox"
                     checked={distancePricingEnabled}
                     onChange={(e) => setDistancePricingEnabled(e.target.checked)}
-                    className="h-4 w-4 accent-[#E11D48]"
+                    className="h-4 w-4 accent-[#E4002B]"
                   />
                 </label>
 
@@ -3573,7 +3573,7 @@ export function PartnerDashboard({
                       onChange={(e) =>
                         setBaseDeliveryKm(Math.max(0, Number(e.target.value) || 0))
                       }
-                      className="mt-1 w-full rounded border border-zinc-200 px-2.5 py-1.5 text-sm outline-none focus:border-[#E11D48]"
+                      className="mt-1 w-full rounded border border-zinc-200 px-2.5 py-1.5 text-sm outline-none focus:border-[#E4002B]"
                     />
                   </div>
 
@@ -3593,7 +3593,7 @@ export function PartnerDashboard({
                       onChange={(e) =>
                         setPerKmFeePkr(Math.max(0, Number(e.target.value) || 0))
                       }
-                      className="mt-1 w-full rounded border border-zinc-200 px-2.5 py-1.5 text-sm outline-none focus:border-[#E11D48]"
+                      className="mt-1 w-full rounded border border-zinc-200 px-2.5 py-1.5 text-sm outline-none focus:border-[#E4002B]"
                     />
                   </div>
 
@@ -3614,7 +3614,7 @@ export function PartnerDashboard({
                       onChange={(e) =>
                         setMaxDeliveryKm(Math.max(0, Number(e.target.value) || 0))
                       }
-                      className="mt-1 w-full rounded border border-zinc-200 px-2.5 py-1.5 text-sm outline-none focus:border-[#E11D48]"
+                      className="mt-1 w-full rounded border border-zinc-200 px-2.5 py-1.5 text-sm outline-none focus:border-[#E4002B]"
                     />
                   </div>
                 </div>
@@ -3708,7 +3708,7 @@ export function PartnerDashboard({
                 value={fullAddress}
                 onChange={(e) => setFullAddress(e.target.value)}
                 placeholder="Click 'Fetch Live Location' or pin your restaurant on the map..."
-                className="w-full rounded-[5px] border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                className="w-full rounded-[5px] border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
               />
             </div>
 
@@ -3815,7 +3815,7 @@ export function PartnerDashboard({
             <button
               type="submit"
               disabled={savingProfile}
-              className="rounded-[5px] bg-[#E11D48] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+              className="rounded-[5px] bg-[#E4002B] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#C20024] disabled:opacity-50"
             >
               {savingProfile ? "Saving..." : "Save Branding, Location & Deals"}
             </button>
@@ -3827,7 +3827,7 @@ export function PartnerDashboard({
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-[#E11D48]">
+                  <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-[#E4002B]">
                     <Trash2 className="h-4 w-4" />
                     <span>Delete Restaurant</span>
                   </h3>
@@ -3847,7 +3847,7 @@ export function PartnerDashboard({
                       setDeleteError(null);
                       setDeleteNotice(null);
                     }}
-                    className="shrink-0 rounded-[5px] border border-rose-300 bg-white px-3.5 py-2 text-xs font-bold text-[#E11D48] transition hover:bg-[#E11D48] hover:text-white"
+                    className="shrink-0 rounded-[5px] border border-rose-300 bg-white px-3.5 py-2 text-xs font-bold text-[#E4002B] transition hover:bg-[#E4002B] hover:text-white"
                   >
                     Request Delete Restaurant
                   </button>
@@ -3905,7 +3905,7 @@ export function PartnerDashboard({
                       value={deleteReason}
                       onChange={(e) => setDeleteReason(e.target.value)}
                       placeholder="e.g. Permanently closed branch, moving to new location..."
-                      className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#E11D48]"
+                      className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#E4002B]"
                     />
                   </div>
 
@@ -3914,7 +3914,7 @@ export function PartnerDashboard({
                       type="checkbox"
                       checked={deleteConfirmed}
                       onChange={(e) => setDeleteConfirmed(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-[#E11D48] focus:ring-[#E11D48]"
+                      className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-[#E4002B] focus:ring-[#E4002B]"
                     />
                     <span>
                       I understand that once <strong>Super Admin approves</strong>{" "}
@@ -3928,7 +3928,7 @@ export function PartnerDashboard({
                       type="button"
                       disabled={submittingDelete || !deleteConfirmed}
                       onClick={(e) => void handleSubmitDeleteRequest(e)}
-                      className="rounded-[5px] bg-[#E11D48] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                      className="rounded-[5px] bg-[#E4002B] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#C20024] disabled:opacity-50"
                     >
                       {submittingDelete
                         ? "Sending Request..."
@@ -3976,10 +3976,10 @@ export function PartnerDashboard({
                 </p>
               </div>
               <div className="rounded-[5px] border border-rose-200 bg-white p-2.5 sm:p-4">
-                <p className="truncate text-[11px] font-medium text-[#E11D48] sm:text-xs">
+                <p className="truncate text-[11px] font-medium text-[#E4002B] sm:text-xs">
                   Custom
                 </p>
-                <p className="mt-1 text-xl font-extrabold text-[#E11D48] sm:text-2xl">
+                <p className="mt-1 text-xl font-extrabold text-[#E4002B] sm:text-2xl">
                   {customCategories.length}
                 </p>
               </div>
@@ -3999,7 +3999,7 @@ export function PartnerDashboard({
                 className="h-fit space-y-4 rounded-[5px] border border-zinc-200 bg-white p-5 shadow-2xs lg:col-span-5"
               >
                 <div className="flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-[5px] bg-rose-50 text-[#E11D48]">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-[5px] bg-rose-50 text-[#E4002B]">
                     <FolderPlus className="h-4 w-4" />
                   </span>
                   <div>
@@ -4028,7 +4028,7 @@ export function PartnerDashboard({
                     value={newCategoryName}
                     onChange={(e) => setNewCategoryName(e.target.value)}
                     placeholder="e.g. Shawarma & Rolls"
-                    className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                    className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                   />
                 </div>
 
@@ -4041,7 +4041,7 @@ export function PartnerDashboard({
                 <button
                   type="submit"
                   disabled={addingCategory}
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-[5px] bg-[#E11D48] py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-[5px] bg-[#E4002B] py-2.5 text-sm font-bold text-white transition hover:bg-[#C20024] disabled:opacity-50"
                 >
                   <Plus className="h-4 w-4" />
                   <span>{addingCategory ? "Adding..." : "Save Category"}</span>
@@ -4056,7 +4056,7 @@ export function PartnerDashboard({
                     </h3>
                     <Link
                       href="/partner/products"
-                      className="text-xs font-semibold text-[#E11D48] hover:underline"
+                      className="text-xs font-semibold text-[#E4002B] hover:underline"
                     >
                       + Add Product
                     </Link>
@@ -4115,7 +4115,7 @@ export function PartnerDashboard({
                         >
                           <span>{cat}</span>
                           {count > 0 && (
-                            <span className="rounded-full bg-rose-100 px-1.5 text-[10px] font-bold text-[#E11D48]">
+                            <span className="rounded-full bg-rose-100 px-1.5 text-[10px] font-bold text-[#E4002B]">
                               {count}
                             </span>
                           )}
@@ -4139,7 +4139,7 @@ export function PartnerDashboard({
                   onClick={() => setProductSubView("add")}
                   className={`inline-flex items-center gap-1.5 rounded-[5px] px-3.5 py-1.5 text-xs font-bold transition ${
                     productSubView === "add"
-                      ? "bg-[#E11D48] text-white"
+                      ? "bg-[#E4002B] text-white"
                       : "border border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100"
                   }`}
                 >
@@ -4151,7 +4151,7 @@ export function PartnerDashboard({
                   onClick={() => setProductSubView("list")}
                   className={`inline-flex items-center gap-1.5 rounded-[5px] px-3.5 py-1.5 text-xs font-bold transition ${
                     productSubView === "list"
-                      ? "bg-[#E11D48] text-white"
+                      ? "bg-[#E4002B] text-white"
                       : "border border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100"
                   }`}
                 >
@@ -4185,7 +4185,7 @@ export function PartnerDashboard({
                 {/* Left Column: Basic Product Fields */}
                 <div className="min-w-0 space-y-3.5 lg:col-span-6">
                   <div className="flex items-center gap-2 border-b border-zinc-100 pb-2.5">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-[5px] bg-rose-50 text-[#E11D48]">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-[5px] bg-rose-50 text-[#E4002B]">
                       <UtensilsCrossed className="h-4 w-4" />
                     </span>
                     <h2 className="text-sm font-bold text-zinc-900">
@@ -4209,7 +4209,7 @@ export function PartnerDashboard({
                       value={dishName}
                       onChange={(e) => setDishName(e.target.value)}
                       placeholder="e.g. Chicken Zinger Burger"
-                      className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                      className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                     />
                   </div>
 
@@ -4225,7 +4225,7 @@ export function PartnerDashboard({
                         id="dish-category"
                         value={dishCategory}
                         onChange={(e) => setDishCategory(e.target.value)}
-                        className="mt-1 w-full rounded-[5px] border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                        className="mt-1 w-full rounded-[5px] border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                       >
                         {availableCategories.map((cat) => (
                           <option key={cat} value={cat}>
@@ -4252,7 +4252,7 @@ export function PartnerDashboard({
                         value={dishPrice}
                         onChange={(e) => setDishPrice(e.target.value)}
                         placeholder="450"
-                        className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                        className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                       />
                     </div>
                   </div>
@@ -4273,7 +4273,7 @@ export function PartnerDashboard({
                         value={customCategory}
                         onChange={(e) => setCustomCategory(e.target.value)}
                         placeholder="e.g. Paratha Rolls"
-                        className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                        className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                       />
                     </div>
                   )}
@@ -4292,7 +4292,7 @@ export function PartnerDashboard({
                       value={dishDescription}
                       onChange={(e) => setDishDescription(e.target.value)}
                       placeholder="Crispy chicken fillet with cheese & signature sauce"
-                      className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                      className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                     />
                   </div>
 
@@ -4300,7 +4300,7 @@ export function PartnerDashboard({
                     <span className="block text-xs font-semibold text-zinc-700">
                       Dish Photo (Optional)
                     </span>
-                    <label className="mt-1 flex cursor-pointer items-center gap-3 rounded-[5px] border-2 border-dashed border-zinc-300 bg-zinc-50 p-2.5 transition hover:border-[#E11D48]">
+                    <label className="mt-1 flex cursor-pointer items-center gap-3 rounded-[5px] border-2 border-dashed border-zinc-300 bg-zinc-50 p-2.5 transition hover:border-[#E4002B]">
                       {dishImageUrl ? (
                         <Image
                           src={dishImageUrl}
@@ -4311,7 +4311,7 @@ export function PartnerDashboard({
                           className="h-12 w-12 shrink-0 rounded-[5px] object-cover"
                         />
                       ) : (
-                        <ImagePlus className="h-5 w-5 shrink-0 text-[#E11D48]" />
+                        <ImagePlus className="h-5 w-5 shrink-0 text-[#E4002B]" />
                       )}
                       <div className="min-w-0 flex-1 text-xs">
                         <p className="font-semibold text-zinc-800">
@@ -4376,7 +4376,7 @@ export function PartnerDashboard({
                     <button
                       type="submit"
                       disabled={addingDish}
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-[5px] bg-[#E11D48] py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-[5px] bg-[#E4002B] py-2.5 text-sm font-bold text-white transition hover:bg-[#C20024] disabled:opacity-50"
                     >
                       <Plus className="h-4 w-4" />
                       <span>{addingDish ? "Adding..." : "Add Product"}</span>
@@ -4393,12 +4393,12 @@ export function PartnerDashboard({
                   value={productSearch}
                   onChange={(e) => setProductSearch(e.target.value)}
                   placeholder="Search products..."
-                  className="min-w-0 flex-1 rounded-[5px] border border-zinc-200 px-3 py-1.5 text-xs outline-none focus:border-[#E11D48]"
+                  className="min-w-0 flex-1 rounded-[5px] border border-zinc-200 px-3 py-1.5 text-xs outline-none focus:border-[#E4002B]"
                 />
                 <select
                   value={productCategoryFilter}
                   onChange={(e) => setProductCategoryFilter(e.target.value)}
-                  className="rounded-[5px] border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 outline-none focus:border-[#E11D48]"
+                  className="rounded-[5px] border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 outline-none focus:border-[#E4002B]"
                 >
                   <option value="all">All Categories</option>
                   {availableCategories.map((cat) => (
@@ -4441,7 +4441,7 @@ export function PartnerDashboard({
                     <form
                       key={item.id}
                       onSubmit={handleSaveEdit}
-                      className="space-y-3 rounded-[5px] border-2 border-[#E11D48]/40 bg-white p-4 shadow-xs"
+                      className="space-y-3 rounded-[5px] border-2 border-[#E4002B]/40 bg-white p-4 shadow-xs"
                     >
                       <div className="grid gap-3 sm:grid-cols-3">
                         <input
@@ -4452,7 +4452,7 @@ export function PartnerDashboard({
                           value={editName}
                           onChange={(e) => setEditName(e.target.value)}
                           placeholder="Dish name"
-                          className="rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48] sm:col-span-2"
+                          className="rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B] sm:col-span-2"
                         />
                         <input
                           type="number"
@@ -4462,7 +4462,7 @@ export function PartnerDashboard({
                           value={editPrice}
                           onChange={(e) => setEditPrice(e.target.value)}
                           placeholder="Price (Rs.)"
-                          className="rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                          className="rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                         />
                       </div>
 
@@ -4475,10 +4475,10 @@ export function PartnerDashboard({
                           value={editCategory}
                           onChange={(e) => setEditCategory(e.target.value)}
                           placeholder="Category"
-                          className="rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                          className="rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                         />
-                        <label className="flex cursor-pointer items-center gap-2 rounded-[5px] border border-dashed border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:border-[#E11D48]">
-                          <ImagePlus className="h-4 w-4 text-[#E11D48]" />
+                        <label className="flex cursor-pointer items-center gap-2 rounded-[5px] border border-dashed border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:border-[#E4002B]">
+                          <ImagePlus className="h-4 w-4 text-[#E4002B]" />
                           <span>
                             {editImageUrl ? "Change Photo" : "Upload Photo"}
                           </span>
@@ -4510,7 +4510,7 @@ export function PartnerDashboard({
                         value={editDescription}
                         onChange={(e) => setEditDescription(e.target.value)}
                         placeholder="Description (optional)"
-                        className="w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                        className="w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                       />
 
                       <ProductVariantsEditor
@@ -4523,7 +4523,7 @@ export function PartnerDashboard({
                         <button
                           type="submit"
                           disabled={savingEdit}
-                          className="rounded-[5px] bg-[#E11D48] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#BE123C] disabled:opacity-50"
+                          className="rounded-[5px] bg-[#E4002B] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#C20024] disabled:opacity-50"
                         >
                           {savingEdit ? "Saving..." : "Save Changes"}
                         </button>
@@ -4553,7 +4553,7 @@ export function PartnerDashboard({
                           />
                         )}
                         <div className="min-w-0 flex-1">
-                          <span className="text-[11px] font-bold uppercase tracking-wide text-[#E11D48]">
+                          <span className="text-[11px] font-bold uppercase tracking-wide text-[#E4002B]">
                             {item.category}
                           </span>
                           <h3 className="truncate text-sm font-bold text-zinc-900 sm:text-base">
@@ -4620,7 +4620,7 @@ export function PartnerDashboard({
                   onClick={() => setDealSubView("add")}
                   className={`inline-flex items-center gap-1.5 rounded-[5px] px-3.5 py-1.5 text-xs font-bold transition ${
                     dealSubView === "add"
-                      ? "bg-[#E11D48] text-white"
+                      ? "bg-[#E4002B] text-white"
                       : "border border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100"
                   }`}
                 >
@@ -4632,7 +4632,7 @@ export function PartnerDashboard({
                   onClick={() => setDealSubView("list")}
                   className={`inline-flex items-center gap-1.5 rounded-[5px] px-3.5 py-1.5 text-xs font-bold transition ${
                     dealSubView === "list"
-                      ? "bg-[#E11D48] text-white"
+                      ? "bg-[#E4002B] text-white"
                       : "border border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100"
                   }`}
                 >
@@ -4666,7 +4666,7 @@ export function PartnerDashboard({
                 {/* Left Column: Deal / Meal Details */}
                 <div className="min-w-0 space-y-3.5 lg:col-span-6">
                   <div className="flex items-center gap-2 border-b border-zinc-100 pb-2.5">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-[5px] bg-rose-50 text-[#E11D48]">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-[5px] bg-rose-50 text-[#E4002B]">
                       <Layers className="h-4 w-4" />
                     </span>
                     <h2 className="text-sm font-bold text-zinc-900">
@@ -4690,7 +4690,7 @@ export function PartnerDashboard({
                       value={dealName}
                       onChange={(e) => setDealName(e.target.value)}
                       placeholder="e.g. Family Zinger Deal (4 Burgers + 1.5L Drink)"
-                      className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                      className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                     />
                   </div>
 
@@ -4710,7 +4710,7 @@ export function PartnerDashboard({
                         value={dealCategory}
                         onChange={(e) => setDealCategory(e.target.value)}
                         placeholder="Deals"
-                        className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                        className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                       />
                     </div>
 
@@ -4730,7 +4730,7 @@ export function PartnerDashboard({
                         value={dealPrice}
                         onChange={(e) => setDealPrice(e.target.value)}
                         placeholder="1450"
-                        className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                        className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                       />
                     </div>
                   </div>
@@ -4749,7 +4749,7 @@ export function PartnerDashboard({
                       value={dealDescription}
                       onChange={(e) => setDealDescription(e.target.value)}
                       placeholder="2 Zinger Burgers, Large Fries, 2 Garlic Mayo & 1.5L Drink"
-                      className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                      className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                     />
                   </div>
 
@@ -4757,7 +4757,7 @@ export function PartnerDashboard({
                     <span className="block text-xs font-semibold text-zinc-700">
                       Deal Photo (Optional)
                     </span>
-                    <label className="mt-1 flex cursor-pointer items-center gap-3 rounded-[5px] border-2 border-dashed border-zinc-300 bg-zinc-50 p-2.5 transition hover:border-[#E11D48]">
+                    <label className="mt-1 flex cursor-pointer items-center gap-3 rounded-[5px] border-2 border-dashed border-zinc-300 bg-zinc-50 p-2.5 transition hover:border-[#E4002B]">
                       {dealImageUrl ? (
                         <Image
                           src={dealImageUrl}
@@ -4768,7 +4768,7 @@ export function PartnerDashboard({
                           className="h-12 w-12 shrink-0 rounded-[5px] object-cover"
                         />
                       ) : (
-                        <ImagePlus className="h-5 w-5 shrink-0 text-[#E11D48]" />
+                        <ImagePlus className="h-5 w-5 shrink-0 text-[#E4002B]" />
                       )}
                       <div className="min-w-0 flex-1 text-xs">
                         <p className="font-semibold text-zinc-800">
@@ -4833,7 +4833,7 @@ export function PartnerDashboard({
                     <button
                       type="submit"
                       disabled={addingDeal}
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-[5px] bg-[#E11D48] py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-[5px] bg-[#E4002B] py-2.5 text-sm font-bold text-white transition hover:bg-[#C20024] disabled:opacity-50"
                     >
                       <Plus className="h-4 w-4" />
                       <span>{addingDeal ? "Creating..." : "Publish Deal"}</span>
@@ -4958,7 +4958,7 @@ export function PartnerDashboard({
                       onClick={() => setCatalogTypeFilter(t.id)}
                       className={`rounded-[5px] px-3 py-1.5 text-xs font-bold transition ${
                         catalogTypeFilter === t.id
-                          ? "bg-[#E11D48] text-white"
+                          ? "bg-[#E4002B] text-white"
                           : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
                       }`}
                     >
@@ -4997,7 +4997,7 @@ export function PartnerDashboard({
                   </Link>
                   <Link
                     href="/partner/deals"
-                    className="rounded-[5px] bg-[#E11D48] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#BE123C]"
+                    className="rounded-[5px] bg-[#E4002B] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#C20024]"
                   >
                     + Deal
                   </Link>
@@ -5010,12 +5010,12 @@ export function PartnerDashboard({
                   value={productSearch}
                   onChange={(e) => setProductSearch(e.target.value)}
                   placeholder="Search products or deals..."
-                  className="min-w-0 flex-1 rounded-[5px] border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#E11D48]"
+                  className="min-w-0 flex-1 rounded-[5px] border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#E4002B]"
                 />
                 <select
                   value={productCategoryFilter}
                   onChange={(e) => setProductCategoryFilter(e.target.value)}
-                  className="rounded-[5px] border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-700 outline-none focus:border-[#E11D48] sm:w-48"
+                  className="rounded-[5px] border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-700 outline-none focus:border-[#E4002B] sm:w-48"
                 >
                   <option value="all">All Categories</option>
                   {availableCategories.map((cat) => (
@@ -5052,7 +5052,7 @@ export function PartnerDashboard({
                     <form
                       key={`edit-${item.id}`}
                       onSubmit={handleSaveEdit}
-                      className="space-y-3 rounded-[5px] border-2 border-[#E11D48]/50 bg-white p-4 shadow-xs sm:col-span-2 lg:col-span-3"
+                      className="space-y-3 rounded-[5px] border-2 border-[#E4002B]/50 bg-white p-4 shadow-xs sm:col-span-2 lg:col-span-3"
                     >
                       <div className="grid gap-3 sm:grid-cols-3">
                         <input
@@ -5063,7 +5063,7 @@ export function PartnerDashboard({
                           value={editName}
                           onChange={(e) => setEditName(e.target.value)}
                           placeholder="Name"
-                          className="rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48] sm:col-span-2"
+                          className="rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B] sm:col-span-2"
                         />
                         <input
                           type="number"
@@ -5073,7 +5073,7 @@ export function PartnerDashboard({
                           value={editPrice}
                           onChange={(e) => setEditPrice(e.target.value)}
                           placeholder="Price (Rs.)"
-                          className="rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                          className="rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                         />
                       </div>
                       <div className="grid gap-3 sm:grid-cols-2">
@@ -5084,7 +5084,7 @@ export function PartnerDashboard({
                           value={editCategory}
                           onChange={(e) => setEditCategory(e.target.value)}
                           placeholder="Category"
-                          className="rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                          className="rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                         />
                         <input
                           type="text"
@@ -5092,7 +5092,7 @@ export function PartnerDashboard({
                           value={editDescription}
                           onChange={(e) => setEditDescription(e.target.value)}
                           placeholder="Description (optional)"
-                          className="rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                          className="rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                         />
                       </div>
                       <ProductVariantsEditor
@@ -5104,7 +5104,7 @@ export function PartnerDashboard({
                         <button
                           type="submit"
                           disabled={savingEdit}
-                          className="rounded-[5px] bg-[#E11D48] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#BE123C] disabled:opacity-50"
+                          className="rounded-[5px] bg-[#E4002B] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#C20024] disabled:opacity-50"
                         >
                           {savingEdit ? "Saving..." : "Save Changes"}
                         </button>
@@ -5127,7 +5127,7 @@ export function PartnerDashboard({
                       <div>
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[11px] font-bold uppercase tracking-wide text-[#E11D48]">
+                            <span className="text-[11px] font-bold uppercase tracking-wide text-[#E4002B]">
                               {item.category}
                             </span>
                             {item.isDeal && (
@@ -5166,7 +5166,7 @@ export function PartnerDashboard({
                             <h3 className="truncate text-sm font-bold text-zinc-900">
                               {item.name}
                             </h3>
-                            <p className="mt-0.5 text-base font-extrabold text-[#E11D48]">
+                            <p className="mt-0.5 text-base font-extrabold text-[#E4002B]">
                               Rs. {item.pricePkr.toLocaleString()}
                             </p>
                           </div>
@@ -5253,7 +5253,7 @@ export function PartnerDashboard({
                 className="h-fit space-y-4 rounded-[5px] border border-zinc-200 bg-white p-5 shadow-2xs lg:col-span-5"
               >
                 <div className="flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-[5px] bg-rose-50 text-[#E11D48]">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-[5px] bg-rose-50 text-[#E4002B]">
                     <Tag className="h-4 w-4" />
                   </span>
                   <div>
@@ -5284,7 +5284,7 @@ export function PartnerDashboard({
                       setCouponCode(e.target.value.toUpperCase())
                     }
                     placeholder="e.g. SOHAWA10"
-                    className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm font-bold uppercase outline-none focus:border-[#E11D48]"
+                    className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm font-bold uppercase outline-none focus:border-[#E4002B]"
                   />
                 </div>
 
@@ -5304,7 +5304,7 @@ export function PartnerDashboard({
                           e.target.value === "percent" ? "percent" : "flat"
                         )
                       }
-                      className="mt-1 w-full rounded-[5px] border border-zinc-200 bg-white px-2.5 py-2 text-sm outline-none focus:border-[#E11D48]"
+                      className="mt-1 w-full rounded-[5px] border border-zinc-200 bg-white px-2.5 py-2 text-sm outline-none focus:border-[#E4002B]"
                     >
                       <option value="flat">Flat (Rs.)</option>
                       <option value="percent">Percent (%)</option>
@@ -5326,7 +5326,7 @@ export function PartnerDashboard({
                       value={couponValue}
                       onChange={(e) => setCouponValue(e.target.value)}
                       placeholder={couponType === "percent" ? "10" : "100"}
-                      className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                      className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                     />
                   </div>
                   <div>
@@ -5344,7 +5344,7 @@ export function PartnerDashboard({
                       value={couponMinOrder}
                       onChange={(e) => setCouponMinOrder(e.target.value)}
                       placeholder="500"
-                      className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                      className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                     />
                   </div>
                 </div>
@@ -5358,7 +5358,7 @@ export function PartnerDashboard({
                 <button
                   type="submit"
                   disabled={addingCoupon}
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-[5px] bg-[#E11D48] py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-[5px] bg-[#E4002B] py-2.5 text-sm font-bold text-white transition hover:bg-[#C20024] disabled:opacity-50"
                 >
                   <Plus className="h-4 w-4" />
                   <span>{addingCoupon ? "Saving..." : "Publish Coupon"}</span>
@@ -5378,7 +5378,7 @@ export function PartnerDashboard({
                     >
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="rounded-[5px] bg-rose-50 px-2.5 py-1 text-xs font-extrabold tracking-wide text-[#E11D48]">
+                          <span className="rounded-[5px] bg-rose-50 px-2.5 py-1 text-xs font-extrabold tracking-wide text-[#E4002B]">
                             {cp.code}
                           </span>
                           <span className="text-sm font-bold text-zinc-900">
@@ -5446,7 +5446,7 @@ export function PartnerDashboard({
                   <p className="text-xs font-semibold text-zinc-600">
                     Standard Plan
                   </p>
-                  <p className="text-2xl font-extrabold text-[#E11D48]">
+                  <p className="text-2xl font-extrabold text-[#E4002B]">
                     Rs. 1,500
                     <span className="text-xs font-semibold text-zinc-500">
                       /mo
@@ -5525,12 +5525,12 @@ export function PartnerDashboard({
                   value={subTxId}
                   onChange={(e) => setSubTxId(e.target.value)}
                   placeholder="Enter Easypaisa / JazzCash Transaction ID"
-                  className="flex-1 rounded-[5px] border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#E11D48]"
+                  className="flex-1 rounded-[5px] border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#E4002B]"
                 />
                 <button
                   type="submit"
                   disabled={subSubmitting}
-                  className="shrink-0 rounded-[5px] bg-[#E11D48] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                  className="shrink-0 rounded-[5px] bg-[#E4002B] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#C20024] disabled:opacity-50"
                 >
                   {subSubmitting ? "Submitting..." : "Verify Payment"}
                 </button>
@@ -5575,7 +5575,7 @@ export function PartnerDashboard({
         {activeTab === "promotions" && (
           <div className="mx-auto max-w-4xl space-y-6">
             <div className="rounded-[5px] border border-rose-200 bg-gradient-to-r from-[#FFF5F8] via-white to-[#FFF0F5] p-6">
-              <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-rose-100 px-3 py-1 text-xs font-bold text-[#E11D48]">
+              <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-rose-100 px-3 py-1 text-xs font-bold text-[#E4002B]">
                 <Sparkles className="h-3.5 w-3.5" />
                 Location-Based Sponsor Ads
               </span>
@@ -5597,12 +5597,12 @@ export function PartnerDashboard({
                 onClick={() => setPromoPackage("6days")}
                 className={`rounded-[5px] border p-5 text-left transition ${
                   promoPackage === "6days"
-                    ? "border-[#E11D48] bg-white ring-2 ring-[#E11D48]/20"
+                    ? "border-[#E4002B] bg-white ring-2 ring-[#E4002B]/20"
                     : "border-zinc-200 bg-white hover:border-zinc-300"
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="rounded-[5px] bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-[#E11D48]">
+                  <span className="rounded-[5px] bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-[#E4002B]">
                     Most Popular
                   </span>
                   <span className="text-xs font-semibold text-zinc-500">
@@ -5623,7 +5623,7 @@ export function PartnerDashboard({
                 onClick={() => setPromoPackage("3days")}
                 className={`rounded-[5px] border p-5 text-left transition ${
                   promoPackage === "3days"
-                    ? "border-[#E11D48] bg-white ring-2 ring-[#E11D48]/20"
+                    ? "border-[#E4002B] bg-white ring-2 ring-[#E4002B]/20"
                     : "border-zinc-200 bg-white hover:border-zinc-300"
                 }`}
               >
@@ -5700,12 +5700,12 @@ export function PartnerDashboard({
                   value={promoTxId}
                   onChange={(e) => setPromoTxId(e.target.value)}
                   placeholder="Enter Easypaisa / JazzCash Transaction ID"
-                  className="flex-1 rounded-[5px] border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#E11D48]"
+                  className="flex-1 rounded-[5px] border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#E4002B]"
                 />
                 <button
                   type="submit"
                   disabled={promoSubmitting}
-                  className="shrink-0 rounded-[5px] bg-[#E11D48] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                  className="shrink-0 rounded-[5px] bg-[#E4002B] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#C20024] disabled:opacity-50"
                 >
                   {promoSubmitting ? "Submitting..." : "Request Sponsor Ad"}
                 </button>
@@ -5829,7 +5829,7 @@ export function PartnerDashboard({
                     onClick={() => setCancelReason(preset)}
                     className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
                       active
-                        ? "border-[#E11D48] bg-rose-50 text-[#E11D48]"
+                        ? "border-[#E4002B] bg-rose-50 text-[#E4002B]"
                         : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-rose-200"
                     }`}
                   >
@@ -5854,7 +5854,7 @@ export function PartnerDashboard({
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
                 placeholder="e.g. Chicken Biryani is finished right now..."
-                className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
               />
             </div>
 
@@ -5869,7 +5869,7 @@ export function PartnerDashboard({
               <button
                 type="submit"
                 disabled={submittingCancel || !cancelReason.trim()}
-                className="rounded-xl bg-[#E11D48] px-4 py-2 text-xs font-bold text-white hover:bg-[#BE123C] disabled:opacity-50"
+                className="rounded-xl bg-[#E4002B] px-4 py-2 text-xs font-bold text-white hover:bg-[#C20024] disabled:opacity-50"
               >
                 {submittingCancel ? "Cancelling..." : "Confirm Cancel"}
               </button>
@@ -5899,14 +5899,14 @@ export function PartnerDashboard({
           onClick={() => navigateTab("orders", "/partner")}
           className={`relative flex flex-col items-center justify-center gap-0.5 rounded-[5px] py-1 text-[10px] font-bold transition ${
             activeTab === "orders"
-              ? "text-[#E11D48]"
+              ? "text-[#E4002B]"
               : "text-zinc-500 hover:text-zinc-900"
           }`}
         >
           <ClipboardList className="h-4 w-4" />
           <span>Orders</span>
           {pendingCount > 0 && (
-            <span className="absolute top-0.5 right-2.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#E11D48] px-1 text-[9px] font-extrabold text-white">
+            <span className="absolute top-0.5 right-2.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#E4002B] px-1 text-[9px] font-extrabold text-white">
               {pendingCount}
             </span>
           )}
@@ -5919,7 +5919,7 @@ export function PartnerDashboard({
             activeTab === "catalog" ||
             activeTab === "products" ||
             activeTab === "deals"
-              ? "text-[#E11D48]"
+              ? "text-[#E4002B]"
               : "text-zinc-500 hover:text-zinc-900"
           }`}
         >
@@ -5932,7 +5932,7 @@ export function PartnerDashboard({
           onClick={() => navigateTab("reviews", "/partner/reviews")}
           className={`flex flex-col items-center justify-center gap-0.5 rounded-[5px] py-1 text-[10px] font-bold transition ${
             activeTab === "reviews"
-              ? "text-[#E11D48]"
+              ? "text-[#E4002B]"
               : "text-zinc-500 hover:text-zinc-900"
           }`}
         >
@@ -5948,7 +5948,7 @@ export function PartnerDashboard({
           }}
           className={`flex flex-col items-center justify-center gap-0.5 rounded-[5px] py-1 text-[10px] font-bold transition ${
             activeTab === "branding"
-              ? "text-[#E11D48]"
+              ? "text-[#E4002B]"
               : "text-zinc-500 hover:text-zinc-900"
           }`}
         >

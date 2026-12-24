@@ -95,15 +95,15 @@ export function openPrintableTaxReport(record: TaxDeclarationSummary) {
     * { box-sizing: border-box; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #18181b; margin: 0; padding: 28px; background: #fff; }
     .sheet { max-width: 760px; margin: 0 auto; border: 1.5px solid #e4e4e7; border-radius: 14px; padding: 28px 32px; }
-    .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 2px solid #e11d48; padding-bottom: 16px; }
-    .brand { font-size: 22px; font-weight: 900; color: #e11d48; letter-spacing: -0.02em; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 2px solid #E4002B; padding-bottom: 16px; }
+    .brand { font-size: 22px; font-weight: 900; color: #E4002B; letter-spacing: -0.02em; }
     .subtitle { font-size: 12px; color: #52525b; margin-top: 2px; }
     .badge { display: inline-block; padding: 5px 12px; border-radius: 999px; font-size: 11px; font-weight: 800; text-transform: uppercase; background: ${record.accepted ? "#dcfce7" : "#fef3c7"}; color: ${record.accepted ? "#166534" : "#92400e"}; }
     h1 { font-size: 18px; margin: 18px 0 6px; font-weight: 800; }
     .meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; background: #fafafa; border: 1px solid #e4e4e7; border-radius: 10px; padding: 14px 16px; margin: 14px 0 18px; font-size: 12px; }
     .meta div span { display: block; font-size: 10px; text-transform: uppercase; color: #71717a; font-weight: 700; }
     .meta div strong { font-size: 13px; color: #18181b; }
-    .clause { margin-bottom: 12px; padding: 10px 12px; border-left: 3px solid #e11d48; background: #fff9fa; border-radius: 6px; }
+    .clause { margin-bottom: 12px; padding: 10px 12px; border-left: 3px solid #E4002B; background: #fff9fa; border-radius: 6px; }
     .clause h3 { margin: 0 0 4px; font-size: 13px; font-weight: 800; color: #18181b; }
     .clause p { margin: 0; font-size: 11.5px; line-height: 1.5; color: #3f3f46; }
     .clause p.ur { margin-top: 4px; color: #52525b; font-style: italic; }
@@ -235,11 +235,11 @@ export function PartnerTaxAgreementModal({
         {/* Header */}
         <div className="shrink-0 border-b border-rose-100 bg-rose-50/70 px-4 py-3.5 sm:px-6 sm:py-4">
           <div className="flex items-start gap-3">
-            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E11D48] text-white shadow-xs">
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E4002B] text-white shadow-xs">
               <ShieldAlert className="h-5 w-5" />
             </span>
             <div className="min-w-0">
-              <span className="inline-flex items-center rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-[#E11D48] uppercase">
+              <span className="inline-flex items-center rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-[#E4002B] uppercase">
                 Mandatory Owner Tax Compliance • v1.0
               </span>
               <h2
@@ -327,7 +327,7 @@ export function PartnerTaxAgreementModal({
                   value={ownerName}
                   onChange={(e) => setOwnerName(e.target.value)}
                   placeholder="e.g. Muhammad Anees Zafar"
-                  className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                  className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                 />
               </div>
 
@@ -345,7 +345,7 @@ export function PartnerTaxAgreementModal({
                   value={cnicOrNtn}
                   onChange={(e) => setCnicOrNtn(e.target.value)}
                   placeholder="e.g. 37303-1234567-1"
-                  className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                  className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                 />
               </div>
 
@@ -354,7 +354,7 @@ export function PartnerTaxAgreementModal({
                   type="checkbox"
                   checked={confirmed}
                   onChange={(e) => setConfirmed(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-zinc-400 text-[#E11D48] focus:ring-[#E11D48]"
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-zinc-400 text-[#E4002B] focus:ring-[#E4002B]"
                 />
                 <span className="text-xs leading-relaxed font-semibold text-zinc-800">
                   I confirm that I am the authorized owner/representative of{" "}
@@ -381,7 +381,7 @@ export function PartnerTaxAgreementModal({
             <button
               type="submit"
               disabled={submitting || !confirmed || ownerName.trim().length < 3}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#E11D48] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#BE123C] disabled:opacity-50"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#E4002B] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#C20024] disabled:opacity-50"
             >
               {submitting ? (
                 <>
@@ -566,7 +566,7 @@ export function TaxComplianceReportModal({
           <button
             type="button"
             onClick={() => openPrintableTaxReport(record)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#E11D48] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#BE123C]"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#E4002B] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#C20024]"
           >
             <Printer className="h-3.5 w-3.5" />
             <span>Print / Save PDF Report</span>

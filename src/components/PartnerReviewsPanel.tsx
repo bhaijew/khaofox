@@ -136,7 +136,7 @@ export function PartnerReviewsPanel({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs">
         <div>
           <h2 className="flex items-center gap-2 text-lg font-extrabold text-zinc-900">
-            <MessageSquareReply className="h-5 w-5 text-[#E11D48]" />
+            <MessageSquareReply className="h-5 w-5 text-[#E4002B]" />
             Customer Reviews &amp; Replies
           </h2>
           <p className="mt-0.5 text-xs text-zinc-500">
@@ -171,7 +171,7 @@ export function PartnerReviewsPanel({
           <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-zinc-400 sm:text-[11px]">
             Needs Reply
           </p>
-          <p className="mt-1 text-lg font-black text-[#E11D48] sm:text-2xl">
+          <p className="mt-1 text-lg font-black text-[#E4002B] sm:text-2xl">
             {unrepliedCount}
           </p>
         </div>
@@ -200,7 +200,7 @@ export function PartnerReviewsPanel({
             onClick={() => setFilter(tab.key)}
             className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
               filter === tab.key
-                ? "bg-[#E11D48] text-white shadow-xs"
+                ? "bg-[#E4002B] text-white shadow-xs"
                 : "border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50"
             }`}
           >
@@ -217,7 +217,7 @@ export function PartnerReviewsPanel({
 
       {loading ? (
         <div className="flex items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-white p-10 text-sm text-zinc-500">
-          <Loader2 className="h-4 w-4 animate-spin text-[#E11D48]" />
+          <Loader2 className="h-4 w-4 animate-spin text-[#E4002B]" />
           Loading customer reviews...
         </div>
       ) : visibleReviews.length === 0 ? (
@@ -278,7 +278,7 @@ export function PartnerReviewsPanel({
                         setEditingId(rv.id);
                         setDraftReply(rv.partnerReply ?? "");
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-bold text-zinc-700 hover:border-rose-200 hover:bg-rose-50 hover:text-[#E11D48]"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-bold text-zinc-700 hover:border-rose-200 hover:bg-rose-50 hover:text-[#E4002B]"
                     >
                       <MessageSquareReply className="h-3.5 w-3.5" />
                       {rv.partnerReply ? "Edit Reply" : "Reply"}
@@ -299,7 +299,7 @@ export function PartnerReviewsPanel({
                 {rv.partnerReply && !isEditing && (
                   <div className="mt-3 rounded-xl border border-rose-100 bg-rose-50/70 p-3">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-[11px] font-extrabold text-[#E11D48]">
+                      <p className="text-[11px] font-extrabold text-[#E4002B]">
                         Your Official Reply
                       </p>
                       {rv.partnerRepliedAt && (
@@ -349,7 +349,7 @@ export function PartnerReviewsPanel({
                       value={draftReply}
                       onChange={(e) => setDraftReply(e.target.value)}
                       placeholder="Thank you so much for your order! We look forward to serving you again..."
-                      className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 outline-none focus:border-[#E11D48]"
+                      className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 outline-none focus:border-[#E4002B]"
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[10px] text-zinc-400">
@@ -382,7 +382,7 @@ export function PartnerReviewsPanel({
                           type="button"
                           disabled={isSaving || draftReply.trim().length === 0}
                           onClick={() => void saveReply(rv.id, draftReply.trim())}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#E11D48] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#BE123C] disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#E4002B] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#C20024] disabled:opacity-50"
                         >
                           {isSaving ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />

@@ -17,7 +17,7 @@ export default function ContactPage() {
     >
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-zinc-200 bg-white p-5">
-          <MessageCircle className="h-6 w-6 text-[#E11D48]" />
+          <MessageCircle className="h-6 w-6 text-[#E4002B]" />
           <h2 className="mt-3 text-sm font-bold text-zinc-900">
             WhatsApp Support
           </h2>
@@ -30,7 +30,7 @@ export default function ContactPage() {
         </div>
 
         <div className="rounded-2xl border border-zinc-200 bg-white p-5">
-          <Mail className="h-6 w-6 text-[#E11D48]" />
+          <Mail className="h-6 w-6 text-[#E4002B]" />
           <h2 className="mt-3 text-sm font-bold text-zinc-900">Email</h2>
           <p className="mt-1 text-xs text-zinc-600">
             Partner inquiries, feedback &amp; account support.
@@ -41,7 +41,7 @@ export default function ContactPage() {
         </div>
 
         <div className="rounded-2xl border border-zinc-200 bg-white p-5">
-          <MapPin className="h-6 w-6 text-[#E11D48]" />
+          <MapPin className="h-6 w-6 text-[#E4002B]" />
           <h2 className="mt-3 text-sm font-bold text-zinc-900">Service Areas</h2>
           <p className="mt-1 text-xs text-zinc-600">
             Currently serving local neighborhoods in:

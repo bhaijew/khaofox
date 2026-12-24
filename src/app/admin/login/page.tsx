@@ -63,7 +63,7 @@ export default function SuperAdminLoginPage() {
 
       <main className="mx-auto flex max-w-md flex-col justify-center px-3 py-8 sm:px-4 sm:py-16">
         <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-8">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-[#E11D48]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-[#E4002B]">
             <ShieldCheck className="h-3.5 w-3.5" />
             Khaofox Super Admin
           </span>
@@ -91,7 +91,7 @@ export default function SuperAdminLoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="admin@khaofox.pk"
-                  className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E11D48]"
+                  className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E4002B]"
                 />
               </div>
             </div>
@@ -112,7 +112,7 @@ export default function SuperAdminLoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E11D48]"
+                  className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E4002B]"
                 />
               </div>
             </div>
@@ -126,7 +126,7 @@ export default function SuperAdminLoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-xl bg-[#E11D48] py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+              className="w-full rounded-xl bg-[#E4002B] py-2.5 text-sm font-bold text-white transition hover:bg-[#C20024] disabled:opacity-50"
             >
               {submitting ? "Signing in..." : "Sign in to Super Admin"}
             </button>

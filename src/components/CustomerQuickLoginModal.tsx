@@ -292,7 +292,7 @@ export function CustomerQuickLoginModal({
         <div className="flex items-start justify-between gap-3 border-b border-zinc-100 bg-rose-50/60 px-5 py-4">
           <div>
             <h2 className="flex items-center gap-1.5 text-base font-extrabold text-zinc-900">
-              <Lock className="h-4 w-4 text-[#E11D48]" />
+              <Lock className="h-4 w-4 text-[#E4002B]" />
               <span>Login or Create Account to Order</span>
             </h2>
             <p className="mt-0.5 text-xs text-zinc-600">
@@ -323,7 +323,7 @@ export function CustomerQuickLoginModal({
                 }}
                 className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
                   tab === "password"
-                    ? "bg-white text-[#E11D48] shadow-xs"
+                    ? "bg-white text-[#E4002B] shadow-xs"
                     : "text-zinc-600"
                 }`}
               >
@@ -389,7 +389,7 @@ export function CustomerQuickLoginModal({
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
                     placeholder="0300-1234567 or you@example.com"
-                    className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E11D48]"
+                    className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E4002B]"
                   />
                 </div>
               </div>
@@ -403,13 +403,13 @@ export function CustomerQuickLoginModal({
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
                   placeholder="Enter your password"
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-sm outline-none focus:border-[#E11D48]"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-sm outline-none focus:border-[#E4002B]"
                 />
               </div>
               <button
                 type="submit"
                 disabled={busy}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#E11D48] py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#E4002B] py-2.5 text-sm font-bold text-white transition hover:bg-[#C20024] disabled:opacity-50"
               >
                 {busy && <Loader2 className="h-4 w-4 animate-spin" />}
                 <span>Log In &amp; Continue Order</span>
@@ -522,7 +522,7 @@ export function CustomerQuickLoginModal({
                     value={waName}
                     onChange={(e) => setWaName(e.target.value)}
                     placeholder="e.g. Ali Raza"
-                    className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E11D48]"
+                    className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E4002B]"
                   />
                 </div>
               </div>
@@ -540,7 +540,7 @@ export function CustomerQuickLoginModal({
                     value={waPassword}
                     onChange={(e) => setWaPassword(e.target.value)}
                     placeholder="Min 6 characters"
-                    className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E11D48]"
+                    className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E4002B]"
                   />
                 </div>
               </div>
@@ -550,7 +550,7 @@ export function CustomerQuickLoginModal({
                     Referral Code (Optional — Get Rs. 150 OFF)
                   </label>
                   <div className="relative mt-1">
-                    <Gift className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#E11D48]" />
+                    <Gift className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#E4002B]" />
                     <input
                       type="text"
                       maxLength={20}
@@ -559,7 +559,7 @@ export function CustomerQuickLoginModal({
                         setWaReferralCode(e.target.value.toUpperCase())
                       }
                       placeholder="e.g. KF-A1B2C3"
-                      className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 font-mono text-sm uppercase outline-none focus:border-[#E11D48]"
+                      className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 font-mono text-sm uppercase outline-none focus:border-[#E4002B]"
                     />
                   </div>
                 </div>
@@ -567,7 +567,7 @@ export function CustomerQuickLoginModal({
               <button
                 type="submit"
                 disabled={busy || waPassword.length < 6}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#E11D48] py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#E4002B] py-2.5 text-sm font-bold text-white transition hover:bg-[#C20024] disabled:opacity-50"
               >
                 {busy && <Loader2 className="h-4 w-4 animate-spin" />}
                 <span>Save Account &amp; Continue Order</span>
@@ -597,7 +597,7 @@ export function CustomerQuickLoginModal({
                     value={waPassword}
                     onChange={(e) => setWaPassword(e.target.value)}
                     placeholder="Create password (min 6 chars)"
-                    className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E11D48]"
+                    className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E4002B]"
                   />
                 </div>
               </div>
@@ -607,7 +607,7 @@ export function CustomerQuickLoginModal({
                     Referral Code (Optional — Get Rs. 150 OFF)
                   </label>
                   <div className="relative mt-1">
-                    <Gift className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#E11D48]" />
+                    <Gift className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#E4002B]" />
                     <input
                       type="text"
                       maxLength={20}
@@ -616,7 +616,7 @@ export function CustomerQuickLoginModal({
                         setWaReferralCode(e.target.value.toUpperCase())
                       }
                       placeholder="e.g. KF-A1B2C3"
-                      className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 font-mono text-sm uppercase outline-none focus:border-[#E11D48]"
+                      className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 font-mono text-sm uppercase outline-none focus:border-[#E4002B]"
                     />
                   </div>
                 </div>
@@ -624,7 +624,7 @@ export function CustomerQuickLoginModal({
               <button
                 type="submit"
                 disabled={busy || waPassword.length < 6}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#E11D48] py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#E4002B] py-2.5 text-sm font-bold text-white transition hover:bg-[#C20024] disabled:opacity-50"
               >
                 {busy && <Loader2 className="h-4 w-4 animate-spin" />}
                 <span>Save Password &amp; Continue Order</span>

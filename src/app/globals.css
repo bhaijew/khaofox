@@ -1,11 +1,22 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --primary: #E4002B;
+  --secondary: #FF6A00;
+  --dark: #111111;
+  --white: #FFFFFF;
+  --yellow: #FFB81C;
+  --bg: #FFF5EE;
+  --background: var(--bg);
+  --foreground: var(--dark);
 }
 
 @theme inline {
+  --color-primary: var(--primary);
+  --color-secondary: var(--secondary);
+  --color-dark: var(--dark);
+  --color-yellow: var(--yellow);
+  --color-bg: var(--bg);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-poppins), sans-serif;
@@ -13,8 +24,8 @@
 }
 
 body {
-  background: #ffffff;
-  color: #171717;
+  background: var(--bg);
+  color: var(--dark);
   font-family: var(--font-poppins), Arial, Helvetica, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -27,10 +38,10 @@ h3,
   letter-spacing: -0.02em;
 }
 
-/* Custom Khaofox Rose-Red Scrollbar (excluded on .no-scrollbar strips) */
+/* Custom Khaofox Primary Scrollbar (excluded on .no-scrollbar strips) */
 *:not(.no-scrollbar) {
   scrollbar-width: thin;
-  scrollbar-color: #e11d48 #f4f4f5;
+  scrollbar-color: #E4002B #FFF5EE;
 }
 
 *:not(.no-scrollbar)::-webkit-scrollbar {
@@ -39,16 +50,16 @@ h3,
 }
 
 *:not(.no-scrollbar)::-webkit-scrollbar-track {
-  background: #f4f4f5;
+  background: #FFF5EE;
 }
 
 *:not(.no-scrollbar)::-webkit-scrollbar-thumb {
-  background: #e11d48;
+  background: #E4002B;
   border-radius: 9999px;
 }
 
 *:not(.no-scrollbar)::-webkit-scrollbar-thumb:hover {
-  background: #be123c;
+  background: #FF6A00;
 }
 
 .no-scrollbar {

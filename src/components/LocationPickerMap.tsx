@@ -88,7 +88,7 @@ export function LocationPickerMap({
       if (!markerRef.current) {
         const pinIcon = L.divIcon({
           className: "khaofox-map-pin",
-          html: `<div style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:9999px;background:#E11D48;border:3px solid #ffffff;box-shadow:0 4px 12px rgba(225,29,72,0.45);color:#ffffff;font-weight:800;font-size:14px;">●</div>`,
+          html: `<div style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:9999px;background:#E4002B;border:3px solid #ffffff;box-shadow:0 4px 12px rgba(225,29,72,0.45);color:#ffffff;font-weight:800;font-size:14px;">●</div>`,
           iconSize: [32, 32],
           iconAnchor: [16, 16],
         });
@@ -210,7 +210,7 @@ export function LocationPickerMap({
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-600">
-          <MapPin className="h-3.5 w-3.5 text-[#E11D48]" />
+          <MapPin className="h-3.5 w-3.5 text-[#E4002B]" />
           <span>
             {latitude !== null && longitude !== null
               ? `Pinned: ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`
@@ -224,7 +224,7 @@ export function LocationPickerMap({
               href={`https://www.google.com/maps?q=${latitude},${longitude}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-600 hover:text-[#E11D48]"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-600 hover:text-[#E4002B]"
             >
               <span>Maps</span>
               <ExternalLink className="h-3 w-3" />
@@ -234,7 +234,7 @@ export function LocationPickerMap({
             type="button"
             onClick={handleFetchLiveGps}
             disabled={locating}
-            className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#E11D48] px-2.5 py-1 text-[11px] font-bold text-white shadow-2xs transition hover:bg-[#BE123C] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#E4002B] px-2.5 py-1 text-[11px] font-bold text-white shadow-2xs transition hover:bg-[#C20024] disabled:opacity-50"
           >
             <LocateFixed
               className={`h-3.5 w-3.5 ${locating ? "animate-spin" : ""}`}

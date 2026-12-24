@@ -26,7 +26,7 @@ const defaultDescription =
   "Order fresh Pizza, Burgers, Shawarma, Nuggets & Biryani online from top local restaurants in Sohawa, Gujar Khan, Dhok Amb, Jhelum, Chakwal & Dina on Khaofox. Fast local delivery, live order tracking & Cash on Delivery.";
 
 export const viewport: Viewport = {
-  themeColor: "#E11D48",
+  themeColor: "#E4002B",
 };
 
 export const metadata: Metadata = {

@@ -169,7 +169,7 @@ export default function PartnerRegisterPage() {
               Already registered?{" "}
               <Link
                 href="/partner/login"
-                className="font-bold text-[#E11D48] hover:underline"
+                className="font-bold text-[#E4002B] hover:underline"
               >
                 Log in here
               </Link>
@@ -190,7 +190,7 @@ export default function PartnerRegisterPage() {
         <div className="w-full rounded-[5px] border border-zinc-200 bg-white p-5 shadow-xs sm:p-6 lg:p-7">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3.5">
             <div>
-              <span className="inline-block rounded-[5px] bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-[#E11D48]">
+              <span className="inline-block rounded-[5px] bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-[#E4002B]">
                 Partner with Khaofox
               </span>
               <h1 className="mt-1 text-xl font-extrabold tracking-tight text-zinc-900 sm:text-2xl">
@@ -226,7 +226,7 @@ export default function PartnerRegisterPage() {
                     value={restaurantName}
                     onChange={(e) => setRestaurantName(e.target.value)}
                     placeholder="e.g. Sohawa Spice Kitchen"
-                    className="w-full rounded-[5px] border border-zinc-200 py-2 pr-3 pl-9 text-sm outline-none focus:border-[#E11D48]"
+                    className="w-full rounded-[5px] border border-zinc-200 py-2 pr-3 pl-9 text-sm outline-none focus:border-[#E4002B]"
                   />
                 </div>
               </div>
@@ -245,7 +245,7 @@ export default function PartnerRegisterPage() {
                       id="reg-area"
                       value={areaSlug}
                       onChange={(e) => setAreaSlug(e.target.value)}
-                      className="w-full rounded-[5px] border border-zinc-200 bg-white py-2 pr-3 pl-9 text-sm outline-none focus:border-[#E11D48]"
+                      className="w-full rounded-[5px] border border-zinc-200 bg-white py-2 pr-3 pl-9 text-sm outline-none focus:border-[#E4002B]"
                     >
                       <option value="sohawa">Sohawa</option>
                       <option value="gujar-khan">Gujar Khan</option>
@@ -276,7 +276,7 @@ export default function PartnerRegisterPage() {
                       onChange={(e) =>
                         setDeliveryTimeMins(Number(e.target.value) || 30)
                       }
-                      className="w-full rounded-[5px] border border-zinc-200 py-2 pr-3 pl-9 text-sm outline-none focus:border-[#E11D48]"
+                      className="w-full rounded-[5px] border border-zinc-200 py-2 pr-3 pl-9 text-sm outline-none focus:border-[#E4002B]"
                     />
                   </div>
                 </div>
@@ -326,7 +326,7 @@ export default function PartnerRegisterPage() {
                   value={fullAddress}
                   onChange={(e) => setFullAddress(e.target.value)}
                   placeholder="Tap 'Fetch Live Location' or pin on map — you can also edit street/shop details here..."
-                  className="w-full rounded-[5px] border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                  className="w-full rounded-[5px] border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                 />
               </div>
             </div>
@@ -466,7 +466,7 @@ export default function PartnerRegisterPage() {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="owner@restaurant.pk"
-                        className="w-full rounded-[5px] border border-zinc-200 py-2 pr-3 pl-9 text-sm outline-none focus:border-[#E11D48]"
+                        className="w-full rounded-[5px] border border-zinc-200 py-2 pr-3 pl-9 text-sm outline-none focus:border-[#E4002B]"
                       />
                     </div>
                   </div>
@@ -488,7 +488,7 @@ export default function PartnerRegisterPage() {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full rounded-[5px] border border-zinc-200 py-2 pr-3 pl-9 text-sm outline-none focus:border-[#E11D48]"
+                        className="w-full rounded-[5px] border border-zinc-200 py-2 pr-3 pl-9 text-sm outline-none focus:border-[#E4002B]"
                       />
                     </div>
                   </div>
@@ -513,7 +513,7 @@ export default function PartnerRegisterPage() {
                 <button
                   type="submit"
                   disabled={submitting || !whatsappVerified}
-                  className="w-full rounded-[5px] bg-[#E11D48] py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="w-full rounded-[5px] bg-[#E4002B] py-2.5 text-sm font-bold text-white transition hover:bg-[#C20024] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {submitting
                     ? "Creating Account..."
@@ -524,7 +524,7 @@ export default function PartnerRegisterPage() {
                   Already registered?{" "}
                   <Link
                     href="/partner/login"
-                    className="font-bold text-[#E11D48] hover:underline"
+                    className="font-bold text-[#E4002B] hover:underline"
                   >
                     Log in here
                   </Link>

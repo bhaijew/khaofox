@@ -89,7 +89,7 @@ export function PartnerSalesAnalyticsCard() {
                   onClick={() => setRange(tab.id)}
                   className={`rounded px-3 py-1 text-xs font-bold transition ${
                     range === tab.id
-                      ? "bg-[#E11D48] text-white"
+                      ? "bg-[#E4002B] text-white"
                       : "text-zinc-600 hover:text-zinc-900"
                   }`}
                 >
@@ -145,7 +145,7 @@ export function PartnerSalesAnalyticsCard() {
 
               <div className="mt-4">
                 <p className="flex items-center gap-1.5 text-xs font-extrabold text-zinc-800">
-                  <TrendingUp className="h-3.5 w-3.5 text-[#E11D48]" />
+                  <TrendingUp className="h-3.5 w-3.5 text-[#E4002B]" />
                   <span>Top 5 Best-Selling Dishes</span>
                 </p>
                 {data.topDishes.length === 0 ? (
@@ -160,7 +160,7 @@ export function PartnerSalesAnalyticsCard() {
                         <div key={`${dish.itemName}-${idx}`} className="space-y-1">
                           <div className="flex items-center justify-between text-xs">
                             <span className="flex items-center gap-1.5 font-bold text-zinc-800">
-                              <Flame className="h-3.5 w-3.5 text-[#E11D48]" />
+                              <Flame className="h-3.5 w-3.5 text-[#E4002B]" />
                               <span>{dish.itemName}</span>
                             </span>
                             <span className="font-semibold text-zinc-600">
@@ -170,7 +170,7 @@ export function PartnerSalesAnalyticsCard() {
                           </div>
                           <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100">
                             <div
-                              className="h-full rounded-full bg-gradient-to-r from-[#E11D48] to-amber-500"
+                              className="h-full rounded-full bg-gradient-to-r from-[#E4002B] to-amber-500"
                               style={{ width: `${pct}%` }}
                             />
                           </div>

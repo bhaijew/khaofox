@@ -48,7 +48,7 @@ export default function AboutPage() {
           </p>
           <Link
             href="/partner/register"
-            className="mt-3 inline-block text-xs font-bold text-[#E11D48] hover:underline"
+            className="mt-3 inline-block text-xs font-bold text-[#E4002B] hover:underline"
           >
             Register your restaurant →
           </Link>

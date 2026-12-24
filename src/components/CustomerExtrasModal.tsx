@@ -127,7 +127,7 @@ export function OrderStatusPushButton({
         </>
       ) : (
         <>
-          <Bell className="h-3.5 w-3.5 text-[#E11D48]" />
+          <Bell className="h-3.5 w-3.5 text-[#E4002B]" />
           <span>
             {status === "enabling"
               ? "Enabling Alerts..."
@@ -240,7 +240,7 @@ export function CustomerAddressesPanel() {
   return (
     <div className="space-y-3">
       <h4 className="flex items-center gap-1.5 text-xs font-extrabold text-zinc-900">
-        <Home className="h-3.5 w-3.5 text-[#E11D48]" />
+        <Home className="h-3.5 w-3.5 text-[#E4002B]" />
         <span>Saved Delivery Addresses (Home / Office / Village)</span>
       </h4>
 
@@ -256,7 +256,7 @@ export function CustomerAddressesPanel() {
               >
                 <div className="min-w-0">
                   <span className="inline-flex items-center gap-1 font-extrabold text-zinc-900">
-                    <MapPin className="h-3 w-3 text-[#E11D48]" />
+                    <MapPin className="h-3 w-3 text-[#E4002B]" />
                     {item.label}
                     {item.isDefault && (
                       <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700">
@@ -290,7 +290,7 @@ export function CustomerAddressesPanel() {
                 onClick={() => setLabel(preset)}
                 className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
                   label === preset
-                    ? "bg-[#E11D48] text-white"
+                    ? "bg-[#E4002B] text-white"
                     : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
                 }`}
               >
@@ -302,7 +302,7 @@ export function CustomerAddressesPanel() {
             type="button"
             onClick={handleGpsPin}
             disabled={locating}
-            className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-[#E11D48] hover:bg-rose-100"
+            className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-[#E4002B] hover:bg-rose-100"
           >
             <LocateFixed className={`h-3 w-3 ${locating ? "animate-spin" : ""}`} />
             <span>{locating ? "Pinning..." : "Use Live GPS"}</span>
@@ -317,7 +317,7 @@ export function CustomerAddressesPanel() {
           value={address}
           onChange={(e) => setAddress(e.target.value)}
           placeholder="House / Street / Village / Landmark..."
-          className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#E11D48]"
+          className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-[#E4002B]"
         />
         {error && <p className="text-[11px] font-semibold text-rose-600">{error}</p>}
         <button
@@ -383,7 +383,7 @@ export function CustomerReferralPanel() {
       <div className="flex items-start justify-between gap-2">
         <div>
           <h4 className="flex items-center gap-1.5 text-xs font-extrabold text-zinc-900">
-            <Gift className="h-4 w-4 text-[#E11D48]" />
+            <Gift className="h-4 w-4 text-[#E4002B]" />
             <span>Invite Friends &amp; Earn Rs. {info.rewardPkr} OFF</span>
           </h4>
           <p className="mt-0.5 text-[11px] text-zinc-600">
@@ -396,8 +396,8 @@ export function CustomerReferralPanel() {
         </span>
       </div>
 
-      <div className="flex items-center justify-between gap-2 rounded-xl border border-dashed border-[#E11D48] bg-white px-3 py-2">
-        <span className="font-mono text-sm font-extrabold tracking-wider text-[#E11D48]">
+      <div className="flex items-center justify-between gap-2 rounded-xl border border-dashed border-[#E4002B] bg-white px-3 py-2">
+        <span className="font-mono text-sm font-extrabold tracking-wider text-[#E4002B]">
           {info.referralCode}
         </span>
         <div className="flex items-center gap-1.5">
@@ -436,7 +436,7 @@ export function CustomerReferralPanel() {
             {info.earnedCoupons.map((c) => (
               <span
                 key={c.code}
-                className="rounded-lg bg-rose-100 px-2.5 py-1 font-mono text-[11px] font-extrabold text-[#E11D48]"
+                className="rounded-lg bg-rose-100 px-2.5 py-1 font-mono text-[11px] font-extrabold text-[#E4002B]"
               >
                 {c.code} (Rs. {c.rewardPkr} OFF)
               </span>

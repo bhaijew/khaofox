@@ -89,7 +89,7 @@ export function FooterInstallAppButton() {
     <button
       type="button"
       onClick={triggerInstallAppPrompt}
-      className="mt-4 flex w-full items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-gradient-to-r from-[#E11D48] to-[#BE123C] px-3.5 py-2.5 text-left text-white shadow-sm transition hover:brightness-105 active:scale-[0.99] sm:w-auto sm:min-w-[230px]"
+      className="mt-4 flex w-full items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-gradient-to-r from-[#E4002B] to-[#C20024] px-3.5 py-2.5 text-left text-white shadow-sm transition hover:brightness-105 active:scale-[0.99] sm:w-auto sm:min-w-[230px]"
     >
       <span className="flex items-center gap-2.5">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-0.5 shadow-2xs">
@@ -292,7 +292,7 @@ export function PwaInstallPrompt() {
                   type="button"
                   disabled={installing}
                   onClick={() => void handleInstallClick()}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#E11D48] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#BE123C] disabled:opacity-60"
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#E4002B] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#C20024] disabled:opacity-60"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>{installing ? "Installing..." : "Install App"}</span>
@@ -308,13 +308,13 @@ export function PwaInstallPrompt() {
             ) : showIosGuide ? (
               <div className="mt-3 space-y-1.5 rounded-xl bg-rose-50/70 px-3 py-2 text-[11px] font-medium text-zinc-700">
                 <p className="flex items-center gap-1.5">
-                  <Share className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
+                  <Share className="h-3.5 w-3.5 shrink-0 text-[#E4002B]" />
                   <span>
                     1. Tap the <strong>Share</strong> icon in Safari
                   </span>
                 </p>
                 <p className="flex items-center gap-1.5">
-                  <PlusSquare className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
+                  <PlusSquare className="h-3.5 w-3.5 shrink-0 text-[#E4002B]" />
                   <span>
                     2. Tap <strong>Add to Home Screen</strong>
                   </span>
@@ -323,13 +323,13 @@ export function PwaInstallPrompt() {
             ) : (
               <div className="mt-3 space-y-1.5 rounded-xl bg-rose-50/70 px-3 py-2 text-[11px] font-medium text-zinc-700">
                 <p className="flex items-center gap-1.5">
-                  <MoreVertical className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
+                  <MoreVertical className="h-3.5 w-3.5 shrink-0 text-[#E4002B]" />
                   <span>
                     1. Open browser menu (<strong>⋮</strong>) in Chrome / Edge
                   </span>
                 </p>
                 <p className="flex items-center gap-1.5">
-                  <Smartphone className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
+                  <Smartphone className="h-3.5 w-3.5 shrink-0 text-[#E4002B]" />
                   <span>
                     2. Tap <strong>Install app</strong> or{" "}
                     <strong>Add to Home screen</strong>

@@ -48,19 +48,19 @@ export function InfoPageShell({ title, subtitle, children }: InfoPageShellProps)
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-6 text-xs text-zinc-500">
           <span>Khaofox — Dil Se, Ghar Tak</span>
           <div className="flex flex-wrap gap-4">
-            <Link href="/about" className="hover:text-[#E11D48]">
+            <Link href="/about" className="hover:text-[#E4002B]">
               About
             </Link>
-            <Link href="/contact" className="hover:text-[#E11D48]">
+            <Link href="/contact" className="hover:text-[#E4002B]">
               Contact
             </Link>
-            <Link href="/faq" className="hover:text-[#E11D48]">
+            <Link href="/faq" className="hover:text-[#E4002B]">
               FAQ
             </Link>
-            <Link href="/privacy-policy" className="hover:text-[#E11D48]">
+            <Link href="/privacy-policy" className="hover:text-[#E4002B]">
               Privacy Policy
             </Link>
-            <Link href="/terms" className="hover:text-[#E11D48]">
+            <Link href="/terms" className="hover:text-[#E4002B]">
               Terms
             </Link>
           </div>

@@ -1365,7 +1365,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                 ) : (
                   <span className="text-zinc-800">
                     Add{" "}
-                    <span className="text-[#E11D48]">
+                    <span className="text-[#E4002B]">
                       Rs. {pricing.amountToFreeDeliveryPkr.toLocaleString()}
                     </span>{" "}
                     more for <strong className="text-emerald-700">FREE Delivery</strong>
@@ -1380,7 +1380,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                   className={`h-full rounded-full transition-all duration-300 ${
                     pricing.freeDeliveryUnlocked
                       ? "bg-emerald-500"
-                      : "bg-gradient-to-r from-[#E11D48] to-amber-500"
+                      : "bg-gradient-to-r from-[#E4002B] to-amber-500"
                   }`}
                   style={{ width: `${pricing.freeDeliveryProgressPct}%` }}
                 />
@@ -1428,7 +1428,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                 href={`/track?code=${encodeURIComponent(
                   confirmedOrder.orderCode
                 )}&phone=${encodeURIComponent(customerPhone)}`}
-                className="w-full rounded-xl bg-[#E11D48] py-2 text-center text-xs font-bold text-white transition hover:bg-[#BE123C]"
+                className="w-full rounded-xl bg-[#E4002B] py-2 text-center text-xs font-bold text-white transition hover:bg-[#C20024]"
               >
                 Track Live Status →
               </Link>
@@ -1443,7 +1443,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
           </div>
         ) : cartItems.length === 0 ? (
           <div className="py-10 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-[#E11D48]">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-[#E4002B]">
               <ShoppingBag className="h-6 w-6" />
             </div>
             <p className="mt-3 text-sm font-bold text-zinc-900">
@@ -1474,7 +1474,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                     <p className="truncate font-semibold text-zinc-800">
                       {item.quantity}x {item.name}
                       {variantByItem[item.id] && (
-                        <span className="ml-1 text-xs font-bold text-[#E11D48]">
+                        <span className="ml-1 text-xs font-bold text-[#E4002B]">
                           ({variantByItem[item.id].name})
                         </span>
                       )}
@@ -1517,7 +1517,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                   value={promoInput}
                   onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
                   placeholder="Promo code (e.g. SOHAWA10)"
-                  className="min-w-0 flex-1 rounded-xl border border-zinc-200 px-3 py-1.5 text-xs font-semibold uppercase outline-none focus:border-[#E11D48]"
+                  className="min-w-0 flex-1 rounded-xl border border-zinc-200 px-3 py-1.5 text-xs font-semibold uppercase outline-none focus:border-[#E4002B]"
                 />
                 <button
                   type="button"
@@ -1607,7 +1607,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                     : "Cash on Delivery"}
                   )
                 </span>
-                <span className="text-[#E11D48]">
+                <span className="text-[#E4002B]">
                   Rs. {totalPkr.toLocaleString()}
                 </span>
               </div>
@@ -1615,7 +1615,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
 
             {!loggedInCustomer ? (
               <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50/70 p-4 text-center">
-                <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#E11D48] shadow-2xs">
+                <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#E4002B] shadow-2xs">
                   <Lock className="h-5 w-5" />
                 </div>
                 <p className="mt-2.5 text-sm font-extrabold text-zinc-900">
@@ -1629,7 +1629,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                   type="button"
                   disabled={!authChecked}
                   onClick={() => setLoginModalOpen(true)}
-                  className="mt-3.5 w-full rounded-xl bg-[#E11D48] py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#BE123C] disabled:opacity-50"
+                  className="mt-3.5 w-full rounded-xl bg-[#E4002B] py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#C20024] disabled:opacity-50"
                 >
                   {authChecked
                     ? "Login with WhatsApp / Email to Order"
@@ -1665,7 +1665,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="e.g. Ali Raza"
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                 />
               </div>
 
@@ -1684,7 +1684,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   placeholder="0300-1234567"
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                 />
               </div>
 
@@ -1692,7 +1692,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5 text-xs font-bold text-zinc-800">
-                    <CalendarClock className="h-3.5 w-3.5 text-[#E11D48]" />
+                    <CalendarClock className="h-3.5 w-3.5 text-[#E4002B]" />
                     <span>When do you want it?</span>
                   </span>
                   <div className="inline-flex rounded-lg border border-zinc-200 bg-white p-0.5 text-[11px] font-bold">
@@ -1702,7 +1702,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                       onClick={() => setScheduleMode("now")}
                       className={`rounded-md px-2 py-0.5 transition ${
                         scheduleMode === "now" && liveIsOpen
-                          ? "bg-[#E11D48] text-white"
+                          ? "bg-[#E4002B] text-white"
                           : "text-zinc-600 disabled:opacity-40"
                       }`}
                     >
@@ -1724,7 +1724,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                       }}
                       className={`rounded-md px-2 py-0.5 transition ${
                         scheduleMode === "later"
-                          ? "bg-[#E11D48] text-white"
+                          ? "bg-[#E4002B] text-white"
                           : "text-zinc-600"
                       }`}
                     >
@@ -1739,7 +1739,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                       required
                       value={scheduledForInput}
                       onChange={(e) => setScheduledForInput(e.target.value)}
-                      className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-[#E11D48]"
+                      className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-[#E4002B]"
                     />
                   </div>
                 )}
@@ -1758,7 +1758,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                       type="button"
                       onClick={handleDetectDeliveryAddress}
                       disabled={locatingAddress}
-                      className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-[#E11D48] transition hover:bg-rose-100 disabled:opacity-60"
+                      className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-[#E4002B] transition hover:bg-rose-100 disabled:opacity-60"
                     >
                       <LocateFixed
                         className={`h-3 w-3 ${locatingAddress ? "animate-spin" : ""}`}
@@ -1782,9 +1782,9 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                               setCustomerLng(sa.longitude);
                             }
                           }}
-                          className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-[11px] font-bold text-zinc-700 hover:border-[#E11D48] hover:bg-rose-50 hover:text-[#E11D48]"
+                          className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-[11px] font-bold text-zinc-700 hover:border-[#E4002B] hover:bg-rose-50 hover:text-[#E4002B]"
                         >
-                          <MapPin className="h-3 w-3 text-[#E11D48]" />
+                          <MapPin className="h-3 w-3 text-[#E4002B]" />
                           <span>{sa.label}</span>
                         </button>
                       ))}
@@ -1798,7 +1798,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                     value={deliveryAddress}
                     onChange={(e) => setDeliveryAddress(e.target.value)}
                     placeholder="House / Street / Mohalla / Near landmark"
-                    className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                    className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                   />
                 </div>
               )}
@@ -1817,7 +1817,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Less spicy, extra raita, etc."
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                 />
               </div>
 
@@ -1834,7 +1834,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                       onClick={() => setPaymentMethod("cod")}
                       className={`flex-1 rounded-lg border px-2.5 py-2 text-xs font-bold transition ${
                         paymentMethod === "cod"
-                          ? "border-[#E11D48] bg-[#E11D48] text-white"
+                          ? "border-[#E4002B] bg-[#E4002B] text-white"
                           : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
                       }`}
                     >
@@ -2003,7 +2003,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                     restaurant.minOrderPkr > 0 &&
                     subtotalPkr < restaurant.minOrderPkr)
                 }
-                className="w-full rounded-xl bg-[#E11D48] py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-full rounded-xl bg-[#E4002B] py-2.5 text-sm font-bold text-white transition hover:bg-[#C20024] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {!canAddToCart
                   ? "Restaurant Currently Closed"
@@ -2039,7 +2039,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     restaurant.logoUrl ?? getRestaurantLogoImage(restaurant.categories);
 
   return (
-    <div className="min-h-screen bg-white text-zinc-900">
+    <div className="min-h-screen bg-[#FFF5EE] text-[#111111]">
       {/* Desktop Top Sticky White Navbar (Mobile uses full-bleed Hero Banner with floating buttons) */}
       <header className="sticky top-0 z-30 hidden border-b border-zinc-200/80 bg-white/95 backdrop-blur-md md:block">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
@@ -2058,9 +2058,9 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
             {loggedInCustomer ? (
               <Link
                 href="/profile"
-                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-bold text-zinc-800 transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E11D48]"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-bold text-zinc-800 transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E4002B]"
               >
-                <User className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
+                <User className="h-3.5 w-3.5 shrink-0 text-[#E4002B]" />
                 <span className="max-w-[110px] truncate">
                   {loggedInCustomer.name.split(" ")[0]}
                 </span>
@@ -2069,7 +2069,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               <button
                 type="button"
                 onClick={() => setLoginModalOpen(true)}
-                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#E11D48] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#BE123C]"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#E4002B] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#C20024]"
               >
                 <Lock className="h-3.5 w-3.5 shrink-0" />
                 <span>Login</span>
@@ -2081,7 +2081,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               onClick={() => setIsMobileCartOpen(true)}
               className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-200/80 bg-zinc-100 px-3.5 py-1.5 text-xs font-bold text-zinc-900 transition hover:bg-zinc-200 lg:pointer-events-none"
             >
-              <ShoppingBag className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
+              <ShoppingBag className="h-3.5 w-3.5 shrink-0 text-[#E4002B]" />
               <span className="whitespace-nowrap">
                 {totalCount} {totalCount === 1 ? "item" : "items"} • Rs.{" "}
                 {totalPkr.toLocaleString()}
@@ -2128,7 +2128,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                 <Link
                   href="/profile"
                   aria-label="My Profile"
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-[#E11D48] shadow-md backdrop-blur-md transition hover:bg-white active:scale-95 md:hidden"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-[#E4002B] shadow-md backdrop-blur-md transition hover:bg-white active:scale-95 md:hidden"
                 >
                   <User className="h-4.5 w-4.5" strokeWidth={2.3} />
                 </Link>
@@ -2137,7 +2137,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                   type="button"
                   onClick={() => setLoginModalOpen(true)}
                   aria-label="Login"
-                  className="flex h-10 items-center gap-1 rounded-full bg-white/95 px-3 text-xs font-extrabold text-[#E11D48] shadow-md backdrop-blur-md transition hover:bg-white active:scale-95 md:hidden"
+                  className="flex h-10 items-center gap-1 rounded-full bg-white/95 px-3 text-xs font-extrabold text-[#E4002B] shadow-md backdrop-blur-md transition hover:bg-white active:scale-95 md:hidden"
                 >
                   <Lock className="h-3.5 w-3.5" />
                   <span>Login</span>
@@ -2153,7 +2153,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                 <Heart
                   className={`h-5 w-5 transition ${
                     isFavorite
-                      ? "fill-[#E11D48] text-[#E11D48]"
+                      ? "fill-[#E4002B] text-[#E4002B]"
                       : "text-zinc-800"
                   }`}
                   strokeWidth={2.2}
@@ -2178,10 +2178,10 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                   type="button"
                   onClick={() => setIsMobileCartOpen(true)}
                   aria-label="Open Cart"
-                  className="relative flex h-10 w-10 items-center justify-center rounded-full bg-[#E11D48] text-white shadow-md transition hover:bg-[#BE123C] active:scale-95 lg:hidden"
+                  className="relative flex h-10 w-10 items-center justify-center rounded-full bg-[#E4002B] text-white shadow-md transition hover:bg-[#C20024] active:scale-95 lg:hidden"
                 >
                   <ShoppingBag className="h-4.5 w-4.5" strokeWidth={2.3} />
-                  <span className="absolute -top-1 -right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-extrabold text-zinc-900 ring-2 ring-white">
+                  <span className="absolute -top-1 -right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#FFB81C] px-1 text-[10px] font-extrabold text-[#111111] ring-2 ring-white">
                     {totalCount}
                   </span>
                 </button>
@@ -2221,8 +2221,8 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                   Open Now
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-extrabold text-[#E11D48] ring-1 ring-rose-200/80">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#E11D48]" />
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-extrabold text-[#E4002B] ring-1 ring-rose-200/80">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#E4002B]" />
                   Closed
                 </span>
               )}
@@ -2253,7 +2253,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
             </div>
 
             <p className="mt-1.5 inline-flex items-center justify-center gap-1 text-xs font-medium text-zinc-500">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#E4002B]" />
               <span>
                 {restaurant.areaName} • {formatStoreHours(liveOpeningTime, liveClosingTime)}
               </span>
@@ -2276,7 +2276,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                       : "text-zinc-600 hover:text-zinc-900"
                   }`}
                 >
-                  <Bike className="h-3.5 w-3.5 text-[#E11D48]" />
+                  <Bike className="h-3.5 w-3.5 text-[#E4002B]" />
                   <span>{liveDeliveryEnabled ? "Delivery" : "Delivery Off"}</span>
                 </button>
                 <button
@@ -2291,7 +2291,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                       : "text-zinc-600 hover:text-zinc-900"
                   }`}
                 >
-                  <Store className="h-3.5 w-3.5 text-[#E11D48]" />
+                  <Store className="h-3.5 w-3.5 text-[#E4002B]" />
                   <span>{livePickupEnabled ? "Pick-up" : "Pick-up Off"}</span>
                 </button>
               </div>
@@ -2312,7 +2312,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                       : `Delivery ${effectiveDeliveryTimeMins} min`}
                   </p>
                   <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-semibold text-zinc-500">
-                    <span className="font-bold text-[#E11D48]">
+                    <span className="font-bold text-[#E4002B]">
                       {orderType === "pickup"
                         ? "Zero delivery fee"
                         : !liveDeliveryEnabled
@@ -2382,7 +2382,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                       ) : (
                         <span className="text-zinc-800">
                           Add{" "}
-                          <span className="text-[#E11D48]">
+                          <span className="text-[#E4002B]">
                             Rs. {pricing.amountToFreeDeliveryPkr.toLocaleString()}
                           </span>{" "}
                           more for{" "}
@@ -2398,7 +2398,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                         className={`h-full rounded-full transition-all duration-300 ${
                           pricing.freeDeliveryUnlocked
                             ? "bg-emerald-500"
-                            : "bg-gradient-to-r from-[#E11D48] to-amber-500"
+                            : "bg-gradient-to-r from-[#E4002B] to-[#FF6A00]"
                         }`}
                         style={{ width: `${pricing.freeDeliveryProgressPct}%` }}
                       />
@@ -2424,7 +2424,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               <div className="no-scrollbar -mx-4 mt-3 flex gap-2.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
                 {restaurant.offerText && (
                   <div className="flex min-w-[235px] shrink-0 items-start gap-2.5 rounded-2xl border border-rose-200/80 bg-[#FFF1F5] px-3.5 py-3 shadow-2xs">
-                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E11D48] text-white">
+                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E4002B] text-white">
                       <BadgePercent className="h-3.5 w-3.5" />
                     </span>
                     <div className="min-w-0">
@@ -2462,9 +2462,9 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
           {!liveIsOpen && (
             <div className="mx-auto mt-4 flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-800">
               <div className="flex items-start gap-2.5">
-                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#E11D48]" />
+                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#E4002B]" />
                 <div>
-                  <p className="text-xs font-extrabold text-[#E11D48] sm:text-sm">
+                  <p className="text-xs font-extrabold text-[#E4002B] sm:text-sm">
                     {restaurant.name} is Currently Closed
                   </p>
                   <p className="mt-0.5 text-[11px] font-medium text-rose-700 sm:text-xs">
@@ -2495,7 +2495,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                     );
                   }
                 }}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#E11D48] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#BE123C]"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#E4002B] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#C20024]"
               >
                 <CalendarClock className="h-3.5 w-3.5" />
                 <span>
@@ -2520,7 +2520,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               onChange={(e) => setMenuSearch(e.target.value)}
               placeholder="Search menu"
               maxLength={60}
-              className="w-full rounded-full border border-transparent bg-zinc-100 py-2.5 pr-4 pl-10 text-sm font-medium text-zinc-900 placeholder:text-zinc-500 outline-none transition focus:border-[#E11D48]/40 focus:bg-white focus:ring-2 focus:ring-[#E11D48]/15"
+              className="w-full rounded-full border border-transparent bg-zinc-100 py-2.5 pr-4 pl-10 text-sm font-medium text-zinc-900 placeholder:text-zinc-500 outline-none transition focus:border-[#E4002B]/40 focus:bg-white focus:ring-2 focus:ring-[#E4002B]/15"
             />
           </div>
 
@@ -2572,8 +2572,8 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                 className={`inline-flex shrink-0 items-center gap-1 rounded-[5px] border px-2.5 py-1.5 text-xs font-extrabold transition sm:px-3 sm:text-[13px] ${
                   selectedCategory !== "All" &&
                   !categoryCounts.slice(0, 3).some((c) => c.name === selectedCategory)
-                    ? "border-[#E11D48] bg-[#E11D48] text-white shadow-xs"
-                    : "border-rose-200 bg-rose-50 text-[#E11D48] hover:border-[#E11D48]/50 hover:bg-rose-100"
+                    ? "border-[#E4002B] bg-[#E4002B] text-white shadow-xs"
+                    : "border-rose-200 bg-rose-50 text-[#E4002B] hover:border-[#E4002B]/50 hover:bg-rose-100"
                 }`}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
@@ -2624,7 +2624,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                                 {item.name}
                               </h3>
                               {item.isPopular && (
-                                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-rose-100 px-1.5 py-0.5 text-[9px] font-extrabold text-[#E11D48] sm:px-2 sm:text-[10px]">
+                                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-rose-100 px-1.5 py-0.5 text-[9px] font-extrabold text-[#E4002B] sm:px-2 sm:text-[10px]">
                                   <Flame className="h-2.5 w-2.5" />
                                   Popular
                                 </span>
@@ -2635,7 +2635,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                                 </span>
                               )}
                             </div>
-                            <p className="mt-1 text-xs font-bold text-[#E11D48] sm:text-sm sm:font-semibold sm:text-zinc-800">
+                            <p className="mt-1 text-xs font-bold text-[#E4002B] sm:text-sm sm:font-semibold sm:text-zinc-800">
                               from Rs.{" "}
                               {(item.variants && item.variants.length > 0
                                 ? Math.min(...item.variants.map((v) => v.pricePkr))
@@ -2648,7 +2648,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                               </p>
                             )}
                             {hasAnyAddons(item) && (
-                              <p className="mt-1 text-[10px] font-semibold text-[#E11D48] sm:mt-1.5 sm:text-[11px]">
+                              <p className="mt-1 text-[10px] font-semibold text-[#E4002B] sm:mt-1.5 sm:text-[11px]">
                                 {item.variants && item.variants.length > 0
                                   ? `${item.variants.length} Sizes available`
                                   : "Customizable options"}
@@ -2693,7 +2693,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                               }}
                               className={`absolute right-1.5 bottom-1.5 flex h-8 w-8 items-center justify-center rounded-full border shadow-sm transition ${
                                 canAddToCart
-                                  ? "border-zinc-200 bg-white text-zinc-800 hover:border-[#E11D48] hover:text-[#E11D48]"
+                                  ? "border-zinc-200 bg-white text-zinc-800 hover:border-[#E4002B] hover:text-[#E4002B]"
                                   : "cursor-not-allowed border-zinc-200 bg-zinc-100 text-zinc-400 opacity-75"
                               }`}
                             >
@@ -2703,7 +2703,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                             <div
                               onClick={(e) => e.stopPropagation()}
                               className={`absolute right-1.5 bottom-1.5 flex items-center gap-1 rounded-full px-1.5 py-1 text-white shadow-sm ${
-                                canAddToCart ? "bg-[#E11D48]" : "bg-zinc-500"
+                                canAddToCart ? "bg-[#E4002B]" : "bg-zinc-500"
                               }`}
                             >
                               <button
@@ -2747,14 +2747,14 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                 <button
                   type="button"
                   onClick={() => setShowReviewForm((prev) => !prev)}
-                  className="whitespace-nowrap rounded-full bg-rose-50 px-2.5 py-1 text-xs font-bold text-[#E11D48] transition hover:bg-rose-100"
+                  className="whitespace-nowrap rounded-full bg-rose-50 px-2.5 py-1 text-xs font-bold text-[#E4002B] transition hover:bg-rose-100"
                 >
                   {showReviewForm ? "Close form" : "+ Write review"}
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowAllReviewsModal(true)}
-                  className="whitespace-nowrap text-xs font-bold text-zinc-900 hover:text-[#E11D48] sm:text-sm"
+                  className="whitespace-nowrap text-xs font-bold text-zinc-900 hover:text-[#E4002B] sm:text-sm"
                 >
                   See all
                 </button>
@@ -2855,7 +2855,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                     value={reviewName}
                     onChange={(e) => setReviewName(e.target.value)}
                     placeholder="Your name"
-                    className="flex-1 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-[#E11D48]"
+                    className="flex-1 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-[#E4002B]"
                   />
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row">
@@ -2865,12 +2865,12 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                     value={reviewComment}
                     onChange={(e) => setReviewComment(e.target.value)}
                     placeholder="Write a short review (optional)..."
-                    className="flex-1 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs outline-none focus:border-[#E11D48]"
+                    className="flex-1 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs outline-none focus:border-[#E4002B]"
                   />
                   <button
                     type="submit"
                     disabled={submittingReview}
-                    className="shrink-0 rounded-xl bg-[#E11D48] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                    className="shrink-0 rounded-xl bg-[#E4002B] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#C20024] disabled:opacity-50"
                   >
                     {submittingReview ? "Posting..." : "Post Review"}
                   </button>
@@ -2922,7 +2922,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                     <button
                       type="button"
                       onClick={() => setShowReviewForm(true)}
-                      className="mt-2 rounded-lg bg-[#E11D48] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#BE123C]"
+                      className="mt-2 rounded-lg bg-[#E4002B] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#C20024]"
                     >
                       Be the first to review
                     </button>
@@ -2958,7 +2958,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
 
                         {rv.partnerReply && (
                           <div className="mt-2.5 rounded-lg border border-rose-100 bg-rose-50/70 p-2">
-                            <p className="text-[10px] font-extrabold text-[#E11D48]">
+                            <p className="text-[10px] font-extrabold text-[#E4002B]">
                               Reply from {restaurant.name}
                             </p>
                             <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-zinc-700">
@@ -2985,7 +2985,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                             {rv.customerName}
                           </span>
                           {rv.rating >= 5 && (
-                            <span className="shrink-0 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-[#E11D48]">
+                            <span className="shrink-0 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-[#E4002B]">
                               Top Reviewer
                             </span>
                           )}
@@ -2998,7 +2998,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                               setReplyingReviewId(rv.id);
                               setCustomerReplyDraft(rv.customerReply ?? "");
                             }}
-                            className="shrink-0 text-[11px] font-bold text-[#E11D48] hover:underline"
+                            className="shrink-0 text-[11px] font-bold text-[#E4002B] hover:underline"
                           >
                             {rv.customerReply ? "Edit Reply" : "Reply"}
                           </button>
@@ -3089,7 +3089,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                         </p>
                         {rv.partnerReply && (
                           <div className="mt-2.5 rounded-xl border border-rose-100 bg-rose-50/70 p-3">
-                            <p className="text-[11px] font-extrabold text-[#E11D48]">
+                            <p className="text-[11px] font-extrabold text-[#E4002B]">
                               Reply from {restaurant.name}
                             </p>
                             <p className="mt-1 text-xs leading-relaxed text-zinc-700">
@@ -3117,7 +3117,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                                 setCustomerReplyDraft(e.target.value)
                               }
                               placeholder={`Write your reply to ${restaurant.name}...`}
-                              className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-xs outline-none focus:border-[#E11D48]"
+                              className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-xs outline-none focus:border-[#E4002B]"
                             />
                             <div className="flex items-center justify-end gap-2">
                               <button
@@ -3139,7 +3139,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                                 onClick={() =>
                                   void handleSaveCustomerReviewReply(rv.id)
                                 }
-                                className="rounded-lg bg-[#E11D48] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#BE123C] disabled:opacity-50"
+                                className="rounded-lg bg-[#E4002B] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#C20024] disabled:opacity-50"
                               >
                                 {savingCustomerReply ? "Sending..." : "Send Reply"}
                               </button>
@@ -3152,7 +3152,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                               {rv.customerName}
                             </span>
                             {rv.rating >= 5 && (
-                              <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-[#E11D48]">
+                              <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-[#E4002B]">
                                 Top Reviewer
                               </span>
                             )}
@@ -3166,7 +3166,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                                   setReplyingReviewId(rv.id);
                                   setCustomerReplyDraft(rv.customerReply ?? "");
                                 }}
-                                className="text-[11px] font-bold text-[#E11D48] hover:underline"
+                                className="text-[11px] font-bold text-[#E4002B] hover:underline"
                               >
                                 {rv.customerReply
                                   ? "Edit Your Reply"
@@ -3197,7 +3197,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
           <button
             type="button"
             onClick={() => setIsMobileCartOpen(true)}
-            className="flex w-full items-center justify-between rounded-xl bg-[#E11D48] px-4 py-3 text-white shadow-sm transition hover:bg-[#BE123C]"
+            className="flex w-full items-center justify-between rounded-xl bg-[#E4002B] px-4 py-3 text-white shadow-sm transition hover:bg-[#C20024]"
           >
             <div className="flex items-center gap-2.5">
               <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-white/20 px-1.5 text-xs font-extrabold">
@@ -3239,7 +3239,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
           <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3.5">
             <div>
               <h2 className="flex items-center gap-2 text-base font-extrabold text-zinc-900">
-                <SlidersHorizontal className="h-4 w-4 text-[#E11D48]" />
+                <SlidersHorizontal className="h-4 w-4 text-[#E4002B]" />
                 Menu Categories
               </h2>
               <p className="mt-0.5 text-[11px] font-medium text-zinc-500">
@@ -3302,7 +3302,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                           }}
                           className={`flex w-full items-center gap-3 rounded-[5px] border p-2 text-left transition ${
                             active
-                              ? "border-[#E11D48] bg-rose-50/80 text-[#E11D48]"
+                              ? "border-[#E4002B] bg-rose-50/80 text-[#E4002B]"
                               : "border-zinc-200/80 bg-white text-zinc-800 hover:border-rose-200 hover:bg-rose-50/30"
                           }`}
                         >
@@ -3343,7 +3343,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
             {/* Deals & Combos */}
             {categoryCounts.some((c) => c.isDeal) && (
               <div>
-                <p className="mb-2 text-[11px] font-extrabold uppercase tracking-wide text-[#E11D48]">
+                <p className="mb-2 text-[11px] font-extrabold uppercase tracking-wide text-[#E4002B]">
                   Deals &amp; Combos
                 </p>
                 <div className="space-y-1.5">
@@ -3361,7 +3361,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                           }}
                           className={`flex w-full items-center gap-3 rounded-[5px] border p-2 text-left transition ${
                             active
-                              ? "border-[#E11D48] bg-rose-50/80 text-[#E11D48]"
+                              ? "border-[#E4002B] bg-rose-50/80 text-[#E4002B]"
                               : "border-zinc-200/80 bg-white text-zinc-800 hover:border-rose-200 hover:bg-rose-50/30"
                           }`}
                         >
@@ -3380,7 +3380,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                               <span className="truncate text-xs font-extrabold">
                                 {cat.name}
                               </span>
-                              <span className="shrink-0 rounded-[5px] bg-rose-100 px-1.5 py-0.5 text-[9px] font-extrabold text-[#E11D48]">
+                              <span className="shrink-0 rounded-[5px] bg-rose-100 px-1.5 py-0.5 text-[9px] font-extrabold text-[#E4002B]">
                                 Deal
                               </span>
                             </div>
@@ -3417,12 +3417,12 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
         >
           <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
             <div className="flex items-center gap-2">
-              <ShoppingBag className="h-5 w-5 text-[#E11D48]" />
+              <ShoppingBag className="h-5 w-5 text-[#E4002B]" />
               <h2 className="text-base font-extrabold text-zinc-900">
                 Your Cart
               </h2>
               {totalCount > 0 && (
-                <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-bold text-[#E11D48]">
+                <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-bold text-[#E4002B]">
                   {totalCount} {totalCount === 1 ? "item" : "items"}
                 </span>
               )}
@@ -3489,7 +3489,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
             <div className="flex-1 space-y-5 overflow-y-auto p-5">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wide text-[#E11D48]">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-[#E4002B]">
                     {selectedProduct.category}
                   </span>
                   {selectedProduct.isDeal && (
@@ -3518,7 +3518,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                     <h4 className="text-sm font-bold text-zinc-900">
                       Choose Size / Variant
                     </h4>
-                    <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-[#E11D48]">
+                    <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-[#E4002B]">
                       Required
                     </span>
                   </div>
@@ -3530,7 +3530,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                           key={variant.name}
                           className={`flex cursor-pointer items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs transition ${
                             active
-                              ? "border-[#E11D48] bg-rose-50/70"
+                              ? "border-[#E4002B] bg-rose-50/70"
                               : "border-zinc-200 hover:bg-zinc-50"
                           }`}
                         >
@@ -3540,7 +3540,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                               name="product-variant"
                               checked={active}
                               onChange={() => setSelectedVariantName(variant.name)}
-                              className="h-4 w-4 accent-[#E11D48]"
+                              className="h-4 w-4 accent-[#E4002B]"
                             />
                             <span>{variant.name}</span>
                           </span>
@@ -3597,7 +3597,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                             key={key}
                             className={`flex cursor-pointer items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs transition ${
                               checked
-                                ? "border-[#E11D48] bg-rose-50/50"
+                                ? "border-[#E4002B] bg-rose-50/50"
                                 : "border-zinc-200 hover:bg-zinc-50"
                             }`}
                           >
@@ -3608,7 +3608,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                                 onChange={() =>
                                   toggleModalAddon(group.label, opt)
                                 }
-                                className="h-4 w-4 rounded border-zinc-300 text-[#E11D48] focus:ring-[#E11D48]"
+                                className="h-4 w-4 rounded border-zinc-300 text-[#E4002B] focus:ring-[#E4002B]"
                               />
                               <span>{opt.name}</span>
                             </span>
@@ -3655,7 +3655,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                 type="button"
                 disabled={!canAddToCart}
                 onClick={handleAddFromModal}
-                className="flex-1 rounded-xl bg-[#E11D48] py-3 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:cursor-not-allowed disabled:bg-zinc-400"
+                className="flex-1 rounded-xl bg-[#E4002B] py-3 text-sm font-bold text-white transition hover:bg-[#C20024] disabled:cursor-not-allowed disabled:bg-zinc-400"
               >
                 {!canAddToCart
                   ? "Restaurant Closed — Enable Pre-Order"

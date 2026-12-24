@@ -5,7 +5,7 @@ export function CircleLoader() {
       role="status"
       aria-label="Loading"
     >
-      <div className="h-10 w-10 animate-spin rounded-full border-4 border-zinc-200 border-t-[#E11D48]" />
+      <div className="h-10 w-10 animate-spin rounded-full border-4 border-zinc-200 border-t-[#E4002B]" />
     </div>
   );
 }

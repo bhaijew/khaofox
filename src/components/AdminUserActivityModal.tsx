@@ -80,8 +80,8 @@ function getEventBadge(eventType: string) {
       return {
         label: "Cancelled",
         icon: XCircle,
-        cls: "bg-rose-50 text-[#E11D48] border-rose-200",
-        dot: "bg-[#E11D48]",
+        cls: "bg-rose-50 text-[#E4002B] border-rose-200",
+        dot: "bg-[#E4002B]",
       };
     case "auto_blocked":
       return {
@@ -218,7 +218,7 @@ export function AdminUserActivityModal({
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-zinc-200 px-4 py-3.5 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-[#E11D48]">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-[#E4002B]">
               <Activity className="h-5 w-5" />
             </span>
             <div className="min-w-0">
@@ -254,7 +254,7 @@ export function AdminUserActivityModal({
         <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
           {loading ? (
             <div className="flex items-center justify-center py-14 text-xs font-semibold text-zinc-500">
-              <Loader2 className="mr-2 h-5 w-5 animate-spin text-[#E11D48]" />
+              <Loader2 className="mr-2 h-5 w-5 animate-spin text-[#E4002B]" />
               Loading customer activity timeline...
             </div>
           ) : error || !user ? (
@@ -296,7 +296,7 @@ export function AdminUserActivityModal({
                   <p
                     className={`mt-0.5 text-sm font-extrabold ${
                       user.cancelled30d >= 3
-                        ? "text-[#E11D48]"
+                        ? "text-[#E4002B]"
                         : user.cancelled30d > 0
                         ? "text-amber-700"
                         : "text-emerald-700"
@@ -312,7 +312,7 @@ export function AdminUserActivityModal({
                   <p
                     className={`mt-0.5 text-xs font-extrabold ${
                       user.isBlocked || user.isTempBlocked
-                        ? "text-[#E11D48]"
+                        ? "text-[#E4002B]"
                         : "text-emerald-700"
                     }`}
                   >
@@ -367,7 +367,7 @@ export function AdminUserActivityModal({
                     onClick={() => setTab(t.id)}
                     className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition ${
                       tab === t.id
-                        ? "bg-[#E11D48] text-white"
+                        ? "bg-[#E4002B] text-white"
                         : "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
                     }`}
                   >
@@ -437,7 +437,7 @@ export function AdminUserActivityModal({
                       >
                         <div className="min-w-0 flex-1">
                           <p className="font-extrabold text-zinc-900">
-                            <span className="font-mono text-[#E11D48]">
+                            <span className="font-mono text-[#E4002B]">
                               {o.orderCode}
                             </span>{" "}
                             • {o.restaurantName}
@@ -458,7 +458,7 @@ export function AdminUserActivityModal({
                           <span
                             className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${
                               o.status === "cancelled"
-                                ? "bg-rose-100 text-[#E11D48]"
+                                ? "bg-rose-100 text-[#E4002B]"
                                 : o.status === "delivered"
                                 ? "bg-emerald-100 text-emerald-700"
                                 : "bg-amber-100 text-amber-800"
@@ -483,7 +483,7 @@ export function AdminUserActivityModal({
               type="button"
               disabled={savingBlock}
               onClick={() => void handleToggleBlock(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-[#E11D48] hover:bg-rose-100 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-[#E4002B] hover:bg-rose-100 disabled:opacity-50"
             >
               <Ban className="h-3.5 w-3.5" />
               <span>{savingBlock ? "Blocking..." : "Block User"}</span>

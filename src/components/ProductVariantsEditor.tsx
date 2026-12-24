@@ -78,7 +78,7 @@ export function ProductVariantsEditor({
               key={preset.label}
               type="button"
               onClick={() => onChange(preset.items)}
-              className="rounded border border-rose-200 bg-white px-2 py-0.5 text-[10px] font-bold text-[#E11D48] hover:bg-rose-50"
+              className="rounded border border-rose-200 bg-white px-2 py-0.5 text-[10px] font-bold text-[#E4002B] hover:bg-rose-50"
             >
               + {preset.label}
             </button>
@@ -98,7 +98,7 @@ export function ProductVariantsEditor({
             }
           }}
           placeholder="Size (e.g. Small, Half)"
-          className="min-w-0 w-full rounded-[5px] border border-zinc-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#E11D48]"
+          className="min-w-0 w-full rounded-[5px] border border-zinc-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#E4002B]"
         />
         <input
           type="number"
@@ -113,7 +113,7 @@ export function ProductVariantsEditor({
             }
           }}
           placeholder="Rs."
-          className="min-w-0 w-full rounded-[5px] border border-zinc-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-[#E11D48]"
+          className="min-w-0 w-full rounded-[5px] border border-zinc-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-[#E4002B]"
         />
         <button
           type="button"
@@ -141,7 +141,7 @@ export function ProductVariantsEditor({
                   max={100000}
                   value={variant.pricePkr}
                   onChange={(e) => updateVariantPrice(idx, Number(e.target.value))}
-                  className="w-20 rounded border border-zinc-200 px-2 py-0.5 text-xs font-semibold outline-none focus:border-[#E11D48]"
+                  className="w-20 rounded border border-zinc-200 px-2 py-0.5 text-xs font-semibold outline-none focus:border-[#E4002B]"
                 />
                 <button
                   type="button"

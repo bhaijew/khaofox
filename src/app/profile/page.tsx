@@ -187,7 +187,7 @@ export default function CustomerProfilePage() {
   }
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-gradient-to-br from-rose-50/90 via-[#FFFDFD] to-amber-50/70 text-zinc-900">
+    <div className="relative min-h-screen overflow-x-clip bg-gradient-to-br from-rose-50/90 via-[#FFF5EE] to-amber-50/70 text-zinc-900">
       {/* Subtle Ambient Glass Background Orbs */}
       <div
         aria-hidden="true"
@@ -217,7 +217,7 @@ export default function CustomerProfilePage() {
                 href="/referral"
                 className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 ring-1 ring-amber-200 transition hover:bg-amber-100"
               >
-                <Gift className="h-3.5 w-3.5 text-[#E11D48]" />
+                <Gift className="h-3.5 w-3.5 text-[#E4002B]" />
                 <span>Refer &amp; Earn</span>
               </Link>
             )}
@@ -239,7 +239,7 @@ export default function CustomerProfilePage() {
           </div>
         ) : !user ? (
           <div className="mx-auto max-w-md rounded-3xl border border-white/80 bg-white/75 p-8 text-center shadow-[0_8px_32px_rgba(225,29,72,0.08)] backdrop-blur-xl">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-[#E11D48]">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-[#E4002B]">
               <User className="h-7 w-7" />
             </div>
             <h1 className="mt-4 text-xl font-extrabold text-zinc-900">
@@ -251,7 +251,7 @@ export default function CustomerProfilePage() {
             </p>
             <Link
               href="/"
-              className="mt-5 inline-flex w-full items-center justify-center rounded-xl bg-[#E11D48] py-2.5 text-sm font-bold text-white transition hover:bg-[#BE123C]"
+              className="mt-5 inline-flex w-full items-center justify-center rounded-xl bg-[#E4002B] py-2.5 text-sm font-bold text-white transition hover:bg-[#C20024]"
             >
               Go to Khaofox Home &amp; Log In
             </Link>
@@ -261,7 +261,7 @@ export default function CustomerProfilePage() {
             {/* Profile Hero + Logout (Frosted Glass Card) */}
             <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-white/80 bg-white/75 p-5 shadow-[0_8px_30px_rgba(225,29,72,0.07)] backdrop-blur-xl sm:p-6">
               <div className="flex items-center gap-3.5">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#E11D48] to-[#BE123C] text-xl font-extrabold text-white shadow-sm">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#E4002B] to-[#C20024] text-xl font-extrabold text-white shadow-sm">
                   {user.name.slice(0, 1).toUpperCase()}
                 </div>
                 <div className="min-w-0">
@@ -279,7 +279,7 @@ export default function CustomerProfilePage() {
                 type="button"
                 disabled={loggingOut}
                 onClick={() => void handleLogout()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-bold text-[#E11D48] transition hover:bg-rose-100 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-bold text-[#E4002B] transition hover:bg-rose-100 disabled:opacity-50"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 <span>{loggingOut ? "Logging out..." : "Logout"}</span>
@@ -290,7 +290,7 @@ export default function CustomerProfilePage() {
             {referralEnabled && (
               <Link
                 href="/referral"
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-[#E11D48] via-[#BE123C] to-amber-600 p-4 text-white shadow-sm transition hover:opacity-95 sm:px-6"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-[#E4002B] via-[#C20024] to-amber-600 p-4 text-white shadow-sm transition hover:opacity-95 sm:px-6"
               >
                 <div className="flex items-center gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20">
@@ -318,7 +318,7 @@ export default function CustomerProfilePage() {
                 {user.hasCustomPassword === false && (
                   <section className="rounded-3xl border border-amber-200 bg-amber-50/80 p-5 shadow-2xs">
                     <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-amber-950">
-                      <KeyRound className="h-4 w-4 text-[#E11D48]" />
+                      <KeyRound className="h-4 w-4 text-[#E4002B]" />
                       <span>Set Your Login Password (1-Time)</span>
                     </h2>
                     <p className="mt-1 text-xs leading-relaxed text-amber-900/90">
@@ -338,7 +338,7 @@ export default function CustomerProfilePage() {
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
                         placeholder="Create password (min 6 characters)"
-                        className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs outline-none focus:border-[#E11D48]"
+                        className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs outline-none focus:border-[#E4002B]"
                       />
                       {referralEnabled && (
                         <input
@@ -349,7 +349,7 @@ export default function CustomerProfilePage() {
                             setSetupReferralCode(e.target.value.toUpperCase())
                           }
                           placeholder="Friend's Referral Code (Optional — e.g. KF-A1B2C3)"
-                          className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 font-mono text-xs uppercase outline-none focus:border-[#E11D48]"
+                          className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 font-mono text-xs uppercase outline-none focus:border-[#E4002B]"
                         />
                       )}
                       {pwError && (
@@ -360,7 +360,7 @@ export default function CustomerProfilePage() {
                       <button
                         type="submit"
                         disabled={savingPassword || newPassword.length < 6}
-                        className="w-full rounded-xl bg-[#E11D48] py-2 text-xs font-bold text-white hover:bg-[#BE123C] disabled:opacity-50"
+                        className="w-full rounded-xl bg-[#E4002B] py-2 text-xs font-bold text-white hover:bg-[#C20024] disabled:opacity-50"
                       >
                         {savingPassword ? "Saving..." : "Save Login Password"}
                       </button>
@@ -389,7 +389,7 @@ export default function CustomerProfilePage() {
                         }}
                         className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1 text-[11px] font-bold text-zinc-700 hover:bg-zinc-50"
                       >
-                        <KeyRound className="h-3 w-3 text-[#E11D48]" />
+                        <KeyRound className="h-3 w-3 text-[#E4002B]" />
                         <span>{showChangePw ? "Close" : "Change Password"}</span>
                       </button>
                     )}
@@ -407,7 +407,7 @@ export default function CustomerProfilePage() {
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
                         placeholder="New password (min 6 characters)"
-                        className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs outline-none focus:border-[#E11D48]"
+                        className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs outline-none focus:border-[#E4002B]"
                       />
                       {pwError && (
                         <p className="text-[11px] font-semibold text-rose-700">
@@ -417,7 +417,7 @@ export default function CustomerProfilePage() {
                       <button
                         type="submit"
                         disabled={savingPassword || newPassword.length < 6}
-                        className="w-full rounded-lg bg-[#E11D48] py-1.5 text-xs font-bold text-white hover:bg-[#BE123C] disabled:opacity-50"
+                        className="w-full rounded-lg bg-[#E4002B] py-1.5 text-xs font-bold text-white hover:bg-[#C20024] disabled:opacity-50"
                       >
                         {savingPassword ? "Updating..." : "Update Password"}
                       </button>
@@ -426,7 +426,7 @@ export default function CustomerProfilePage() {
                   <div className="mt-3 space-y-2.5 text-xs">
                     <div className="rounded-xl bg-zinc-50 p-3">
                       <p className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500">
-                        <User className="h-3.5 w-3.5 text-[#E11D48]" />
+                        <User className="h-3.5 w-3.5 text-[#E4002B]" />
                         <span>Full Name</span>
                       </p>
                       <p className="mt-0.5 font-bold text-zinc-900">
@@ -435,7 +435,7 @@ export default function CustomerProfilePage() {
                     </div>
                     <div className="rounded-xl bg-zinc-50 p-3">
                       <p className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500">
-                        <Phone className="h-3.5 w-3.5 text-[#E11D48]" />
+                        <Phone className="h-3.5 w-3.5 text-[#E4002B]" />
                         <span>Mobile / WhatsApp</span>
                       </p>
                       <p className="mt-0.5 font-bold text-zinc-900">
@@ -444,7 +444,7 @@ export default function CustomerProfilePage() {
                     </div>
                     <div className="rounded-xl bg-zinc-50 p-3">
                       <p className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500">
-                        <Mail className="h-3.5 w-3.5 text-[#E11D48]" />
+                        <Mail className="h-3.5 w-3.5 text-[#E4002B]" />
                         <span>Email</span>
                       </p>
                       <p className="mt-0.5 break-all font-bold text-zinc-900">
@@ -457,7 +457,7 @@ export default function CustomerProfilePage() {
                     {user.defaultAddress && (
                       <div className="rounded-xl bg-zinc-50 p-3">
                         <p className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500">
-                          <MapPin className="h-3.5 w-3.5 text-[#E11D48]" />
+                          <MapPin className="h-3.5 w-3.5 text-[#E4002B]" />
                           <span>Default Address</span>
                         </p>
                         <p className="mt-0.5 font-bold text-zinc-900">
@@ -481,10 +481,10 @@ export default function CustomerProfilePage() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="flex items-center gap-2 text-base font-extrabold text-zinc-900">
-                    <ShoppingBag className="h-4 w-4 text-[#E11D48]" />
+                    <ShoppingBag className="h-4 w-4 text-[#E4002B]" />
                     <span>My Order History</span>
                   </h2>
-                  <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-[#E11D48]">
+                  <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-[#E4002B]">
                     {orders.length}
                   </span>
                 </div>
@@ -497,7 +497,7 @@ export default function CustomerProfilePage() {
                       </p>
                       <Link
                         href="/"
-                        className="mt-3 inline-flex rounded-xl bg-[#E11D48] px-4 py-2 text-xs font-bold text-white hover:bg-[#BE123C]"
+                        className="mt-3 inline-flex rounded-xl bg-[#E4002B] px-4 py-2 text-xs font-bold text-white hover:bg-[#C20024]"
                       >
                         Explore Kitchens →
                       </Link>
@@ -556,7 +556,7 @@ export default function CustomerProfilePage() {
                               </Link>
                               <Link
                                 href={reorderHref}
-                                className="rounded-lg bg-[#E11D48] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#BE123C]"
+                                className="rounded-lg bg-[#E4002B] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#C20024]"
                               >
                                 Order Again
                               </Link>
@@ -576,10 +576,10 @@ export default function CustomerProfilePage() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="flex items-center gap-2 text-base font-extrabold text-zinc-900">
-                    <MessageSquareReply className="h-4 w-4 text-[#E11D48]" />
+                    <MessageSquareReply className="h-4 w-4 text-[#E4002B]" />
                     <span>My Reviews &amp; Replies</span>
                   </h2>
-                  <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-[#E11D48]">
+                  <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-[#E4002B]">
                     {reviews.length}
                   </span>
                 </div>
@@ -610,7 +610,7 @@ export default function CustomerProfilePage() {
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <Link
                             href={`/restaurants/${rv.areaSlug}/${rv.restaurantSlug}`}
-                            className="text-sm font-extrabold text-zinc-900 hover:text-[#E11D48]"
+                            className="text-sm font-extrabold text-zinc-900 hover:text-[#E4002B]"
                           >
                             {rv.restaurantName}
                           </Link>
@@ -633,7 +633,7 @@ export default function CustomerProfilePage() {
 
                         {rv.partnerReply && (
                           <div className="mt-3 rounded-xl border border-rose-100 bg-rose-50/70 p-3">
-                            <p className="text-[11px] font-extrabold text-[#E11D48]">
+                            <p className="text-[11px] font-extrabold text-[#E4002B]">
                               Reply from {rv.restaurantName}
                             </p>
                             <p className="mt-1 text-xs leading-relaxed text-zinc-700">
@@ -661,7 +661,7 @@ export default function CustomerProfilePage() {
                                 setReplyingReviewId(rv.id);
                                 setReplyDraft(rv.customerReply ?? "");
                               }}
-                              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-700 hover:border-rose-200 hover:bg-rose-50 hover:text-[#E11D48]"
+                              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-700 hover:border-rose-200 hover:bg-rose-50 hover:text-[#E4002B]"
                             >
                               <MessageSquareReply className="h-3 w-3" />
                               <span>
@@ -681,7 +681,7 @@ export default function CustomerProfilePage() {
                               value={replyDraft}
                               onChange={(e) => setReplyDraft(e.target.value)}
                               placeholder={`Write a reply to ${rv.restaurantName}...`}
-                              className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-xs outline-none focus:border-[#E11D48]"
+                              className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-xs outline-none focus:border-[#E4002B]"
                             />
                             <div className="flex items-center justify-end gap-2">
                               <button
@@ -701,7 +701,7 @@ export default function CustomerProfilePage() {
                                   replyDraft.trim().length === 0
                                 }
                                 onClick={() => void handleCustomerReply(rv.id)}
-                                className="inline-flex items-center gap-1 rounded-lg bg-[#E11D48] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#BE123C] disabled:opacity-50"
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#E4002B] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#C20024] disabled:opacity-50"
                               >
                                 <Send className="h-3 w-3" />
                                 <span>Send Reply</span>

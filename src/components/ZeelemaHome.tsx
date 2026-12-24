@@ -249,7 +249,7 @@ function RestaurantCard({
         {/* Top-Left Offer Ribbon, Live Open & Ad Pills */}
         <div className="absolute top-2.5 left-2.5 z-10 flex max-w-[78%] flex-wrap items-center gap-1.5">
           {shortOffer && (
-            <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-[#E11D48] px-2.5 py-0.5 text-[10.5px] font-extrabold text-white shadow-sm">
+            <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-[#E4002B] px-2.5 py-0.5 text-[10.5px] font-extrabold text-white shadow-sm">
               <BadgePercent className="h-3 w-3 shrink-0" />
               <span className="truncate">{shortOffer}</span>
             </span>
@@ -280,7 +280,7 @@ function RestaurantCard({
         >
           <Heart
             className={`h-4 w-4 transition ${
-              isFavorite ? "fill-[#E11D48] text-[#E11D48]" : "text-zinc-700"
+              isFavorite ? "fill-[#E4002B] text-[#E4002B]" : "text-zinc-700"
             }`}
             strokeWidth={2.3}
           />
@@ -288,7 +288,7 @@ function RestaurantCard({
 
         {/* Bottom-Left Delivery Time Pill */}
         <span className="absolute bottom-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-extrabold text-zinc-900 shadow-sm backdrop-blur-md">
-          <Clock className="h-3 w-3 text-[#E11D48]" />
+          <Clock className="h-3 w-3 text-[#E4002B]" />
           <span>
             {fulfillmentMode === "pickup" || !restaurant.deliveryEnabled
               ? "Pick-up 15m"
@@ -316,7 +316,7 @@ function RestaurantCard({
               className="h-full w-full object-cover"
             />
           ) : (
-            <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#E11D48] to-[#9F1239] text-xs font-extrabold tracking-tight text-white">
+            <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#E4002B] to-[#FF6A00] text-xs font-extrabold tracking-tight text-white">
               {logoInitials}
             </span>
           )}
@@ -325,7 +325,7 @@ function RestaurantCard({
         {/* Closed Translucent Overlay */}
         {!restaurant.isOpen && (
           <div className="absolute inset-0 z-[5] flex flex-col items-center justify-center gap-1.5 bg-black/55 px-3 text-center backdrop-blur-[1px]">
-            <span className="rounded-full bg-white px-3 py-1 text-xs font-extrabold text-[#E11D48] shadow-sm">
+            <span className="rounded-full bg-white px-3 py-1 text-xs font-extrabold text-[#E4002B] shadow-sm">
               Closed Now
             </span>
             <span className="rounded-full bg-black/70 px-2.5 py-0.5 text-[10.5px] font-semibold text-white">
@@ -342,12 +342,12 @@ function RestaurantCard({
           <h3 className="font-display truncate text-[16px] font-extrabold leading-snug tracking-tight text-zinc-900 sm:text-[17px]">
             {restaurant.name}
           </h3>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-extrabold text-zinc-900 ring-1 ring-amber-200/70">
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#FFF5EE] px-2 py-0.5 text-[11px] font-extrabold text-[#111111] ring-1 ring-[#FFB81C]/60">
             <Star
               className={`h-3 w-3 ${
                 restaurant.reviewCount > 0
-                  ? "fill-amber-400 text-amber-400"
-                  : "text-amber-400"
+                  ? "fill-[#FFB81C] text-[#FFB81C]"
+                  : "text-[#FFB81C]"
               }`}
             />
             <span>{restaurant.rating.toFixed(1)}</span>
@@ -375,7 +375,7 @@ function RestaurantCard({
                   ? "text-zinc-700"
                   : restaurant.deliveryFeePkr === 0
                   ? "text-emerald-700"
-                  : "text-[#E11D48]"
+                  : "text-[#E4002B]"
               }`}
             >
               <Bike className="h-3.5 w-3.5 shrink-0" />
@@ -1345,10 +1345,10 @@ export function ZeelemaHome({
   return (
     <div
       dir={lang === "ur" ? "rtl" : "ltr"}
-      className="min-h-screen overflow-x-clip bg-white pb-24 text-zinc-900 md:pb-0"
+      className="min-h-screen overflow-x-clip bg-[#FFF5EE] pb-24 text-[#111111] md:pb-0"
     >
-      {/* MOBILE NATIVE-APP CRIMSON CURVED HEADER + HERO */}
-      <section className="relative bg-gradient-to-b from-[#E11D48] via-[#E11D48] to-[#C81340] px-4 pt-3 pb-10 text-white md:hidden">
+      {/* MOBILE NATIVE-APP FIERY RED-ORANGE CURVED HEADER + HERO */}
+      <section className="relative bg-gradient-to-br from-[#E4002B] via-[#E4002B] to-[#FF6A00] px-4 pt-3 pb-10 text-white md:hidden">
         {/* Row 1: Real Khaofox Logo + Favorite Heart + Language */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -1373,7 +1373,7 @@ export function ZeelemaHome({
               <span className="relative flex shrink-0 items-center">
                 <MapPin className="h-3.5 w-3.5 text-white" strokeWidth={2.5} />
                 {isLiveLocation && (
-                  <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-[#E11D48]" />
+                  <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-[#E4002B]" />
                 )}
               </span>
               <span className="truncate text-xs font-bold tracking-tight text-white">
@@ -1397,7 +1397,7 @@ export function ZeelemaHome({
               aria-label="Favourite restaurants"
               className={`relative flex h-8 w-8 items-center justify-center rounded-full transition active:scale-95 ${
                 smartFilter === "favorites"
-                  ? "bg-white text-[#E11D48] shadow-sm"
+                  ? "bg-white text-[#E4002B] shadow-sm"
                   : "bg-white/15 text-white backdrop-blur-xs"
               }`}
             >
@@ -1410,7 +1410,7 @@ export function ZeelemaHome({
                 strokeWidth={2.2}
               />
               {favoriteIds.length > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-400 px-1 text-[9px] font-extrabold text-zinc-900">
+                <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#FFB81C] px-1 text-[9px] font-extrabold text-[#111111]">
                   {favoriteIds.length}
                 </span>
               )}
@@ -1522,7 +1522,7 @@ export function ZeelemaHome({
               className="flex items-center gap-2 rounded-full border border-zinc-200 bg-zinc-50/80 px-4 py-2 text-sm transition hover:border-amber-300 hover:bg-amber-50/40"
             >
               <span className="relative flex items-center">
-                <MapPin className="h-4 w-4 shrink-0 text-[#E11D48]" strokeWidth={2.2} />
+                <MapPin className="h-4 w-4 shrink-0 text-[#E4002B]" strokeWidth={2.2} />
                 {isLiveLocation && (
                   <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white" />
                 )}
@@ -1533,7 +1533,7 @@ export function ZeelemaHome({
               <span className="text-zinc-300">|</span>
               <span className="font-medium text-zinc-600">{selectedAreaLabel}</span>
               <ChevronDown
-                className={`h-4 w-4 text-[#E11D48] transition-transform ${
+                className={`h-4 w-4 text-[#E4002B] transition-transform ${
                   areaMenuOpen ? "rotate-180" : ""
                 }`}
               />
@@ -1545,7 +1545,7 @@ export function ZeelemaHome({
                   type="button"
                   onClick={() => handleAutoDetectLocation(true)}
                   disabled={detectingLocation}
-                  className="mb-1 flex w-full items-center gap-2 rounded-xl bg-rose-50 px-3 py-2.5 text-left text-xs font-bold text-[#E11D48] transition hover:bg-rose-100 disabled:opacity-60"
+                  className="mb-1 flex w-full items-center gap-2 rounded-xl bg-rose-50 px-3 py-2.5 text-left text-xs font-bold text-[#E4002B] transition hover:bg-rose-100 disabled:opacity-60"
                 >
                   <LocateFixed
                     className={`h-4 w-4 shrink-0 ${
@@ -1578,7 +1578,7 @@ export function ZeelemaHome({
                   }}
                   className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
                     selectedArea === "all"
-                      ? "bg-rose-50 text-[#E11D48]"
+                      ? "bg-rose-50 text-[#E4002B]"
                       : "text-zinc-700 hover:bg-zinc-50"
                   }`}
                 >
@@ -1601,7 +1601,7 @@ export function ZeelemaHome({
                       }}
                       className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
                         active
-                          ? "bg-rose-50 text-[#E11D48]"
+                          ? "bg-rose-50 text-[#E4002B]"
                           : "text-zinc-700 hover:bg-zinc-50"
                       }`}
                     >
@@ -1633,11 +1633,11 @@ export function ZeelemaHome({
               className={`relative flex h-8 w-8 items-center justify-center rounded-full border transition active:scale-95 md:hidden ${
                 isLiveLocation
                   ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                  : "border-rose-200 bg-rose-50 text-[#E11D48]"
+                  : "border-rose-200 bg-rose-50 text-[#E4002B]"
               }`}
             >
               {detectingLocation ? (
-                <LocateFixed className="h-4 w-4 animate-spin text-[#E11D48]" strokeWidth={2.2} />
+                <LocateFixed className="h-4 w-4 animate-spin text-[#E4002B]" strokeWidth={2.2} />
               ) : (
                 <MapPin className="h-4 w-4" strokeWidth={2.2} />
               )}
@@ -1671,7 +1671,7 @@ export function ZeelemaHome({
                     setAuthError(null);
                     setAuthModalOpen(true);
                   }}
-                  className="inline-flex rounded-lg bg-[#E11D48] px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-[#BE123C] sm:px-4 sm:py-1.5 sm:text-sm"
+                  className="inline-flex rounded-lg bg-[#E4002B] px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-[#C20024] sm:px-4 sm:py-1.5 sm:text-sm"
                 >
                   <span className="lg:hidden">Join</span>
                   <span className="hidden lg:inline">{t.signup}</span>
@@ -1687,7 +1687,7 @@ export function ZeelemaHome({
             >
               <Globe className="h-3.5 w-3.5 text-zinc-700 sm:h-4 sm:w-4" strokeWidth={2} />
               <span>{t.langCode}</span>
-              <ChevronDown className="hidden h-3.5 w-3.5 text-[#E11D48] sm:inline sm:h-4 sm:w-4" strokeWidth={2.5} />
+              <ChevronDown className="hidden h-3.5 w-3.5 text-[#E4002B] sm:inline sm:h-4 sm:w-4" strokeWidth={2.5} />
             </button>
 
             <div ref={userDropdownRef} className="relative">
@@ -1705,7 +1705,7 @@ export function ZeelemaHome({
                     setAuthModalOpen(true);
                   }
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-rose-50 text-[#E11D48] transition hover:bg-rose-100 sm:h-9 sm:w-9"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-rose-50 text-[#E4002B] transition hover:bg-rose-100 sm:h-9 sm:w-9"
               >
                 <User className="h-4 w-4 sm:h-4.5 sm:w-4.5" strokeWidth={2.2} />
               </button>
@@ -1726,7 +1726,7 @@ export function ZeelemaHome({
                     onClick={() => setUserMenuOpen(false)}
                     className="mt-1 flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
                   >
-                    <User className="h-4 w-4 text-[#E11D48]" />
+                    <User className="h-4 w-4 text-[#E4002B]" />
                     <span>My Profile</span>
                   </Link>
 
@@ -1737,7 +1737,7 @@ export function ZeelemaHome({
                       className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
                     >
                       <span className="flex items-center gap-2.5">
-                        <Gift className="h-4 w-4 text-[#E11D48]" />
+                        <Gift className="h-4 w-4 text-[#E4002B]" />
                         <span>Refer &amp; Earn</span>
                       </span>
                       <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
@@ -1752,10 +1752,10 @@ export function ZeelemaHome({
                     className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
                   >
                     <span className="flex items-center gap-2.5">
-                      <ShoppingBag className="h-4 w-4 text-[#E11D48]" />
+                      <ShoppingBag className="h-4 w-4 text-[#E4002B]" />
                       <span>Order History</span>
                     </span>
-                    <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-[#E11D48]">
+                    <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-[#E4002B]">
                       {pastOrders.length}
                     </span>
                   </Link>
@@ -1768,7 +1768,7 @@ export function ZeelemaHome({
                       setUserMenuOpen(false);
                       void handleCustomerLogout();
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#E11D48] transition hover:bg-rose-50"
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#E4002B] transition hover:bg-rose-50"
                   >
                     <LogOut className="h-4 w-4" />
                     <span>Logout</span>
@@ -1787,7 +1787,7 @@ export function ZeelemaHome({
               onClick={() => setMobileLocationSheetOpen(true)}
               className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl py-0.5 text-left transition active:opacity-80"
             >
-              <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#E11D48] text-white shadow-xs">
+              <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#E4002B] text-white shadow-xs">
                 <MapPin className="h-4 w-4" strokeWidth={2.3} />
                 {isLiveLocation && (
                   <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
@@ -1800,7 +1800,7 @@ export function ZeelemaHome({
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1 text-[10px] font-bold leading-tight">
                   {detectingLocation ? (
-                    <span className="text-[#E11D48]">{t.detectingLoc}</span>
+                    <span className="text-[#E4002B]">{t.detectingLoc}</span>
                   ) : isLiveLocation ? (
                     <span className="inline-flex items-center gap-1 text-emerald-700">
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
@@ -1821,7 +1821,7 @@ export function ZeelemaHome({
                       </span>
                     )}
                   <ChevronDown
-                    className="h-3.5 w-3.5 shrink-0 text-[#E11D48]"
+                    className="h-3.5 w-3.5 shrink-0 text-[#E4002B]"
                     strokeWidth={2.5}
                   />
                 </span>
@@ -1836,7 +1836,7 @@ export function ZeelemaHome({
               className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1.5 text-[11px] font-bold shadow-2xs transition active:scale-95 disabled:opacity-60 ${
                 isLiveLocation
                   ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                  : "border-rose-200 bg-white text-[#E11D48] hover:bg-rose-50"
+                  : "border-rose-200 bg-white text-[#E4002B] hover:bg-rose-50"
               }`}
             >
               <LocateFixed
@@ -1893,7 +1893,7 @@ export function ZeelemaHome({
         <div className="relative z-10 mx-auto max-w-6xl px-4 py-7 sm:py-11">
           <div className="max-w-2xl">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50/90 px-3 py-1 text-[11px] font-bold text-[#B45309] shadow-2xs">
-              <Flame className="h-3.5 w-3.5 text-[#E11D48]" />
+              <Flame className="h-3.5 w-3.5 text-[#E4002B]" />
               {t.heroBadge}
             </span>
 
@@ -1901,7 +1901,7 @@ export function ZeelemaHome({
               <span className="text-lg font-bold text-zinc-700 sm:text-2xl">
                 {t.heroTitlePrefix}
               </span>{" "}
-              <span className="bg-gradient-to-r from-[#E11D48] to-[#F59E0B] bg-clip-text text-4xl font-extrabold text-transparent sm:text-5xl lg:text-[54px] lg:leading-[1.1]">
+              <span className="bg-gradient-to-r from-[#E4002B] to-[#F59E0B] bg-clip-text text-4xl font-extrabold text-transparent sm:text-5xl lg:text-[54px] lg:leading-[1.1]">
                 {t.heroTitleBrand}
               </span>
             </h1>
@@ -1944,7 +1944,7 @@ export function ZeelemaHome({
 
                 <button
                   type="submit"
-                  className="shrink-0 rounded-xl bg-gradient-to-r from-[#E11D48] to-[#BE123C] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:opacity-95"
+                  className="shrink-0 rounded-xl bg-gradient-to-r from-[#E4002B] to-[#C20024] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:opacity-95"
                 >
                   {t.findFood}
                 </button>
@@ -1965,7 +1965,7 @@ export function ZeelemaHome({
                           .getElementById("matching-dishes-section")
                           ?.scrollIntoView({ behavior: "smooth" });
                       }}
-                      className="text-[11px] font-bold text-[#E11D48] hover:underline"
+                      className="text-[11px] font-bold text-[#E4002B] hover:underline"
                     >
                       View all →
                     </button>
@@ -2001,7 +2001,7 @@ export function ZeelemaHome({
                                 {dish.name}
                               </p>
                               {dish.isDeal && (
-                                <span className="shrink-0 rounded bg-rose-100 px-1.5 py-0.5 text-[9px] font-extrabold text-[#E11D48] uppercase">
+                                <span className="shrink-0 rounded bg-rose-100 px-1.5 py-0.5 text-[9px] font-extrabold text-[#E4002B] uppercase">
                                   Deal
                                 </span>
                               )}
@@ -2012,7 +2012,7 @@ export function ZeelemaHome({
                             </p>
                           </div>
                           <div className="shrink-0 text-right">
-                            <p className="text-xs font-extrabold text-[#E11D48]">
+                            <p className="text-xs font-extrabold text-[#E4002B]">
                               {dish.hasVariants ? "From " : ""}Rs.{" "}
                               {dish.pricePkr.toLocaleString()}
                             </p>
@@ -2041,7 +2041,7 @@ export function ZeelemaHome({
                       .getElementById("restaurants-list")
                       ?.scrollIntoView({ behavior: "smooth" });
                   }}
-                  className="rounded-full border border-zinc-200 bg-white/90 px-2.5 py-1 font-semibold text-zinc-700 backdrop-blur-xs transition hover:border-[#E11D48] hover:text-[#E11D48]"
+                  className="rounded-full border border-zinc-200 bg-white/90 px-2.5 py-1 font-semibold text-zinc-700 backdrop-blur-xs transition hover:border-[#E4002B] hover:text-[#E4002B]"
                 >
                   {dish}
                 </button>
@@ -2051,8 +2051,8 @@ export function ZeelemaHome({
         </div>
       </section>
 
-      {/* CURVED WHITE APP SHEET RISING OVER MOBILE HERO */}
-      <div className="relative z-10 -mt-5 rounded-t-[26px] bg-white pt-4 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] md:mt-0 md:rounded-none md:pt-0 md:shadow-none">
+      {/* CURVED WARM CREAM APP SHEET RISING OVER MOBILE HERO */}
+      <div className="relative z-10 -mt-5 rounded-t-[26px] bg-[#FFF5EE] pt-4 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] md:mt-0 md:rounded-none md:bg-[#FFF5EE] md:pt-0 md:shadow-none">
         {/* Mobile Quick Service / Filter Colorful 3D App Icons Strip */}
         <section className="mx-auto max-w-6xl px-3 pt-1 pb-2 md:hidden">
           <div className="no-scrollbar -mx-3 flex items-start gap-2.5 overflow-x-auto px-4 pt-1.5 pb-2">
@@ -2129,7 +2129,7 @@ export function ZeelemaHome({
                 <span
                   className={`relative flex h-14 w-14 items-center justify-center rounded-2xl bg-white p-0.5 transition ${
                     item.active
-                      ? "ring-2 ring-[#E11D48] ring-offset-2 shadow-md shadow-rose-500/15"
+                      ? "ring-2 ring-[#E4002B] ring-offset-2 shadow-md shadow-rose-500/15"
                       : "shadow-[0_2px_10px_rgba(0,0,0,0.06)] ring-1 ring-zinc-100"
                   }`}
                 >
@@ -2141,14 +2141,14 @@ export function ZeelemaHome({
                     className="h-full w-full rounded-[14px] object-cover"
                   />
                   {item.badge !== null && (
-                    <span className="absolute -top-1 -right-1 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-[#E11D48] px-1 text-[9px] font-extrabold text-white shadow-xs ring-2 ring-white">
+                    <span className="absolute -top-1 -right-1 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-[#E4002B] px-1 text-[9px] font-extrabold text-white shadow-xs ring-2 ring-white">
                       {item.badge}
                     </span>
                   )}
                 </span>
                 <span
                   className={`text-[11px] font-bold leading-tight ${
-                    item.active ? "text-[#E11D48]" : "text-zinc-800"
+                    item.active ? "text-[#E4002B]" : "text-zinc-800"
                   }`}
                 >
                   {item.label}
@@ -2175,7 +2175,7 @@ export function ZeelemaHome({
                 onClick={() => setFulfillmentMode("delivery")}
                 className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                   fulfillmentMode === "delivery"
-                    ? "bg-[#E11D48] text-white shadow-xs"
+                    ? "bg-[#E4002B] text-white shadow-xs"
                     : "text-zinc-700 hover:text-zinc-900"
                 }`}
               >
@@ -2187,7 +2187,7 @@ export function ZeelemaHome({
                 onClick={() => setFulfillmentMode("pickup")}
                 className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                   fulfillmentMode === "pickup"
-                    ? "bg-[#E11D48] text-white shadow-xs"
+                    ? "bg-[#E4002B] text-white shadow-xs"
                     : "text-zinc-700 hover:text-zinc-900"
                 }`}
               >
@@ -2218,7 +2218,7 @@ export function ZeelemaHome({
                   <div
                     className={`w-full overflow-hidden rounded-2xl bg-[#F5F5F5] transition ${
                       active
-                        ? "ring-2 ring-[#E11D48] ring-offset-2"
+                        ? "ring-2 ring-[#E4002B] ring-offset-2"
                         : "hover:shadow-md"
                     }`}
                   >
@@ -2233,7 +2233,7 @@ export function ZeelemaHome({
                   <span
                     className={`mt-1.5 text-[11.5px] font-bold md:text-[13px] ${
                       active
-                        ? "text-[#E11D48] underline underline-offset-4"
+                        ? "text-[#E4002B] underline underline-offset-4"
                         : "text-zinc-800"
                     }`}
                   >
@@ -2276,14 +2276,14 @@ export function ZeelemaHome({
                 <h2 className="truncate text-base font-extrabold tracking-tight text-zinc-900 sm:text-xl">
                   Matching Dishes for &ldquo;{searchQuery.trim()}&rdquo;
                 </h2>
-                <span className="shrink-0 rounded-full bg-[#E11D48] px-2.5 py-0.5 text-xs font-extrabold text-white">
+                <span className="shrink-0 rounded-full bg-[#E4002B] px-2.5 py-0.5 text-xs font-extrabold text-white">
                   {matchingDishes.length}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-600 hover:border-rose-200 hover:text-[#E11D48]"
+                className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-600 hover:border-rose-200 hover:text-[#E4002B]"
               >
                 <span>Clear search</span>
                 <X className="h-3 w-3" />
@@ -2316,7 +2316,7 @@ export function ZeelemaHome({
                         className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                       />
                       {dish.isDeal && (
-                        <span className="absolute top-2 left-2 rounded-full bg-[#E11D48] px-2 py-0.5 text-[9px] font-extrabold text-white shadow-xs uppercase">
+                        <span className="absolute top-2 left-2 rounded-full bg-[#E4002B] px-2 py-0.5 text-[9px] font-extrabold text-white shadow-xs uppercase">
                           Deal
                         </span>
                       )}
@@ -2336,11 +2336,11 @@ export function ZeelemaHome({
                       </p>
 
                       <div className="mt-auto flex items-center justify-between gap-1 pt-2">
-                        <span className="truncate text-xs font-extrabold text-[#E11D48] sm:text-sm">
+                        <span className="truncate text-xs font-extrabold text-[#E4002B] sm:text-sm">
                           {dish.hasVariants ? "From " : ""}Rs.{" "}
                           {dish.pricePkr.toLocaleString()}
                         </span>
-                        <span className="shrink-0 rounded-lg bg-rose-50 px-2 py-1 text-[10px] font-extrabold text-[#E11D48] transition group-hover:bg-[#E11D48] group-hover:text-white sm:text-[11px]">
+                        <span className="shrink-0 rounded-lg bg-rose-50 px-2 py-1 text-[10px] font-extrabold text-[#E4002B] transition group-hover:bg-[#E4002B] group-hover:text-white sm:text-[11px]">
                           Order →
                         </span>
                       </div>
@@ -2355,7 +2355,7 @@ export function ZeelemaHome({
                 <button
                   type="button"
                   onClick={() => setShowAllMatchedDishes((prev) => !prev)}
-                  className="rounded-xl border border-rose-200 bg-white px-4 py-1.5 text-xs font-bold text-[#E11D48] transition hover:bg-rose-50"
+                  className="rounded-xl border border-rose-200 bg-white px-4 py-1.5 text-xs font-bold text-[#E4002B] transition hover:bg-rose-50"
                 >
                   {showAllMatchedDishes
                     ? "Show Fewer Dishes"
@@ -2373,14 +2373,14 @@ export function ZeelemaHome({
                 ? `${selectedCategory} Restaurants`
                 : t.allRestaurantsTitle}
             </h2>
-            <span className="shrink-0 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-extrabold text-[#E11D48]">
+            <span className="shrink-0 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-extrabold text-[#E4002B]">
               {filteredRestaurants.length}
             </span>
             {selectedCategory !== "All" && (
               <button
                 type="button"
                 onClick={() => setSelectedCategory("All")}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-[#E11D48] hover:bg-rose-100"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-[#E4002B] hover:bg-rose-100"
               >
                 <span>{selectedCategory}</span>
                 <X className="h-3 w-3" />
@@ -2394,14 +2394,14 @@ export function ZeelemaHome({
             aria-label="Open restaurant filters"
             className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold shadow-2xs transition active:scale-95 ${
               smartFilter !== "all"
-                ? "border-[#E11D48] bg-rose-50 text-[#E11D48]"
+                ? "border-[#E4002B] bg-rose-50 text-[#E4002B]"
                 : "border-zinc-200 bg-white text-zinc-800 hover:border-rose-200 hover:bg-rose-50/50"
             }`}
           >
-            <SlidersHorizontal className="h-3.5 w-3.5 text-[#E11D48]" />
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#E4002B]" />
             <span>Filter</span>
             {smartFilter !== "all" && (
-              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#E11D48] text-[10px] font-extrabold text-white">
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#E4002B] text-[10px] font-extrabold text-white">
                 1
               </span>
             )}
@@ -2429,7 +2429,7 @@ export function ZeelemaHome({
                 className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition active:scale-95 ${
                   active
                     ? "border-zinc-900 bg-zinc-900 text-white shadow-xs"
-                    : "border-zinc-200 bg-white text-zinc-700 hover:border-rose-200 hover:text-[#E11D48]"
+                    : "border-zinc-200 bg-white text-zinc-700 hover:border-rose-200 hover:text-[#E4002B]"
                 }`}
               >
                 {chip.label}
@@ -2449,7 +2449,7 @@ export function ZeelemaHome({
                   setSelectedCategory("All");
                   setSearchQuery("");
                 }}
-                className="mt-3 rounded-xl bg-[#E11D48] px-4 py-2 text-xs font-bold text-white hover:bg-[#BE123C]"
+                className="mt-3 rounded-xl bg-[#E4002B] px-4 py-2 text-xs font-bold text-white hover:bg-[#C20024]"
               >
                 Show All Restaurants
               </button>
@@ -2480,7 +2480,7 @@ export function ZeelemaHome({
         <div className="rounded-3xl border border-rose-100 bg-gradient-to-br from-rose-50/70 via-white to-amber-50/60 p-6 sm:p-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-3 py-1 text-[11px] font-bold text-[#E11D48]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-3 py-1 text-[11px] font-bold text-[#E4002B]">
                 <Flame className="h-3.5 w-3.5" />
                 Dil Se, Ghar Tak
               </span>
@@ -2494,7 +2494,7 @@ export function ZeelemaHome({
             </div>
             <Link
               href="/partner/register"
-              className="inline-flex shrink-0 items-center justify-center rounded-xl bg-[#E11D48] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#BE123C]"
+              className="inline-flex shrink-0 items-center justify-center rounded-xl bg-[#E4002B] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#C20024]"
             >
               Join as Restaurant (2 Months Free) →
             </Link>
@@ -2502,7 +2502,7 @@ export function ZeelemaHome({
 
           <div className="mt-6 grid gap-4 sm:grid-cols-3">
             <div className="rounded-2xl border border-zinc-200/80 bg-white p-5">
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-sm font-extrabold text-[#E11D48]">
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-sm font-extrabold text-[#E4002B]">
                 1
               </span>
               <h3 className="mt-3 text-sm font-bold text-zinc-900">
@@ -2562,7 +2562,7 @@ export function ZeelemaHome({
                 <div className="hidden flex-col justify-between bg-[#27272A] p-7 text-white md:col-span-5 md:flex">
                   <div>
                     <div className="inline-flex items-center gap-2 rounded-2xl bg-white/10 px-3 py-1.5">
-                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E11D48] text-white">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E4002B] text-white">
                         <Bike className="h-4 w-4" />
                       </span>
                       <span className="text-base font-extrabold tracking-tight">
@@ -2678,7 +2678,7 @@ export function ZeelemaHome({
                         setAuthError(null);
                         setAuthStep("email");
                       }}
-                      className="w-full rounded-2xl bg-[#E11D48] py-3 text-sm font-extrabold text-white shadow-sm shadow-rose-500/20 transition hover:bg-[#BE123C] active:scale-[0.99]"
+                      className="w-full rounded-2xl bg-[#E4002B] py-3 text-sm font-extrabold text-white shadow-sm shadow-rose-500/20 transition hover:bg-[#C20024] active:scale-[0.99]"
                     >
                       Log in
                     </button>
@@ -2698,11 +2698,11 @@ export function ZeelemaHome({
 
                   <p className="mt-5 text-[11px] leading-relaxed text-zinc-500">
                     By signing up, you agree to Khaofox&apos;s{" "}
-                    <span className="font-semibold text-[#E11D48]">
+                    <span className="font-semibold text-[#E4002B]">
                       Terms and Conditions
                     </span>{" "}
                     and{" "}
-                    <span className="font-semibold text-[#E11D48]">
+                    <span className="font-semibold text-[#E4002B]">
                       Privacy Policy
                     </span>
                     .
@@ -2710,20 +2710,20 @@ export function ZeelemaHome({
 
                   <div className="mt-4 flex items-center justify-between rounded-2xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-xs">
                     <span className="flex items-center gap-1.5 font-semibold text-zinc-700">
-                      <Store className="h-4 w-4 text-[#E11D48]" />
+                      <Store className="h-4 w-4 text-[#E4002B]" />
                       <span>Restaurant Partner?</span>
                     </span>
                     <div className="flex gap-2">
                       <Link
                         href="/partner/login"
-                        className="font-bold text-zinc-700 hover:text-[#E11D48]"
+                        className="font-bold text-zinc-700 hover:text-[#E4002B]"
                       >
                         Login
                       </Link>
                       <span className="text-zinc-300">|</span>
                       <Link
                         href="/partner/register"
-                        className="font-bold text-[#E11D48] hover:underline"
+                        className="font-bold text-[#E4002B] hover:underline"
                       >
                         Register
                       </Link>
@@ -2772,7 +2772,7 @@ export function ZeelemaHome({
                     />
                     <path
                       d="M14 24l26-14 26 14-26 17-26-17z"
-                      fill="#E11D48"
+                      fill="#E4002B"
                     />
                     <rect
                       x="22"
@@ -2788,7 +2788,7 @@ export function ZeelemaHome({
                       textAnchor="middle"
                       fontSize="16"
                       fontWeight="bold"
-                      fill="#E11D48"
+                      fill="#E4002B"
                     >
                       @
                     </text>
@@ -2898,7 +2898,7 @@ export function ZeelemaHome({
                     value={authEmail}
                     onChange={(e) => setAuthEmail(e.target.value)}
                     placeholder="WhatsApp number or Email"
-                    className="w-full rounded-xl border border-zinc-300 px-4 py-3 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-[#E11D48]"
+                    className="w-full rounded-xl border border-zinc-300 px-4 py-3 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-[#E4002B]"
                   />
 
                   {authError && (
@@ -2914,7 +2914,7 @@ export function ZeelemaHome({
                       (!authEmail.includes("@") &&
                         authEmail.replace(/\D/g, "").length < 10)
                     }
-                    className="w-full rounded-xl bg-[#E11D48] py-3 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-500"
+                    className="w-full rounded-xl bg-[#E4002B] py-3 text-sm font-bold text-white transition hover:bg-[#C20024] disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-500"
                   >
                     {authSubmitting ? "Checking..." : "Continue"}
                   </button>
@@ -3005,7 +3005,7 @@ export function ZeelemaHome({
                       setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 4))
                     }
                     placeholder="4-digit code (e.g. 4821)"
-                    className="w-full rounded-xl border border-zinc-300 px-4 py-3 text-center font-mono text-xl font-bold tracking-[0.5em] text-zinc-900 outline-none focus:border-[#E11D48]"
+                    className="w-full rounded-xl border border-zinc-300 px-4 py-3 text-center font-mono text-xl font-bold tracking-[0.5em] text-zinc-900 outline-none focus:border-[#E4002B]"
                   />
 
                   {authError && (
@@ -3017,7 +3017,7 @@ export function ZeelemaHome({
                   <button
                     type="submit"
                     disabled={authSubmitting || otpCode.length !== 4}
-                    className="w-full rounded-xl bg-[#E11D48] py-3 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-500"
+                    className="w-full rounded-xl bg-[#E4002B] py-3 text-sm font-bold text-white transition hover:bg-[#C20024] disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-500"
                   >
                     {authSubmitting ? "Verifying..." : "Verify & Continue"}
                   </button>
@@ -3346,7 +3346,7 @@ export function ZeelemaHome({
                       value={authName}
                       onChange={(e) => setAuthName(e.target.value)}
                       placeholder="e.g. Ali Raza"
-                      className="mt-1 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#E11D48]"
+                      className="mt-1 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#E4002B]"
                     />
                   </div>
                   <div>
@@ -3361,7 +3361,7 @@ export function ZeelemaHome({
                       value={authPassword}
                       onChange={(e) => setAuthPassword(e.target.value)}
                       placeholder="Min 6 characters"
-                      className="mt-1 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#E11D48]"
+                      className="mt-1 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#E4002B]"
                     />
                   </div>
                   {referralEnabled && (
@@ -3377,7 +3377,7 @@ export function ZeelemaHome({
                           setAuthReferralCode(e.target.value.toUpperCase())
                         }
                         placeholder="e.g. KF-A1B2C3"
-                        className="mt-1 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 font-mono text-sm uppercase outline-none focus:border-[#E11D48]"
+                        className="mt-1 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 font-mono text-sm uppercase outline-none focus:border-[#E4002B]"
                       />
                     </div>
                   )}
@@ -3390,7 +3390,7 @@ export function ZeelemaHome({
                       value={authAddress}
                       onChange={(e) => setAuthAddress(e.target.value)}
                       placeholder="Mohalla / Street / Near landmark"
-                      className="mt-1 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#E11D48]"
+                      className="mt-1 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#E4002B]"
                     />
                   </div>
 
@@ -3403,7 +3403,7 @@ export function ZeelemaHome({
                   <button
                     type="submit"
                     disabled={authSubmitting || authPassword.length < 6}
-                    className="w-full rounded-xl bg-[#E11D48] py-3 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                    className="w-full rounded-xl bg-[#E4002B] py-3 text-sm font-bold text-white transition hover:bg-[#C20024] disabled:opacity-50"
                   >
                     {authSubmitting ? "Saving..." : "Finish & Continue"}
                   </button>
@@ -3486,7 +3486,7 @@ export function ZeelemaHome({
                       value={authPassword}
                       onChange={(e) => setAuthPassword(e.target.value)}
                       placeholder="Min 6 characters"
-                      className="mt-1 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#E11D48]"
+                      className="mt-1 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#E4002B]"
                     />
                   </div>
 
@@ -3503,7 +3503,7 @@ export function ZeelemaHome({
                           setAuthReferralCode(e.target.value.toUpperCase())
                         }
                         placeholder="e.g. KF-A1B2C3"
-                        className="mt-1 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 font-mono text-sm uppercase outline-none focus:border-[#E11D48]"
+                        className="mt-1 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 font-mono text-sm uppercase outline-none focus:border-[#E4002B]"
                       />
                     </div>
                   )}
@@ -3517,7 +3517,7 @@ export function ZeelemaHome({
                   <button
                     type="submit"
                     disabled={authSubmitting || authPassword.length < 6}
-                    className="w-full rounded-xl bg-[#E11D48] py-3 text-sm font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                    className="w-full rounded-xl bg-[#E4002B] py-3 text-sm font-bold text-white transition hover:bg-[#C20024] disabled:opacity-50"
                   >
                     {authSubmitting ? "Saving..." : "Save Password & Continue"}
                   </button>
@@ -3577,7 +3577,7 @@ export function ZeelemaHome({
                             value={authName}
                             onChange={(e) => setAuthName(e.target.value)}
                             placeholder="e.g. Ali Raza"
-                            className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E11D48]"
+                            className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E4002B]"
                           />
                         </div>
                       </div>
@@ -3594,7 +3594,7 @@ export function ZeelemaHome({
                             value={authPhone}
                             onChange={(e) => setAuthPhone(e.target.value)}
                             placeholder="0300-1234567"
-                            className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E11D48]"
+                            className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E4002B]"
                           />
                         </div>
                       </div>
@@ -3610,7 +3610,7 @@ export function ZeelemaHome({
                             value={authAddress}
                             onChange={(e) => setAuthAddress(e.target.value)}
                             placeholder="Mohalla / Street / Near landmark"
-                            className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E11D48]"
+                            className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E4002B]"
                           />
                         </div>
                       </div>
@@ -3631,7 +3631,7 @@ export function ZeelemaHome({
                         value={authPassword}
                         onChange={(e) => setAuthPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E11D48]"
+                        className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E4002B]"
                       />
                     </div>
                   </div>
@@ -3642,7 +3642,7 @@ export function ZeelemaHome({
                         Referral Code (Optional — Get Rs. 150 OFF)
                       </label>
                       <div className="relative mt-1">
-                        <Gift className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#E11D48]" />
+                        <Gift className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#E4002B]" />
                         <input
                           type="text"
                           maxLength={20}
@@ -3651,7 +3651,7 @@ export function ZeelemaHome({
                             setAuthReferralCode(e.target.value.toUpperCase())
                           }
                           placeholder="e.g. KF-A1B2C3"
-                          className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 font-mono text-sm uppercase outline-none focus:border-[#E11D48]"
+                          className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 font-mono text-sm uppercase outline-none focus:border-[#E4002B]"
                         />
                       </div>
                     </div>
@@ -3666,7 +3666,7 @@ export function ZeelemaHome({
                   <button
                     type="submit"
                     disabled={authSubmitting}
-                    className="w-full rounded-xl bg-[#E11D48] py-3 text-sm font-bold text-white shadow-xs transition hover:bg-[#BE123C] disabled:opacity-50"
+                    className="w-full rounded-xl bg-[#E4002B] py-3 text-sm font-bold text-white shadow-xs transition hover:bg-[#C20024] disabled:opacity-50"
                   >
                     {authSubmitting
                       ? "Please wait..."
@@ -3769,7 +3769,7 @@ export function ZeelemaHome({
                           <Link
                             href={reorderHref}
                             onClick={() => setOrdersModalOpen(false)}
-                            className="rounded-lg bg-[#E11D48] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#BE123C]"
+                            className="rounded-lg bg-[#E4002B] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#C20024]"
                           >
                             Order Again
                           </Link>
@@ -3802,7 +3802,7 @@ export function ZeelemaHome({
         >
           <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
             <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-50 text-[#E11D48]">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-50 text-[#E4002B]">
                 <SlidersHorizontal className="h-4 w-4" />
               </span>
               <div>
@@ -3875,7 +3875,7 @@ export function ZeelemaHome({
                   }}
                   className={`flex w-full items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition ${
                     active
-                      ? "border-[#E11D48] bg-rose-50/70"
+                      ? "border-[#E4002B] bg-rose-50/70"
                       : "border-zinc-200 bg-white hover:bg-zinc-50"
                   }`}
                 >
@@ -3888,7 +3888,7 @@ export function ZeelemaHome({
                   <span
                     className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
                       active
-                        ? "border-[#E11D48] bg-[#E11D48] text-white"
+                        ? "border-[#E4002B] bg-[#E4002B] text-white"
                         : "border-zinc-300 bg-white"
                     }`}
                   >
@@ -3914,7 +3914,7 @@ export function ZeelemaHome({
             <button
               type="button"
               onClick={() => setFilterDrawerOpen(false)}
-              className="flex-1 rounded-xl bg-[#E11D48] py-2.5 text-xs font-bold text-white hover:bg-[#BE123C]"
+              className="flex-1 rounded-xl bg-[#E4002B] py-2.5 text-xs font-bold text-white hover:bg-[#C20024]"
             >
               Show {filteredRestaurants.length}{" "}
               {filteredRestaurants.length === 1 ? "Kitchen" : "Kitchens"}
@@ -3961,7 +3961,7 @@ export function ZeelemaHome({
               type="button"
               onClick={() => handleAutoDetectLocation(true)}
               disabled={detectingLocation}
-              className="mt-4 flex w-full items-center gap-3 rounded-2xl bg-gradient-to-r from-[#E11D48] to-[#BE123C] px-4 py-3 text-left text-white shadow-md transition active:scale-[0.99] disabled:opacity-70"
+              className="mt-4 flex w-full items-center gap-3 rounded-2xl bg-gradient-to-r from-[#E4002B] to-[#C20024] px-4 py-3 text-left text-white shadow-md transition active:scale-[0.99] disabled:opacity-70"
             >
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
                 <LocateFixed
@@ -3996,7 +3996,7 @@ export function ZeelemaHome({
                 }}
                 className={`flex w-full items-center justify-between rounded-2xl border px-3.5 py-3 text-left transition ${
                   selectedArea === "all"
-                    ? "border-[#E11D48] bg-rose-50/70"
+                    ? "border-[#E4002B] bg-rose-50/70"
                     : "border-zinc-200 bg-white hover:bg-zinc-50"
                 }`}
               >
@@ -4004,7 +4004,7 @@ export function ZeelemaHome({
                   <span
                     className={`flex h-9 w-9 items-center justify-center rounded-xl ${
                       selectedArea === "all"
-                        ? "bg-[#E11D48] text-white"
+                        ? "bg-[#E4002B] text-white"
                         : "bg-zinc-100 text-zinc-600"
                     }`}
                   >
@@ -4020,7 +4020,7 @@ export function ZeelemaHome({
                   </span>
                 </span>
                 {selectedArea === "all" && (
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#E11D48] text-white">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#E4002B] text-white">
                     <Check className="h-3.5 w-3.5" strokeWidth={3} />
                   </span>
                 )}
@@ -4040,7 +4040,7 @@ export function ZeelemaHome({
                     }}
                     className={`flex w-full items-center justify-between rounded-2xl border px-3.5 py-3 text-left transition ${
                       active
-                        ? "border-[#E11D48] bg-rose-50/70"
+                        ? "border-[#E4002B] bg-rose-50/70"
                         : "border-zinc-200 bg-white hover:bg-zinc-50"
                     }`}
                   >
@@ -4048,7 +4048,7 @@ export function ZeelemaHome({
                       <span
                         className={`flex h-9 w-9 items-center justify-center rounded-xl ${
                           active
-                            ? "bg-[#E11D48] text-white"
+                            ? "bg-[#E4002B] text-white"
                             : "bg-zinc-100 text-zinc-600"
                         }`}
                       >
@@ -4071,7 +4071,7 @@ export function ZeelemaHome({
                       </span>
                     </span>
                     {active && (
-                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#E11D48] text-white">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#E4002B] text-white">
                         <Check className="h-3.5 w-3.5" strokeWidth={3} />
                       </span>
                     )}

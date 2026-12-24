@@ -28,7 +28,7 @@ const PRESET_BANNER_IMAGES = [
 ];
 
 const GRADIENT_OPTIONS = [
-  { id: "crimson", label: "Khaofox Crimson", preview: "from-[#E11D48] to-[#9F1239]" },
+  { id: "crimson", label: "Khaofox Crimson", preview: "from-[#E4002B] to-[#FF6A00]" },
   { id: "amber", label: "Warm Gold / Amber", preview: "from-amber-500 to-orange-600" },
   { id: "emerald", label: "Fresh Emerald", preview: "from-emerald-600 to-teal-700" },
   { id: "indigo", label: "Royal Indigo", preview: "from-indigo-600 to-purple-700" },
@@ -150,7 +150,7 @@ export function AdminBannersManager() {
         className="min-w-0 rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xs sm:p-5"
       >
         <h2 className="flex items-center gap-2 text-sm font-extrabold text-zinc-900 sm:text-base">
-          <Sparkles className="h-4 w-4 shrink-0 text-[#E11D48]" />
+          <Sparkles className="h-4 w-4 shrink-0 text-[#E4002B]" />
           <span>Create Homepage Flash Deal Banner</span>
         </h2>
         <p className="mt-0.5 text-xs text-zinc-500">
@@ -169,7 +169,7 @@ export function AdminBannersManager() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Weekend Pizza Deal — Free Delivery in Dhok Amb!"
-              className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+              className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
             />
           </div>
 
@@ -183,7 +183,7 @@ export function AdminBannersManager() {
               value={badgeText}
               onChange={(e) => setBadgeText(e.target.value)}
               placeholder="FLASH DEAL"
-              className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+              className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
             />
           </div>
 
@@ -197,7 +197,7 @@ export function AdminBannersManager() {
               value={subtitle}
               onChange={(e) => setSubtitle(e.target.value)}
               placeholder="Order from local kitchens and pay Cash on Delivery."
-              className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+              className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
             />
           </div>
 
@@ -210,7 +210,7 @@ export function AdminBannersManager() {
               maxLength={40}
               value={ctaText}
               onChange={(e) => setCtaText(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+              className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
             />
           </div>
 
@@ -221,7 +221,7 @@ export function AdminBannersManager() {
             <select
               value={areaSlug}
               onChange={(e) => setAreaSlug(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+              className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
             >
               <option value="all">All Areas (Global)</option>
               <option value="sohawa">Sohawa Only</option>
@@ -240,7 +240,7 @@ export function AdminBannersManager() {
             <select
               value={bgGradient}
               onChange={(e) => setBgGradient(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+              className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
             >
               {GRADIENT_OPTIONS.map((g) => (
                 <option key={g.id} value={g.id}>
@@ -259,7 +259,7 @@ export function AdminBannersManager() {
               maxLength={250}
               value={ctaHref}
               onChange={(e) => setCtaHref(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E11D48]"
+              className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
             />
           </div>
 
@@ -290,14 +290,14 @@ export function AdminBannersManager() {
                     onClick={() => setImageUrl(img.url)}
                     className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
                       imageUrl === img.url
-                        ? "border-[#E11D48] bg-rose-50 text-[#E11D48]"
+                        ? "border-[#E4002B] bg-rose-50 text-[#E4002B]"
                         : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
                     }`}
                   >
                     {img.label}
                   </button>
                 ))}
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs font-bold text-zinc-700 hover:border-[#E11D48] hover:text-[#E11D48]">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs font-bold text-zinc-700 hover:border-[#E4002B] hover:text-[#E4002B]">
                   <ImagePlus className="h-3.5 w-3.5" />
                   <span>Upload Image</span>
                   <input
@@ -321,7 +321,7 @@ export function AdminBannersManager() {
         <button
           type="submit"
           disabled={saving}
-          className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#E11D48] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#BE123C] disabled:opacity-50 sm:w-auto sm:py-2"
+          className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#E4002B] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#C20024] disabled:opacity-50 sm:w-auto sm:py-2"
         >
           <Plus className="h-4 w-4" />
           <span>{saving ? "Adding..." : "Publish Banner"}</span>
@@ -362,7 +362,7 @@ export function AdminBannersManager() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {banner.badgeText && (
-                        <span className="rounded bg-rose-50 px-2 py-0.5 text-[10px] font-extrabold text-[#E11D48]">
+                        <span className="rounded bg-rose-50 px-2 py-0.5 text-[10px] font-extrabold text-[#E4002B]">
                           {banner.badgeText}
                         </span>
                       )}

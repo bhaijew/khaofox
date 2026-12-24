@@ -205,7 +205,7 @@ export function PartnerAccountPanel({
       {/* Header Card */}
       <div className="rounded-[5px] border border-zinc-200 bg-white p-4 shadow-2xs sm:p-5">
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[5px] bg-rose-50 text-[#E11D48]">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[5px] bg-rose-50 text-[#E4002B]">
             <ShieldCheck className="h-5 w-5" />
           </span>
           <div className="min-w-0 flex-1">
@@ -312,7 +312,7 @@ export function PartnerAccountPanel({
               setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 4))
             }
             placeholder="Enter 4-digit code from WhatsApp"
-            className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2.5 text-sm font-extrabold tracking-[0.35em] text-zinc-900 outline-none focus:border-[#E11D48] sm:max-w-xs"
+            className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2.5 text-sm font-extrabold tracking-[0.35em] text-zinc-900 outline-none focus:border-[#E4002B] sm:max-w-xs"
           />
         </div>
 
@@ -333,7 +333,7 @@ export function PartnerAccountPanel({
             value={newEmail}
             onChange={(e) => setNewEmail(e.target.value)}
             placeholder="kitchen@example.com"
-            className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-[#E11D48]"
+            className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-[#E4002B]"
           />
           <p className="mt-1 text-[11px] text-zinc-400">
             Leave unchanged if you only want to update your password.
@@ -359,7 +359,7 @@ export function PartnerAccountPanel({
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Min 8 characters"
-                className="w-full rounded-[5px] border border-zinc-200 py-2 pr-9 pl-3 text-sm text-zinc-900 outline-none focus:border-[#E11D48]"
+                className="w-full rounded-[5px] border border-zinc-200 py-2 pr-9 pl-3 text-sm text-zinc-900 outline-none focus:border-[#E4002B]"
               />
               <button
                 type="button"
@@ -391,7 +391,7 @@ export function PartnerAccountPanel({
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Re-enter new password"
-              className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-[#E11D48]"
+              className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-[#E4002B]"
             />
           </div>
         </div>
@@ -412,7 +412,7 @@ export function PartnerAccountPanel({
         <button
           type="submit"
           disabled={saving || !hasPhone}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-[5px] bg-[#E11D48] py-2.5 text-sm font-extrabold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-[5px] bg-[#E4002B] py-2.5 text-sm font-extrabold text-white transition hover:bg-[#C20024] disabled:opacity-50"
         >
           {saving ? (
             <Loader2 className="h-4 w-4 animate-spin" />

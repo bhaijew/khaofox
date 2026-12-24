@@ -223,7 +223,7 @@ function TrackOrderContent() {
     : 0;
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-gradient-to-br from-rose-50/90 via-[#FFFDFD] to-amber-50/70 text-zinc-900">
+    <div className="relative min-h-screen overflow-hidden bg-gradient-to-br from-[#FFF5EE] via-[#FFF9F4] to-[#FFE8D6]/60 text-[#111111]">
       {/* Soft Ambient Glass Glows */}
       <div className="pointer-events-none fixed -top-24 -left-24 h-72 w-72 rounded-full bg-rose-300/25 blur-3xl" />
       <div className="pointer-events-none fixed -right-24 bottom-12 h-80 w-80 rounded-full bg-amber-200/30 blur-3xl" />
@@ -244,7 +244,7 @@ function TrackOrderContent() {
 
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/90 bg-white/90 px-3.5 py-1.5 text-xs font-bold text-zinc-700 shadow-2xs transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E11D48]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/90 bg-white/90 px-3.5 py-1.5 text-xs font-bold text-zinc-700 shadow-2xs transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E4002B]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to Home</span>
@@ -256,7 +256,7 @@ function TrackOrderContent() {
         {/* Glass Search Card */}
         <div className="rounded-[28px] border border-white/85 bg-white/85 p-5 shadow-[0_14px_40px_rgba(225,29,72,0.08)] backdrop-blur-xl sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-[11px] font-extrabold text-[#E11D48] ring-1 ring-rose-200/80">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-[11px] font-extrabold text-[#E4002B] ring-1 ring-rose-200/80">
               <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
               Live Kitchen Tracking
             </span>
@@ -267,7 +267,7 @@ function TrackOrderContent() {
                   type="button"
                   onClick={() => void lookupOrder(order.orderCode, phone)}
                   disabled={loading}
-                  className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-600 transition hover:border-rose-200 hover:text-[#E11D48]"
+                  className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-600 transition hover:border-rose-200 hover:text-[#E4002B]"
                 >
                   <RefreshCw
                     className={`h-3 w-3 ${loading ? "animate-spin" : ""}`}
@@ -303,7 +303,7 @@ function TrackOrderContent() {
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
                 placeholder="Order Code (ZLM-1234)"
-                className="w-full rounded-2xl border border-zinc-200/90 bg-zinc-50/80 py-3 pr-3.5 pl-9 font-mono text-sm font-bold text-zinc-900 uppercase outline-none transition focus:border-[#E11D48] focus:bg-white focus:ring-2 focus:ring-[#E11D48]/15"
+                className="w-full rounded-2xl border border-zinc-200/90 bg-zinc-50/80 py-3 pr-3.5 pl-9 font-mono text-sm font-bold text-zinc-900 uppercase outline-none transition focus:border-[#E4002B] focus:bg-white focus:ring-2 focus:ring-[#E4002B]/15"
               />
             </div>
 
@@ -315,14 +315,14 @@ function TrackOrderContent() {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="03XX-XXXXXXX"
-                className="w-full rounded-2xl border border-zinc-200/90 bg-zinc-50/80 py-3 pr-3.5 pl-9 text-sm font-medium text-zinc-900 outline-none transition focus:border-[#E11D48] focus:bg-white focus:ring-2 focus:ring-[#E11D48]/15"
+                className="w-full rounded-2xl border border-zinc-200/90 bg-zinc-50/80 py-3 pr-3.5 pl-9 text-sm font-medium text-zinc-900 outline-none transition focus:border-[#E4002B] focus:bg-white focus:ring-2 focus:ring-[#E4002B]/15"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-[#E11D48] to-[#BE123C] px-4 py-3 text-sm font-extrabold text-white shadow-md shadow-rose-500/25 transition hover:brightness-105 active:scale-[0.98] disabled:opacity-60 sm:col-span-3"
+              className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-[#E4002B] to-[#FF6A00] px-4 py-3 text-sm font-extrabold text-white shadow-md shadow-[#E4002B]/25 transition hover:brightness-105 active:scale-[0.98] disabled:opacity-60 sm:col-span-3"
             >
               <Search className="h-4 w-4" />
               <span>{loading ? "Checking..." : "Track"}</span>
@@ -331,7 +331,7 @@ function TrackOrderContent() {
 
           {error && (
             <div className="mt-4 flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-700">
-              <XCircle className="h-4 w-4 shrink-0 text-[#E11D48]" />
+              <XCircle className="h-4 w-4 shrink-0 text-[#E4002B]" />
               <span>{error}</span>
             </div>
           )}
@@ -340,7 +340,7 @@ function TrackOrderContent() {
           {!order && !error && (
             <div className="mt-6 grid grid-cols-3 gap-2.5 border-t border-zinc-100 pt-5 text-center">
               <div className="rounded-2xl bg-zinc-50/90 p-3">
-                <UtensilsCrossed className="mx-auto h-4.5 w-4.5 text-[#E11D48]" />
+                <UtensilsCrossed className="mx-auto h-4.5 w-4.5 text-[#E4002B]" />
                 <p className="mt-1.5 text-[11px] font-bold text-zinc-800">
                   Live Kitchen
                 </p>
@@ -374,7 +374,7 @@ function TrackOrderContent() {
                   ? "bg-gradient-to-r from-zinc-800 to-zinc-700"
                   : order.status === "delivered"
                   ? "bg-gradient-to-r from-emerald-600 to-teal-600"
-                  : "bg-gradient-to-r from-[#E11D48] via-[#D91656] to-[#B91C1C]"
+                  : "bg-gradient-to-r from-[#E4002B] via-[#E4002B] to-[#FF6A00]"
               }`}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -413,13 +413,13 @@ function TrackOrderContent() {
               {/* Restaurant + Grand Total Row */}
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-100 bg-zinc-50/80 px-4 py-3">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-[#E11D48]">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-[#E4002B]">
                     <Store className="h-5 w-5" />
                   </span>
                   <div>
                     <Link
                       href={`/restaurants/${order.restaurantSlug}`}
-                      className="text-sm font-extrabold text-zinc-900 hover:text-[#E11D48] hover:underline sm:text-base"
+                      className="text-sm font-extrabold text-zinc-900 hover:text-[#E4002B] hover:underline sm:text-base"
                     >
                       {order.restaurantName}
                     </Link>
@@ -491,7 +491,7 @@ function TrackOrderContent() {
                       className={`h-full rounded-full transition-all duration-500 ${
                         order.status === "delivered"
                           ? "bg-emerald-500"
-                          : "bg-gradient-to-r from-[#E11D48] to-rose-400"
+                          : "bg-gradient-to-r from-[#E4002B] to-rose-400"
                       }`}
                       style={{ width: `${progressPct}%` }}
                     />
@@ -510,9 +510,9 @@ function TrackOrderContent() {
                               isCurrent
                                 ? order.status === "delivered"
                                   ? "border-emerald-500 bg-emerald-500 text-white shadow-md shadow-emerald-500/30 ring-4 ring-emerald-500/20"
-                                  : "border-[#E11D48] bg-[#E11D48] text-white shadow-md shadow-rose-500/30 ring-4 ring-rose-500/20"
+                                  : "border-[#E4002B] bg-[#E4002B] text-white shadow-md shadow-rose-500/30 ring-4 ring-rose-500/20"
                                 : isCompleted
-                                ? "border-[#E11D48] bg-[#E11D48] text-white"
+                                ? "border-[#E4002B] bg-[#E4002B] text-white"
                                 : "border-zinc-200 bg-white text-zinc-400"
                             }`}
                           >
@@ -540,7 +540,7 @@ function TrackOrderContent() {
               <div className="mt-6 overflow-hidden rounded-2xl border border-zinc-200/80 bg-zinc-50/70">
                 <div className="flex items-center justify-between border-b border-zinc-200/70 bg-white/80 px-4 py-2.5">
                   <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-zinc-800">
-                    <Receipt className="h-3.5 w-3.5 text-[#E11D48]" />
+                    <Receipt className="h-3.5 w-3.5 text-[#E4002B]" />
                     Order Summary
                   </span>
                   <span className="text-[11px] font-bold text-zinc-500">
@@ -555,7 +555,7 @@ function TrackOrderContent() {
                       className="flex items-center justify-between gap-2 py-2.5"
                     >
                       <span className="font-medium text-zinc-800">
-                        <strong className="mr-1.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-md bg-rose-50 px-1 text-[11px] font-extrabold text-[#E11D48]">
+                        <strong className="mr-1.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-md bg-rose-50 px-1 text-[11px] font-extrabold text-[#E4002B]">
                           {item.quantity}x
                         </strong>
                         {item.itemName}
@@ -601,7 +601,7 @@ function TrackOrderContent() {
                     )}
                   <div className="flex justify-between border-t border-zinc-100 pt-2 text-sm font-extrabold text-zinc-900">
                     <span>Total</span>
-                    <span className="text-[#E11D48]">
+                    <span className="text-[#E4002B]">
                       Rs. {order.totalPkr.toLocaleString()}
                     </span>
                   </div>
