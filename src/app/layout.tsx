@@ -13,9 +13,9 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 const siteUrl = getSiteUrl();
-const defaultTitle = `${SITE_NAME} — Food Delivery in Sohawa, Gujar Khan & Dhok Amb | ${SITE_TAGLINE}`;
+const defaultTitle = `${SITE_NAME} — Food Delivery in Sohawa, Gujar Khan, Dhok Amb, Jhelum, Chakwal & Dina | ${SITE_TAGLINE}`;
 const defaultDescription =
-  "Order fresh Biryani, Pizza, Zinger Burgers, Karahi & BBQ online from top local restaurants in Sohawa, Gujar Khan & Dhok Amb on Khaofox. Fast local delivery, live order tracking & Cash on Delivery.";
+  "Order fresh Pizza, Burgers, Shawarma, Nuggets & Biryani online from top local restaurants in Sohawa, Gujar Khan, Dhok Amb, Jhelum, Chakwal & Dina on Khaofox. Fast local delivery, live order tracking & Cash on Delivery.";
 
 export const viewport: Viewport = {
   themeColor: "#E11D48",
@@ -111,6 +111,9 @@ const jsonLdGraph = {
         { "@type": "City", name: "Sohawa" },
         { "@type": "City", name: "Gujar Khan" },
         { "@type": "Place", name: "Dhok Amb" },
+        { "@type": "City", name: "Jhelum" },
+        { "@type": "City", name: "Chakwal" },
+        { "@type": "City", name: "Dina" },
       ],
     },
     {

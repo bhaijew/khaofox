@@ -14,6 +14,9 @@ const AREA_ALIAS_MAP: Record<string, string> = {
   gujar: "gujar-khan",
   "dokh-amb": "dhok-amb",
   dhokamb: "dhok-amb",
+  jehlum: "jhelum",
+  jlm: "jhelum",
+  ckw: "chakwal",
 };
 
 export async function generateMetadata({

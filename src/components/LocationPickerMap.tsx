@@ -21,6 +21,9 @@ const DEFAULT_CENTERS: Record<string, [number, number]> = {
   sohawa: [33.1333, 73.4167],
   "gujar-khan": [33.2556, 73.3047],
   "dhok-amb": [33.0998, 73.2934],
+  jhelum: [32.9425, 73.7257],
+  chakwal: [32.9328, 72.863],
+  dina: [33.0281, 73.6003],
 };
 
 export function LocationPickerMap({

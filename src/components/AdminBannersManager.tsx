@@ -227,6 +227,9 @@ export function AdminBannersManager() {
               <option value="sohawa">Sohawa Only</option>
               <option value="gujar-khan">Gujar Khan Only</option>
               <option value="dhok-amb">Dhok Amb Only</option>
+              <option value="jhelum">Jhelum Only</option>
+              <option value="chakwal">Chakwal Only</option>
+              <option value="dina">Dina Only</option>
             </select>
           </div>
 

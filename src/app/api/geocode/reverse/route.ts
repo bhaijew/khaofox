@@ -5,6 +5,9 @@ const AREA_COORDS = [
   { slug: "sohawa", name: "Sohawa", lat: 33.1333, lng: 73.4167 },
   { slug: "gujar-khan", name: "Gujar Khan", lat: 33.2556, lng: 73.3047 },
   { slug: "dhok-amb", name: "Dhok Amb", lat: 33.0998, lng: 73.2934 },
+  { slug: "jhelum", name: "Jhelum", lat: 32.9425, lng: 73.7257 },
+  { slug: "chakwal", name: "Chakwal", lat: 32.9328, lng: 72.863 },
+  { slug: "dina", name: "Dina", lat: 33.0281, lng: 73.6003 },
 ] as const;
 
 function haversineKm(
@@ -47,6 +50,30 @@ function detectNearestArea(
   }
   if (lower.includes("sohawa")) {
     const target = AREA_COORDS[0];
+    return {
+      slug: target.slug,
+      name: target.name,
+      distanceKm: Number(haversineKm(lat, lng, target.lat, target.lng).toFixed(1)),
+    };
+  }
+  if (lower.includes("jhelum") || lower.includes("jehlum")) {
+    const target = AREA_COORDS[3];
+    return {
+      slug: target.slug,
+      name: target.name,
+      distanceKm: Number(haversineKm(lat, lng, target.lat, target.lng).toFixed(1)),
+    };
+  }
+  if (lower.includes("chakwal")) {
+    const target = AREA_COORDS[4];
+    return {
+      slug: target.slug,
+      name: target.name,
+      distanceKm: Number(haversineKm(lat, lng, target.lat, target.lng).toFixed(1)),
+    };
+  }
+  if (/\bdina\b/.test(lower)) {
+    const target = AREA_COORDS[5];
     return {
       slug: target.slug,
       name: target.name,

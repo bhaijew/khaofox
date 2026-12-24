@@ -13,6 +13,9 @@ const ALLOWED_AREAS: Record<string, string> = {
   sohawa: "Sohawa",
   "gujar-khan": "Gujar Khan",
   "dhok-amb": "Dhok Amb",
+  jhelum: "Jhelum",
+  chakwal: "Chakwal",
+  dina: "Dina",
 };
 
 interface RegisterBody {

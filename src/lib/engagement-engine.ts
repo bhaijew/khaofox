@@ -34,6 +34,9 @@ const VALID_AREAS: Record<string, string> = {
   "dhok-amb": "Dhok Amb",
   sohawa: "Sohawa",
   "gujar-khan": "Gujar Khan",
+  jhelum: "Jhelum",
+  chakwal: "Chakwal",
+  dina: "Dina",
 };
 
 export function normalizeAreaSlug(raw?: string | null): string | null {
@@ -45,6 +48,9 @@ export function normalizeAreaSlug(raw?: string | null): string | null {
   }
   if (s.includes("gujar") || s.includes("gk")) return "gujar-khan";
   if (s.includes("sohawa") || s.includes("soh")) return "sohawa";
+  if (s.includes("jhelum") || s.includes("jehlum")) return "jhelum";
+  if (s.includes("chakwal")) return "chakwal";
+  if (s === "dina" || s.includes("dina")) return "dina";
   return null;
 }
 

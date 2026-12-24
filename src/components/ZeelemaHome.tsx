@@ -76,7 +76,8 @@ const COPY = {
     detectingLoc: "Detecting location...",
     nearestTag: "Nearest",
     useLiveGps: "Use Real-Time GPS Location",
-    useLiveGpsSub: "Auto-selects Dhok Amb, Sohawa, or Gujar Khan near you",
+    useLiveGpsSub:
+      "Auto-selects Dhok Amb, Sohawa, Gujar Khan, Jhelum, Chakwal, or Dina near you",
     login: "Log in",
     signup: "Sign up for free delivery",
     langCode: "EN",
@@ -117,7 +118,8 @@ const COPY = {
     detectingLoc: "لوکیشن تلاش ہو رہی ہے...",
     nearestTag: "قریب ترین",
     useLiveGps: "ریئل ٹائم GPS لوکیشن استعمال کریں",
-    useLiveGpsSub: "آپ کے قریب ڈھوک امب، سوہاوہ یا گوجرخان خودکار منتخب ہوگا",
+    useLiveGpsSub:
+      "آپ کے قریب ڈھوک امب، سوہاوہ، گوجرخان، جہلم، چکوال یا دینہ خودکار منتخب ہوگا",
     login: "لاگ ان",
     signup: "فری ڈیلیوری کے لیے سائن اپ",
     langCode: "اردو",
@@ -456,11 +458,14 @@ export function ZeelemaHome({
     lat: number,
     lng: number
   ): { slug: string; distanceKm: number } {
-    // Coordinates: Sohawa (33.1333, 73.4167), Gujar Khan (33.2556, 73.3047), Dhok Amb (33.0998, 73.2934)
+    // Coordinates: Sohawa, Gujar Khan, Dhok Amb, Jhelum, Chakwal, Dina
     const KNOWN_AREAS = [
       { slug: "sohawa", lat: 33.1333, lng: 73.4167 },
       { slug: "gujar-khan", lat: 33.2556, lng: 73.3047 },
       { slug: "dhok-amb", lat: 33.0998, lng: 73.2934 },
+      { slug: "jhelum", lat: 32.9425, lng: 73.7257 },
+      { slug: "chakwal", lat: 32.9328, lng: 72.863 },
+      { slug: "dina", lat: 33.0281, lng: 73.6003 },
     ];
 
     let preferred = KNOWN_AREAS[0].slug;
@@ -612,7 +617,7 @@ export function ZeelemaHome({
     const onFinalError = () => {
       setDetectingLocation(false);
       setLocationDetectNote(
-        "GPS access denied or unavailable. Please enable location or select Dhok Amb, Sohawa, or Gujar Khan manually."
+        "GPS access denied or unavailable. Please enable location or select your city manually."
       );
     };
 
@@ -2140,7 +2145,7 @@ export function ZeelemaHome({
                 How Khaofox Works
               </h2>
               <p className="mt-1 text-xs text-zinc-600 sm:text-sm">
-                Fresh food from Sohawa, Gujar Khan &amp; Dhok Amb&apos;s best local kitchens —
+                Fresh food from Sohawa, Gujar Khan, Dhok Amb, Jhelum, Chakwal &amp; Dina&apos;s best local kitchens —
                 direct to your doorstep.
               </p>
             </div>
@@ -2161,8 +2166,8 @@ export function ZeelemaHome({
                 Choose Your City &amp; Craving
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-zinc-500">
-                Auto-detect Sohawa, Gujar Khan, or Dhok Amb and browse Biryani, Zinger,
-                Pizza, Karahi, BBQ, and local combo deals.
+                Auto-detect Sohawa, Gujar Khan, Dhok Amb, Jhelum, Chakwal, or Dina and browse Pizza,
+                Burgers, Shawarma, Nuggets, Biryani, and local combo deals.
               </p>
             </div>
 
