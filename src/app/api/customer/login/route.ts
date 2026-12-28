@@ -115,7 +115,7 @@ export async function POST(request: Request) {
 
     if (customer.is_blocked) {
       return NextResponse.json(
-        { error: "Your account has been blocked by Chaskbox Admin." },
+        { error: "Your account has been blocked by Khaofox Admin." },
         { status: 403 }
       );
     }

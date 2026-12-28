@@ -70,7 +70,7 @@ export async function POST(request: Request) {
     );
 
     const msg = [
-      `🔐 *Chaskbox Partner Account Security OTP*`,
+      `🔐 *Khaofox Partner Account Security OTP*`,
       ``,
       `Your 4-digit verification code to update Email or Password for *${rest.name}* is:`,
       ``,

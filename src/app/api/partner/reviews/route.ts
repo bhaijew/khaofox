@@ -155,7 +155,7 @@ export async function PATCH(request: Request) {
           }
           if (!phone) return;
           const msg = [
-            `💬 *${session.restaurantName} replied to your review on Chaskbox!*`,
+            `💬 *${session.restaurantName} replied to your review on Khaofox!*`,
             ``,
             `_"${replyText}"_`,
             ``,

@@ -80,7 +80,7 @@ export async function POST(request: Request) {
     if (customerId && !isBlocked) {
       const friendlyPage =
         currentPath === "/"
-          ? "Returned to Chaskbox Homepage (/)"
+          ? "Returned to Khaofox Homepage (/)"
           : currentPath.startsWith("/restaurants/")
           ? `Browsed restaurant menu (${currentPath})`
           : currentPath.startsWith("/track")
