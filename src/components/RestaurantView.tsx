@@ -313,6 +313,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [customerLat, setCustomerLat] = useState<number | null>(null);
   const [customerLng, setCustomerLng] = useState<number | null>(null);
+  const [locationSource, setLocationSource] = useState<"gps" | "saved">("gps");
   const [locatingAddress, setLocatingAddress] = useState(false);
   const [notes, setNotes] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<
@@ -739,6 +740,33 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     };
   }, [restaurant.slug]);
 
+  // Real-time GPS location updates for live delivery distance & radius enforcement
+  useEffect(() => {
+    if (
+      orderType !== "delivery" ||
+      locationSource !== "gps" ||
+      typeof navigator === "undefined" ||
+      !("geolocation" in navigator)
+    ) {
+      return;
+    }
+
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        setCustomerLat(pos.coords.latitude);
+        setCustomerLng(pos.coords.longitude);
+      },
+      () => {
+        // Permission denied or unavailable; user can tap Turn On Location
+      },
+      { enableHighAccuracy: true, maximumAge: 15_000, timeout: 10_000 }
+    );
+
+    return () => {
+      navigator.geolocation.clearWatch(watchId);
+    };
+  }, [orderType, locationSource]);
+
   // Keep effective open/closed synced with wall clock every 2s when Auto-Schedule is ON
   useEffect(() => {
     const syncClock = () => {
@@ -1113,6 +1141,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
       return;
     }
+    setLocationSource("gps");
     setLocatingAddress(true);
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
@@ -1209,6 +1238,20 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
 
     if (cartItems.length === 0) {
       setErrorMessage("Please add at least one item to your cart.");
+      return;
+    }
+
+    if (pricing.locationRequired) {
+      setErrorMessage(
+        `Please turn on your live GPS location to verify you are within ${restaurant.maxDeliveryKm} km delivery radius.`
+      );
+      return;
+    }
+
+    if (pricing.outOfRange) {
+      setErrorMessage(
+        `Your location is ~${pricing.distanceKm} km away, which exceeds this restaurant's ${restaurant.maxDeliveryKm} km delivery limit.`
+      );
       return;
     }
 
@@ -1387,6 +1430,24 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               </div>
             </div>
           )}
+
+        {/* Location Required Warning when Delivery Radius is Active and GPS is Off */}
+        {pricing.locationRequired && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">
+            <span>
+              Live location is required to verify you are within this kitchen&apos;s{" "}
+              {restaurant.maxDeliveryKm} km delivery area.
+            </span>
+            <button
+              type="button"
+              onClick={handleDetectDeliveryAddress}
+              disabled={locatingAddress}
+              className="rounded-lg bg-[#E4002B] px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#C20024] disabled:opacity-60"
+            >
+              {locatingAddress ? "Locating..." : "Turn On Location"}
+            </button>
+          </div>
+        )}
 
         {/* Out-of-Range Warning when Distance Exceeds Max Delivery Radius */}
         {pricing.outOfRange && (
@@ -1778,6 +1839,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                               typeof sa.latitude === "number" &&
                               typeof sa.longitude === "number"
                             ) {
+                              setLocationSource("saved");
                               setCustomerLat(sa.latitude);
                               setCustomerLng(sa.longitude);
                             }
@@ -1996,6 +2058,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                 disabled={
                   submitting ||
                   !canAddToCart ||
+                  pricing.locationRequired ||
                   pricing.outOfRange ||
                   (orderType === "delivery" && !liveDeliveryEnabled) ||
                   (orderType === "pickup" && !livePickupEnabled) ||
@@ -2007,6 +2070,8 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               >
                 {!canAddToCart
                   ? "Restaurant Currently Closed"
+                  : pricing.locationRequired
+                  ? "Turn On Location to Order"
                   : pricing.outOfRange
                   ? `Outside ${restaurant.maxDeliveryKm} km Delivery Area`
                   : submitting
@@ -2405,6 +2470,23 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                     </div>
                   </div>
                 )}
+
+              {/* Location Required Warning when Delivery Radius is Active and GPS is Off */}
+              {pricing.locationRequired && (
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-xs font-semibold text-amber-900">
+                  <span>
+                    Turn on live location to order delivery (max {restaurant.maxDeliveryKm} km).
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleDetectDeliveryAddress}
+                    disabled={locatingAddress}
+                    className="rounded-lg bg-[#E4002B] px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-[#C20024] disabled:opacity-60"
+                  >
+                    {locatingAddress ? "Locating..." : "Turn On Location"}
+                  </button>
+                </div>
+              )}
 
               {/* Out-of-Range Warning when Distance Exceeds Max Delivery Radius */}
               {pricing.outOfRange && (

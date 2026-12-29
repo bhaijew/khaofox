@@ -51,6 +51,7 @@ export interface DeliveryPricingInput {
 
 export interface DeliveryPricingResult {
   distanceKm: number | null;
+  locationRequired: boolean;
   outOfRange: boolean;
   baseFeePkr: number;
   distanceExtraPkr: number;
@@ -73,26 +74,34 @@ export function calculateDeliveryPricing(
   const maxKm = Math.max(0, Number(input.maxDeliveryKm || 0));
   const packagingFee = Math.max(0, Math.round(input.packagingFeePkr || 0));
 
-  let distanceKm: number | null = null;
-  if (
+  const hasRestaurantCoords =
     typeof input.restaurantLat === "number" &&
     typeof input.restaurantLng === "number" &&
+    Number.isFinite(input.restaurantLat) &&
+    Number.isFinite(input.restaurantLng);
+  const hasCustomerCoords =
     typeof input.customerLat === "number" &&
     typeof input.customerLng === "number" &&
-    Number.isFinite(input.restaurantLat) &&
-    Number.isFinite(input.restaurantLng) &&
     Number.isFinite(input.customerLat) &&
-    Number.isFinite(input.customerLng)
-  ) {
+    Number.isFinite(input.customerLng);
+
+  let distanceKm: number | null = null;
+  if (hasRestaurantCoords && hasCustomerCoords) {
     distanceKm = Number(
       haversineKm(
-        input.restaurantLat,
-        input.restaurantLng,
-        input.customerLat,
-        input.customerLng
+        input.restaurantLat!,
+        input.restaurantLng!,
+        input.customerLat!,
+        input.customerLng!
       ).toFixed(1)
     );
   }
+
+  const locationRequired =
+    input.orderType === "delivery" &&
+    maxKm > 0 &&
+    hasRestaurantCoords &&
+    !hasCustomerCoords;
 
   const outOfRange =
     input.orderType === "delivery" &&
@@ -133,6 +142,7 @@ export function calculateDeliveryPricing(
 
   return {
     distanceKm,
+    locationRequired,
     outOfRange,
     baseFeePkr: input.orderType === "delivery" ? baseFee : 0,
     distanceExtraPkr,

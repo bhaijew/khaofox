@@ -570,6 +570,16 @@ export async function POST(request: Request) {
       customerLng,
     });
 
+    if (pricing.locationRequired) {
+      await client.query("ROLLBACK");
+      return NextResponse.json(
+        {
+          error: `Live GPS location is required to verify you are within this restaurant's ${maxDeliveryKm} km delivery radius. Please turn on your location.`,
+        },
+        { status: 400 }
+      );
+    }
+
     if (pricing.outOfRange) {
       await client.query("ROLLBACK");
       return NextResponse.json(
