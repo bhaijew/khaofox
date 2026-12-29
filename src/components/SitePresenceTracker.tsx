@@ -68,7 +68,7 @@ function PresenceHeartbeat() {
 
     const timer = window.setInterval(() => {
       void sendHeartbeat();
-    }, 25_000);
+    }, 45_000);
 
     return () => {
       window.clearTimeout(initialTimer);
