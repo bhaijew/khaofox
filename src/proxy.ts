@@ -7,6 +7,7 @@ const MAX_API_CONTENT_LENGTH = 6 * 1024 * 1024; // 6 MB hard cap
 function isPublicCacheableApi(pathname: string): boolean {
   return (
     pathname.startsWith("/api/media/") ||
+    pathname === "/api/home" ||
     pathname === "/api/settings" ||
     pathname === "/api/restaurants/status"
   );

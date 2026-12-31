@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { io } from "next/cache";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 
 export const CUSTOMER_COOKIE_NAME = "zeelema_customer_session";
 const CUSTOMER_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
@@ -86,7 +86,14 @@ export function verifyCustomerToken(token: string): CustomerSession | null {
 
 export async function getCustomerSession(): Promise<CustomerSession | null> {
   const cookieStore = await cookies();
-  const token = cookieStore.get(CUSTOMER_COOKIE_NAME)?.value;
+  let token = cookieStore.get(CUSTOMER_COOKIE_NAME)?.value;
+  if (!token) {
+    const reqHeaders = await headers();
+    const authHeader = reqHeaders.get("authorization");
+    if (authHeader && authHeader.startsWith("Bearer ")) {
+      token = authHeader.slice(7).trim();
+    }
+  }
   if (!token) return null;
   await io();
   return verifyCustomerToken(token);
