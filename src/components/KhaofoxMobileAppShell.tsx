@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import type { PublicRestaurant, PublicSearchDish } from "@/lib/restaurants";
 
-export type MobileAppTab = "food" | "search" | "carts" | "account";
+export type MobileAppTab = "food" | "grocery" | "search" | "carts" | "account";
 
 interface SavedShopCart {
   slug: string;
@@ -765,16 +765,42 @@ export function KhaofoxMobileAppShell({
         </div>
       )}
 
+      {activeTab === "grocery" && (
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-white pb-28 md:hidden">
+          <div className="mx-auto flex min-h-full max-w-md flex-col items-center justify-center px-6 py-12 text-center">
+            <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-[#E4002B] to-[#FF6A00] text-white shadow-lg">
+              <ShoppingBag className="h-10 w-10" />
+            </div>
+            <span className="mt-4 inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-[11px] font-extrabold tracking-wide text-amber-800 uppercase">
+              Coming Soon
+            </span>
+            <h2 className="mt-3 text-2xl font-extrabold text-zinc-900">
+              Khaofox Grocery
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-zinc-600">
+              Fresh vegetables, fruits, milk, bakery, atta &amp; daily essentials delivered to your doorstep in {selectedAreaLabel} — launching very soon!
+            </p>
+            <button
+              type="button"
+              onClick={() => onTabChange("food")}
+              className="mt-6 rounded-2xl bg-[#E4002B] px-6 py-3 text-sm font-extrabold text-white shadow-md transition active:scale-95"
+            >
+              Browse Food Kitchens
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* NATIVE-APP FLOATING PILL BOTTOM NAVIGATION BAR (Hidden when popups/sheets are open) */}
       {!hideBottomNav && (
         <nav
           aria-label="Mobile app navigation"
-          className="fixed right-3 bottom-3 left-3 z-50 grid grid-cols-4 items-center rounded-full border border-zinc-200/80 bg-white/95 px-2 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.13)] backdrop-blur-md md:hidden"
+          className="fixed right-3 bottom-3 left-3 z-50 grid grid-cols-5 items-center rounded-full border border-zinc-200/80 bg-white/95 px-1.5 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.13)] backdrop-blur-md md:hidden"
         >
           <button
             type="button"
             onClick={() => onTabChange("food")}
-            className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10.5px] font-bold transition ${
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-bold transition ${
               activeTab === "food"
                 ? "bg-[#FFF5EE] text-[#E4002B]"
                 : "text-zinc-500 hover:text-[#111111]"
@@ -782,6 +808,22 @@ export function KhaofoxMobileAppShell({
           >
             <UtensilsCrossed className="h-4 w-4" strokeWidth={2.2} />
             <span>Food</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onTabChange("grocery")}
+            className={`relative flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-bold transition ${
+              activeTab === "grocery"
+                ? "bg-[#FFF5EE] text-[#E4002B]"
+                : "text-zinc-500 hover:text-[#111111]"
+            }`}
+          >
+            <Store className="h-4 w-4" strokeWidth={2.2} />
+            <span>Grocery</span>
+            <span className="absolute -top-0.5 right-1 rounded-full bg-amber-400 px-1 text-[7.5px] font-black text-zinc-900 uppercase">
+              Soon
+            </span>
           </button>
 
           <button
