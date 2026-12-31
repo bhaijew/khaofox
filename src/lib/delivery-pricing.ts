@@ -97,6 +97,8 @@ export function calculateDeliveryPricing(
     );
   }
 
+  const effectiveMaxKm = maxKm > 0 ? maxKm : 25;
+
   const locationRequired =
     input.orderType === "delivery" &&
     maxKm > 0 &&
@@ -105,9 +107,9 @@ export function calculateDeliveryPricing(
 
   const outOfRange =
     input.orderType === "delivery" &&
-    maxKm > 0 &&
+    hasRestaurantCoords &&
     distanceKm !== null &&
-    distanceKm > maxKm;
+    distanceKm > effectiveMaxKm;
 
   let distanceExtraPkr = 0;
   if (
