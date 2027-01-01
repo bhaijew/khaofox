@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Poppins } from "next/font/google";
+import { LaunchCountdownOverlay } from "@/components/LaunchCountdownOverlay";
 import { OfflineGuard } from "@/components/OfflineGuard";
 import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 import { SitePresenceTracker } from "@/components/SitePresenceTracker";
@@ -151,6 +152,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdGraph) }}
         />
         <OfflineGuard />
+        <LaunchCountdownOverlay />
         {children}
         <SitePresenceTracker />
         <PwaInstallPrompt />
