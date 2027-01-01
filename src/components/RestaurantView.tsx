@@ -3308,6 +3308,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       {/* Category Filter Slider Drawer (5px border radius) */}
       <div
         aria-hidden={!isCategoryDrawerOpen}
+        inert={!isCategoryDrawerOpen}
         className={`fixed inset-0 z-50 flex justify-end transition-opacity duration-200 ${
           isCategoryDrawerOpen
             ? "pointer-events-auto bg-black/50 opacity-100"
@@ -3487,6 +3488,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       {/* Mobile Slider Cart Drawer */}
       <div
         aria-hidden={!isMobileCartOpen}
+        inert={!isMobileCartOpen}
         className={`fixed inset-0 z-50 flex justify-end transition-opacity duration-200 lg:hidden ${
           isMobileCartOpen
             ? "pointer-events-auto bg-black/50 opacity-100"

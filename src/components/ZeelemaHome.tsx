@@ -394,7 +394,7 @@ function RestaurantCard({
             )}
           </div>
 
-          <span className="shrink-0 text-[11px] font-semibold text-zinc-400">
+          <span className="shrink-0 text-[11px] font-semibold text-zinc-500">
             {restaurant.freeDeliveryMinPkr > 0 &&
             restaurant.deliveryEnabled &&
             restaurant.deliveryFeePkr > 0
@@ -2665,7 +2665,7 @@ export function ZeelemaHome({
 
                     <div className="flex items-center gap-3 py-1">
                       <span className="h-px flex-1 bg-zinc-200" />
-                      <span className="text-xs font-semibold text-zinc-400">
+                      <span className="text-xs font-semibold text-zinc-500">
                         or use Password / Email
                       </span>
                       <span className="h-px flex-1 bg-zinc-200" />
@@ -3787,6 +3787,7 @@ export function ZeelemaHome({
       {/* Slide-Over Restaurant Filter Drawer */}
       <div
         aria-hidden={!filterDrawerOpen}
+        inert={!filterDrawerOpen}
         className={`fixed inset-0 z-[60] flex justify-end transition-opacity duration-200 ${
           filterDrawerOpen
             ? "pointer-events-auto bg-black/45 opacity-100 backdrop-blur-[2px]"
