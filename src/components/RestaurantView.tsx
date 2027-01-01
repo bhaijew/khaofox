@@ -316,6 +316,8 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   const [customerPhone, setCustomerPhone] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [dineInModalOpen, setDineInModalOpen] = useState(false);
+  const [villageModalOpen, setVillageModalOpen] = useState(false);
+  const [villageSearch, setVillageSearch] = useState("");
   const [selectedVillageId, setSelectedVillageId] = useState<string>("dhok-amb");
   const manualVillageRef = useRef(false);
   const hasManualAddressRef = useRef(false);
@@ -1998,15 +2000,12 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                     </div>
                   )}
                   {isVillageShop && (
-                    <div className="mb-3 rounded-2xl border border-zinc-200 bg-zinc-50/90 p-3 shadow-2xs">
+                    <div className="mb-3 rounded-2xl border border-zinc-200 bg-gradient-to-br from-white to-zinc-50 p-3 shadow-2xs">
                       <div className="flex items-center justify-between gap-2">
-                        <label
-                          htmlFor={`${idPrefix}-village-select`}
-                          className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-900"
-                        >
+                        <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-zinc-900">
                           <MapPin className="h-3.5 w-3.5 text-[#E4002B]" />
-                          <span>Select Village / Gaon</span>
-                        </label>
+                          <span>Delivery Village / Gaon</span>
+                        </span>
                         {selectedVillage && (
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
@@ -2017,40 +2016,38 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                           >
                             {selectedVillage.feePkr === 0
                               ? "FREE Delivery"
-                              : `Delivery Rs. ${selectedVillage.feePkr}`}
+                              : `Rs. ${selectedVillage.feePkr}`}
                           </span>
                         )}
                       </div>
-                      <div className="relative mt-2">
-                        <select
-                          id={`${idPrefix}-village-select`}
-                          value={selectedVillageId}
-                          onChange={(e) => {
-                            manualVillageRef.current = true;
-                            setSelectedVillageId(e.target.value);
-                          }}
-                          className="w-full appearance-none rounded-xl border border-zinc-300 bg-white py-2.5 pr-9 pl-3 text-xs font-bold text-zinc-900 shadow-2xs outline-none transition focus:border-[#E4002B] focus:ring-2 focus:ring-[#E4002B]/15"
-                        >
-                          {DHOK_AMB_VILLAGES.map((v) => (
-                            <option key={v.id} value={v.id}>
-                              {v.name} ({v.distanceKm} km) —{" "}
-                              {v.feePkr === 0 ? "FREE" : `Rs. ${v.feePkr}`}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-zinc-500" />
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setVillageModalOpen(true)}
+                        className="mt-2 flex w-full items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-left shadow-2xs transition hover:border-[#E4002B]"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-extrabold text-zinc-900">
+                            {selectedVillage?.name ?? "Select Village"}
+                          </p>
+                          <p className="text-[10px] font-medium text-zinc-500">
+                            {selectedVillage
+                              ? `${selectedVillage.distanceKm} km from ${restaurant.name} • Tap to change`
+                              : "Tap to select your village"}
+                          </p>
+                        </div>
+                        <ChevronDown className="h-4 w-4 shrink-0 text-zinc-500" />
+                      </button>
                       <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-bold">
-                        <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-emerald-700 border border-emerald-200">
+                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700 border border-emerald-200">
                           Dhok Amb: FREE
                         </span>
-                        <span className="rounded-md bg-white px-1.5 py-0.5 text-zinc-700 border border-zinc-200">
+                        <span className="rounded-full bg-white px-2 py-0.5 text-zinc-700 border border-zinc-200">
                           Nearby: Rs. 50
                         </span>
-                        <span className="rounded-md bg-white px-1.5 py-0.5 text-zinc-700 border border-zinc-200">
+                        <span className="rounded-full bg-white px-2 py-0.5 text-zinc-700 border border-zinc-200">
                           3.5–5 km: Rs. 150
                         </span>
-                        <span className="rounded-md bg-white px-1.5 py-0.5 text-zinc-700 border border-zinc-200">
+                        <span className="rounded-full bg-white px-2 py-0.5 text-zinc-700 border border-zinc-200">
                           5–6 km: Rs. 200
                         </span>
                       </div>
@@ -2586,50 +2583,55 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               </span>
             </div>
 
-            {/* Rounded White Delivery Details Card (Screenshot 1 Style) */}
+            {/* Separated Delivery, Deals & Radius Pills Card */}
             <div className="mt-3 rounded-2xl border border-zinc-200/90 bg-white px-4 py-3 shadow-2xs">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-extrabold text-zinc-900">
-                    {orderType === "pickup"
-                      ? `Self Pick-up • Ready in ${effectiveDeliveryTimeMins} min`
-                      : `Delivery ${effectiveDeliveryTimeMins} min`}
-                  </p>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-semibold text-zinc-500">
-                    <span className="font-bold text-[#E4002B]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2.5 py-1 text-[11px] font-extrabold text-zinc-900">
+                    <Clock className="h-3 w-3 text-[#E4002B]" />
+                    <span>
+                      {orderType === "pickup"
+                        ? `Pick-up ${effectiveDeliveryTimeMins} min`
+                        : orderType === "dine_in"
+                        ? "Dine-In Ready"
+                        : `Delivery ${effectiveDeliveryTimeMins} min`}
+                    </span>
+                  </span>
+
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold ${
+                      orderType === "pickup" || restaurant.deliveryFeePkr === 0
+                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                        : "bg-rose-50 text-[#E4002B] border border-rose-200"
+                    }`}
+                  >
+                    <Bike className="h-3 w-3" />
+                    <span>
                       {orderType === "pickup"
                         ? "Zero delivery fee"
                         : !liveDeliveryEnabled
                         ? "Pickup Only"
                         : restaurant.deliveryFeePkr > 0
-                        ? `Delivery Rs. ${restaurant.deliveryFeePkr}${
-                            restaurant.distancePricingEnabled &&
-                            restaurant.perKmFeePkr > 0
-                              ? ` +${restaurant.perKmFeePkr}/km`
-                              : ""
-                          }`
-                        : "Free delivery"}
+                        ? `Delivery Rs. ${restaurant.deliveryFeePkr}`
+                        : `Free delivery in ${restaurant.areaName}`}
                     </span>
-                    {restaurant.minOrderPkr > 0 && (
-                      <>
-                        <span>•</span>
-                        <span>
-                          Min. order Rs. {restaurant.minOrderPkr.toLocaleString()}
-                        </span>
-                      </>
-                    )}
-                    {orderType === "delivery" &&
-                      restaurant.freeDeliveryMinPkr > 0 &&
-                      liveDeliveryEnabled && (
-                        <>
-                          <span>•</span>
-                          <span className="font-bold text-emerald-700">
-                            Free above Rs.{" "}
-                            {restaurant.freeDeliveryMinPkr.toLocaleString()}
-                          </span>
-                        </>
-                      )}
-                  </p>
+                  </span>
+
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-extrabold text-amber-800 border border-amber-200">
+                    <BadgePercent className="h-3 w-3" />
+                    <span>Deals starting from Rs. 400</span>
+                  </span>
+
+                  <span className="inline-flex items-center gap-1 rounded-full bg-zinc-50 px-2.5 py-1 text-[11px] font-bold text-zinc-700 border border-zinc-200">
+                    <MapPin className="h-3 w-3 text-[#E4002B]" />
+                    <span>
+                      Delivery up to{" "}
+                      {restaurant.maxDeliveryKm > 0
+                        ? restaurant.maxDeliveryKm
+                        : 7}{" "}
+                      km
+                    </span>
+                  </span>
                 </div>
 
                 {liveDeliveryEnabled && livePickupEnabled && (
@@ -2640,54 +2642,71 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                         prev === "delivery" ? "pickup" : "delivery"
                       )
                     }
-                    className="shrink-0 rounded-full px-2.5 py-1 text-xs font-extrabold text-zinc-800 transition hover:bg-zinc-100"
+                    className="shrink-0 rounded-full border border-zinc-200 px-3 py-1 text-xs font-extrabold text-zinc-800 transition hover:bg-zinc-100"
                   >
                     Change
                   </button>
                 )}
               </div>
 
-              {/* 3-Day Khaofox Exclusive Dine-In Only Deal Banner (Clickable) */}
-              {restaurant.dineInDealActive && (
-                <button
-                  type="button"
-                  onClick={() => setDineInModalOpen(true)}
-                  className="mt-2.5 block w-full rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-50 via-orange-50 to-rose-50 p-3 text-left shadow-xs transition hover:border-[#E4002B] hover:shadow-sm"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E4002B] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
-                      Khaofox Exclusive • 3-Day Offer
-                    </span>
-                    {restaurant.dineInDealExpiresAt && (
-                      <span className="text-[11px] font-bold text-amber-800">
-                        Ends{" "}
-                        {new Date(
-                          restaurant.dineInDealExpiresAt
-                        ).toLocaleDateString("en-PK", {
-                          day: "2-digit",
-                          month: "short",
-                          hour: "numeric",
-                          minute: "2-digit",
-                          hour12: true,
-                          timeZone: "Asia/Karachi",
-                        })}
-                      </span>
-                    )}
-                  </div>
-                  <div className="mt-1.5 flex items-center justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-extrabold text-zinc-900">
-                        {restaurant.dineInDealTitle ||
-                          "Dine-In Only: All Large Pizzas Rs. 1,000"}
-                      </p>
-                      <p className="mt-0.5 text-[11px] font-semibold text-zinc-600">
-                        Valid on Dine-In via Khaofox only • Tap to see all Large Pizzas →
-                      </p>
-                    </div>
-                    <ChevronRight className="h-5 w-5 shrink-0 text-[#E4002B]" />
-                  </div>
-                </button>
+              {restaurant.minOrderPkr > 0 && (
+                <p className="mt-2 text-[11px] font-semibold text-zinc-500">
+                  Min. order Rs. {restaurant.minOrderPkr.toLocaleString()}
+                  {orderType === "delivery" &&
+                  restaurant.freeDeliveryMinPkr > 0 &&
+                  liveDeliveryEnabled
+                    ? ` • Free above Rs. ${restaurant.freeDeliveryMinPkr.toLocaleString()}`
+                    : ""}
+                </p>
               )}
+            </div>
+
+            {/* Separated 3-Day Khaofox Exclusive Dine-In Only Deal Card */}
+            {restaurant.dineInDealActive && (
+              <button
+                type="button"
+                onClick={() => setDineInModalOpen(true)}
+                className="mt-3 block w-full rounded-2xl border border-amber-400/50 bg-gradient-to-r from-zinc-900 via-[#2b0913] to-[#4b0a1b] p-3.5 text-left text-white shadow-md transition hover:scale-[1.005] hover:shadow-lg"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-zinc-950">
+                    Khaofox Exclusive • 3-Day Offer
+                  </span>
+                  {restaurant.dineInDealExpiresAt && (
+                    <span className="text-[11px] font-bold text-amber-200">
+                      Ends{" "}
+                      {new Date(
+                        restaurant.dineInDealExpiresAt
+                      ).toLocaleDateString("en-PK", {
+                        day: "2-digit",
+                        month: "short",
+                        hour: "numeric",
+                        minute: "2-digit",
+                        hour12: true,
+                        timeZone: "Asia/Karachi",
+                      })}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-extrabold text-white sm:text-base">
+                      {restaurant.dineInDealTitle ||
+                        "Dine-In Only: All Large Pizzas Rs. 1,000"}
+                    </p>
+                    <p className="mt-0.5 text-[11px] font-medium text-rose-100/90">
+                      Valid on Dine-In via Khaofox only • Full payment applicable
+                    </p>
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[11px] font-extrabold text-[#E4002B] shadow-xs">
+                    <span>All Pizzas</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </span>
+                </div>
+              </button>
+            )}
+
+            <div>
 
               {/* Dine-In Large Pizza Picker Modal */}
               {dineInModalOpen && restaurant.dineInDealActive && (
@@ -2977,10 +2996,10 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               <button
                 type="button"
                 onClick={() => setSelectedCategory("All")}
-                className={`shrink-0 rounded-[5px] border px-3 py-1.5 text-xs font-bold transition sm:text-[13px] ${
+                className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-all sm:text-[13px] ${
                   selectedCategory === "All"
-                    ? "border-zinc-900 bg-zinc-900 text-white"
-                    : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-300 hover:bg-zinc-100"
+                    ? "border-transparent bg-gradient-to-r from-[#E4002B] to-[#FF6A00] text-white shadow-sm"
+                    : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50"
                 }`}
               >
                 All ({liveMenuItems.length})
@@ -2993,10 +3012,10 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                     key={cat.name}
                     type="button"
                     onClick={() => setSelectedCategory(cat.name)}
-                    className={`shrink-0 rounded-[5px] border px-3 py-1.5 text-xs font-bold transition sm:text-[13px] ${
+                    className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all sm:text-[13px] ${
                       active
-                        ? "border-zinc-900 bg-zinc-900 text-white"
-                        : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-300 hover:bg-zinc-100"
+                        ? "border-zinc-900 bg-zinc-900 text-white shadow-sm"
+                        : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50"
                     }`}
                   >
                     {cat.name} ({cat.count})
@@ -3009,15 +3028,15 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               <button
                 type="button"
                 onClick={() => setIsCategoryDrawerOpen(true)}
-                className={`inline-flex shrink-0 items-center gap-1 rounded-[5px] border px-2.5 py-1.5 text-xs font-extrabold transition sm:px-3 sm:text-[13px] ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-extrabold transition-all sm:px-3.5 sm:text-[13px] ${
                   selectedCategory !== "All" &&
                   !categoryCounts.slice(0, 3).some((c) => c.name === selectedCategory)
-                    ? "border-[#E4002B] bg-[#E4002B] text-white shadow-xs"
-                    : "border-rose-200 bg-rose-50 text-[#E4002B] hover:border-[#E4002B]/50 hover:bg-rose-100"
+                    ? "border-transparent bg-gradient-to-r from-[#E4002B] to-[#FF6A00] text-white shadow-sm"
+                    : "border-rose-200 bg-rose-50/90 text-[#E4002B] shadow-2xs hover:border-[#E4002B]/50 hover:bg-rose-100"
                 }`}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
-                <span>All ({categoryCounts.length})</span>
+                <span>Filter ({categoryCounts.length})</span>
                 <ChevronRight className="h-3.5 w-3.5 shrink-0" />
               </button>
             )}
@@ -3646,6 +3665,95 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
           </div>
         </aside>
       </main>
+
+      {/* Searchable Village / Gaon Picker Modal */}
+      {villageModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
+          onClick={() => setVillageModalOpen(false)}
+        >
+          <div
+            className="flex max-h-[82vh] w-full max-w-md flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
+              <div>
+                <h3 className="text-base font-extrabold text-zinc-900">
+                  Select Your Village / Gaon
+                </h3>
+                <p className="text-[11px] font-medium text-zinc-500">
+                  Dhok Amb 6 km radius delivery zones
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVillageModalOpen(false)}
+                className="rounded-full p-1.5 text-zinc-500 hover:bg-zinc-100"
+                aria-label="Close"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="border-b border-zinc-100 px-4 py-3">
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                <input
+                  type="search"
+                  value={villageSearch}
+                  onChange={(e) => setVillageSearch(e.target.value)}
+                  placeholder="Search village name (e.g. Dhok Amb, Shah Safeer)..."
+                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 py-2 pr-3 pl-9 text-sm outline-none focus:border-[#E4002B] focus:bg-white"
+                />
+              </div>
+            </div>
+            <div className="flex-1 space-y-1.5 overflow-y-auto p-3">
+              {DHOK_AMB_VILLAGES.filter((v) =>
+                !villageSearch.trim()
+                  ? true
+                  : v.name.toLowerCase().includes(villageSearch.trim().toLowerCase())
+              ).map((v) => {
+                const isSelected = selectedVillageId === v.id;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => {
+                      manualVillageRef.current = true;
+                      setSelectedVillageId(v.id);
+                      setVillageModalOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-2xl border px-3.5 py-2.5 text-left transition ${
+                      isSelected
+                        ? "border-[#E4002B] bg-rose-50/70"
+                        : "border-zinc-200 bg-white hover:bg-zinc-50"
+                    }`}
+                  >
+                    <div>
+                      <p className="text-sm font-bold text-zinc-900">{v.name}</p>
+                      <p className="text-[11px] font-medium text-zinc-500">
+                        {v.distanceKm} km from {restaurant.name}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-extrabold ${
+                        v.feePkr === 0
+                          ? "bg-emerald-100 text-emerald-700"
+                          : v.feePkr <= 50
+                          ? "bg-blue-100 text-blue-700"
+                          : v.feePkr <= 150
+                          ? "bg-amber-100 text-amber-800"
+                          : "bg-rose-100 text-[#E4002B]"
+                      }`}
+                    >
+                      {v.feePkr === 0 ? "FREE" : `Rs. ${v.feePkr}`}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Mobile Sticky Bottom Cart Bar */}
       {(totalCount > 0 || confirmedOrder !== null) && (
