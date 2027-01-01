@@ -2711,7 +2711,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               {/* Dine-In Large Pizza Picker Modal */}
               {dineInModalOpen && restaurant.dineInDealActive && (
                 <div
-                  className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
+                  className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
                   onClick={() => setDineInModalOpen(false)}
                 >
                   <div
@@ -3669,7 +3669,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       {/* Searchable Village / Gaon Picker Modal */}
       {villageModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
           onClick={() => setVillageModalOpen(false)}
         >
           <div
