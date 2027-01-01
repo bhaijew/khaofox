@@ -125,6 +125,7 @@ export async function GET(request: Request) {
 
   let address = "";
   let city = "";
+  let specificPlace = "";
 
   // Provider 1: OpenStreetMap Nominatim (server-side with compliant User-Agent)
   try {
@@ -144,10 +145,15 @@ export async function GET(request: Request) {
 
     if (nomRes.ok) {
       const nom = (await nomRes.json()) as {
+        name?: string;
         display_name?: string;
         address?: {
+          amenity?: string;
+          building?: string;
           road?: string;
           neighbourhood?: string;
+          hamlet?: string;
+          village?: string;
           suburb?: string;
           town?: string;
           city?: string;
@@ -155,60 +161,91 @@ export async function GET(request: Request) {
           state_district?: string;
         };
       };
+      const a = nom.address;
+      const localParts = [
+        nom.name,
+        a?.amenity || a?.building,
+        a?.road,
+        a?.neighbourhood || a?.hamlet || a?.village || a?.suburb,
+        a?.town || a?.city,
+      ].filter((v, idx, arr): v is string => Boolean(v) && arr.indexOf(v) === idx);
+
+      if (localParts.length > 0) {
+        specificPlace = localParts.join(", ");
+      }
       if (nom.display_name) {
         address = nom.display_name.slice(0, 380);
       }
       city =
-        nom.address?.town ||
-        nom.address?.city ||
-        nom.address?.county ||
-        nom.address?.state_district ||
+        a?.village ||
+        a?.hamlet ||
+        a?.town ||
+        a?.city ||
+        a?.suburb ||
+        a?.county ||
+        a?.state_district ||
         "";
     }
   } catch {
     // Fall through to Provider 2
   }
 
-  // Provider 2 (Fallback): BigDataCloud free reverse geocode API
-  if (!address) {
-    try {
-      const bdcRes = await fetch(
-        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(
-          lat
-        )}&longitude=${encodeURIComponent(lng)}&localityLanguage=en`,
-        {
-          signal: AbortSignal.timeout(7_000),
-          cache: "no-store",
-        }
-      );
-      if (bdcRes.ok) {
-        const bdc = (await bdcRes.json()) as {
-          locality?: string;
-          city?: string;
-          principalSubdivision?: string;
-          countryName?: string;
-        };
-        const parts = [
-          bdc.locality,
-          bdc.city,
-          bdc.principalSubdivision,
-          bdc.countryName,
-        ].filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx);
-        if (parts.length > 0) {
-          address = parts.join(", ").slice(0, 380);
-        }
-        city = bdc.locality || bdc.city || "";
+  // Provider 2: BigDataCloud free reverse geocode API (often has rural Pakistan village/locality names)
+  let bdcLocality = "";
+  let bdcAddress = "";
+  try {
+    const bdcRes = await fetch(
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(
+        lat
+      )}&longitude=${encodeURIComponent(lng)}&localityLanguage=en`,
+      {
+        signal: AbortSignal.timeout(7_000),
+        cache: "no-store",
       }
-    } catch {
-      // Fallback to coordinate label
+    );
+    if (bdcRes.ok) {
+      const bdc = (await bdcRes.json()) as {
+        locality?: string;
+        city?: string;
+        principalSubdivision?: string;
+        countryName?: string;
+      };
+      bdcLocality = bdc.locality || bdc.city || "";
+      const parts = [
+        bdc.locality,
+        bdc.city,
+        bdc.principalSubdivision,
+        bdc.countryName,
+      ].filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx);
+      if (parts.length > 0) {
+        bdcAddress = parts.join(", ").slice(0, 380);
+      }
     }
+  } catch {
+    // Ignore BDC errors
   }
 
-  if (!address) {
-    address = `GPS Pin: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+  const area = detectNearestArea(lat, lng, `${city} ${bdcLocality} ${address} ${bdcAddress}`);
+
+  // Prefer the most specific real village/street name over generic "Sohawa Tehsil, Jhelum District..."
+  if (specificPlace) {
+    address = area.distanceKm <= 12 && !specificPlace.toLowerCase().includes(area.name.toLowerCase())
+      ? `${specificPlace}, ${area.name}`
+      : specificPlace;
+  } else if (bdcLocality && (!address || address.startsWith("Sohawa Tehsil"))) {
+    address = bdcAddress || `${bdcLocality}, ${area.name}`;
+  } else if (!address) {
+    address = `Near ${area.name} (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+  } else if (
+    area.distanceKm <= 12 &&
+    !address.toLowerCase().includes(area.name.toLowerCase())
+  ) {
+    address = `Near ${area.name} (${area.distanceKm} km) — ${address}`;
   }
 
-  const area = detectNearestArea(lat, lng, `${city} ${address}`);
+  if (!city) {
+    city = bdcLocality || area.name;
+  }
 
   return NextResponse.json(
     {

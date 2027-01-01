@@ -105,6 +105,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
   const [ordersQuery, setOrdersQuery] = useState("");
   const [ordersStatusFilter, setOrdersStatusFilter] = useState("all");
   const [ordersShopFilter, setOrdersShopFilter] = useState("all");
+  const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [referralEnabled, setReferralEnabled] = useState<boolean>(true);
   const [engagementEngineEnabled, setEngagementEngineEnabled] =
     useState<boolean>(true);
@@ -343,6 +344,26 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
     }, 5_000);
     return () => window.clearInterval(orderTimer);
   }, [autoRefresh, fetchOrders]);
+
+  async function handleAdminOrderStatus(orderId: string, status: string) {
+    setUpdatingOrderId(orderId);
+    try {
+      const res = await fetch(`/api/admin/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (res.ok) {
+        setOrders((prev) =>
+          prev.map((o) => (o.id === orderId ? { ...o, status } : o))
+        );
+      }
+    } catch {
+      // Ignore network errors
+    } finally {
+      setUpdatingOrderId(null);
+    }
+  }
 
     async function handleRefresh() {
     setLoading(true);
@@ -2346,7 +2367,13 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                               </span>
                               <span className="text-sm font-extrabold text-zinc-900">
                                 {o.restaurantName}
+                                {o.areaName ? ` (${o.areaName})` : ""}
                               </span>
+                              {o.distanceKm !== null && (
+                                <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-bold text-zinc-700">
+                                  {o.distanceKm} km from shop
+                                </span>
+                              )}
                               <span
                                 className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
                                   o.status === "delivered"
@@ -2362,17 +2389,49 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                               </span>
                             </div>
 
-                            <div className="text-right">
-                              <span className="text-base font-extrabold text-zinc-900">
-                                Rs. {o.totalPkr.toLocaleString()}
-                              </span>
-                              <p className="text-[11px] font-medium text-zinc-500">
-                                {new Date(o.createdAt).toLocaleString("en-PK", {
-                                  dateStyle: "medium",
-                                  timeStyle: "short",
-                                  timeZone: "Asia/Karachi",
-                                })}
-                              </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              {o.status === "pending" && (
+                                <button
+                                  type="button"
+                                  disabled={updatingOrderId === o.id}
+                                  onClick={() =>
+                                    void handleAdminOrderStatus(o.id, "accepted")
+                                  }
+                                  className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
+                                >
+                                  Accept Order
+                                </button>
+                              )}
+                              <select
+                                value={o.status}
+                                disabled={updatingOrderId === o.id}
+                                onChange={(e) =>
+                                  void handleAdminOrderStatus(o.id, e.target.value)
+                                }
+                                aria-label="Change order status"
+                                className="rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] font-bold text-zinc-800 outline-none focus:border-[#E4002B] disabled:opacity-60"
+                              >
+                                <option value="pending">Pending</option>
+                                <option value="accepted">Accepted</option>
+                                <option value="preparing">Preparing</option>
+                                <option value="out_for_delivery">
+                                  Out for Delivery
+                                </option>
+                                <option value="delivered">Delivered</option>
+                                <option value="cancelled">Cancelled</option>
+                              </select>
+                              <div className="text-right">
+                                <span className="text-base font-extrabold text-zinc-900">
+                                  Rs. {o.totalPkr.toLocaleString()}
+                                </span>
+                                <p className="text-[11px] font-medium text-zinc-500">
+                                  {new Date(o.createdAt).toLocaleString("en-PK", {
+                                    dateStyle: "medium",
+                                    timeStyle: "short",
+                                    timeZone: "Asia/Karachi",
+                                  })}
+                                </p>
+                              </div>
                             </div>
                           </div>
 

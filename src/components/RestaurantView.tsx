@@ -1939,6 +1939,14 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                   <p className="mt-1 text-[11px] font-medium text-zinc-500">
                     Write your exact house, street, or nearby landmark for faster delivery.
                   </p>
+                  {pricing.distanceKm !== null && (
+                    <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 border border-emerald-200">
+                      <MapPin className="h-3 w-3" />
+                      <span>
+                        {pricing.distanceKm} km from {restaurant.name} ({restaurant.areaName})
+                      </span>
+                    </p>
+                  )}
                 </div>
               )}
 

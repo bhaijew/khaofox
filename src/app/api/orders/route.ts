@@ -977,18 +977,8 @@ export async function POST(request: Request) {
         await new Promise((resolve) => setTimeout(resolve, 450));
       }
 
-      // 2. Customer confirmation alert
-      const custRes = await sendWhatsAppMessageWithRetry(
-        customerPhone,
-        customerMessage,
-        2
-      );
-      if (!custRes.ok) {
-        console.error(
-          "[WhatsApp] Customer order notification failed:",
-          custRes.error
-        );
-      }
+      // Customer WhatsApp notification is sent when the shop accepts the order (and on delivery)
+      void customerMessage;
 
       // 3. Referral reward alert (if applicable)
       if (referrerReward && referrerReward.phone) {
