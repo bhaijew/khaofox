@@ -122,7 +122,8 @@ export async function GET() {
         unit_price_pkr: number;
         line_total_pkr: number;
       }>(
-        `SELECT order_id, item_name, quantity, unit_price_pkr, line_total_pkr
+        `SELECT order_id, item_name, quantity, unit_price_pkr,
+                (unit_price_pkr * quantity)::int AS line_total_pkr
          FROM order_items
          WHERE order_id = ANY($1::uuid[])
          ORDER BY id ASC`,

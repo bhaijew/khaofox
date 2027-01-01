@@ -193,20 +193,34 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
     };
   }, [router]);
 
+  const knownOrderIdsRef = useRef<Set<string>>(new Set());
+  const ordersInitializedRef = useRef(false);
+
   const fetchOrders = useCallback(async () => {
     setOrdersLoading(true);
     try {
       const res = await fetch("/api/admin/orders", { cache: "no-store" });
       if (res.ok) {
         const data = (await res.json()) as { orders?: AdminOrderRecord[] };
-        setOrders(data.orders ?? []);
+        const nextOrders = data.orders ?? [];
+        if (ordersInitializedRef.current) {
+          const hasNewOrder = nextOrders.some(
+            (o) => !knownOrderIdsRef.current.has(o.id)
+          );
+          if (hasNewOrder && soundEnabled) {
+            playAdminAlertChime();
+          }
+        }
+        knownOrderIdsRef.current = new Set(nextOrders.map((o) => o.id));
+        ordersInitializedRef.current = true;
+        setOrders(nextOrders);
       }
     } catch {
       // Ignore transient poll errors
     } finally {
       setOrdersLoading(false);
     }
-  }, []);
+  }, [soundEnabled]);
 
   useEffect(() => {
     let active = true;
@@ -318,6 +332,17 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
 
     return () => window.clearInterval(timer);
   }, [autoRefresh, soundEnabled, fetchOverview]);
+
+  // 5-second Real-Time Poll for All Orders (no manual refresh needed)
+  useEffect(() => {
+    if (!autoRefresh) return;
+    const orderTimer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void fetchOrders();
+      }
+    }, 5_000);
+    return () => window.clearInterval(orderTimer);
+  }, [autoRefresh, fetchOrders]);
 
     async function handleRefresh() {
     setLoading(true);
@@ -2224,56 +2249,15 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
 
           {/* ALL ORDERS TAB */}
           {activeTab === "orders" && (
-            <section className="space-y-4">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-sm">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-                    Total Orders
-                  </p>
-                  <p className="mt-1 text-2xl font-extrabold text-zinc-900">
-                    {orders.length}
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5 shadow-sm">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
-                    Pending
-                  </p>
-                  <p className="mt-1 text-2xl font-extrabold text-amber-900">
-                    {orders.filter((o) => o.status === "pending").length}
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-3.5 shadow-sm">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
-                    Active / Preparing
-                  </p>
-                  <p className="mt-1 text-2xl font-extrabold text-blue-900">
-                    {
-                      orders.filter((o) =>
-                        ["confirmed", "preparing", "out_for_delivery"].includes(
-                          o.status
-                        )
-                      ).length
-                    }
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 shadow-sm">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-                    Delivered
-                  </p>
-                  <p className="mt-1 text-2xl font-extrabold text-emerald-900">
-                    {orders.filter((o) => o.status === "delivered").length}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-2.5 rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-sm sm:flex-row sm:items-center">
+            <section className="space-y-3">
+              <div className="flex flex-col gap-2 rounded-2xl border border-zinc-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center">
                 <div className="relative flex-1">
                   <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
                   <input
                     type="search"
                     value={ordersQuery}
                     onChange={(e) => setOrdersQuery(e.target.value)}
-                    placeholder="Search order # (CB-0001), shop, customer, phone, address..."
+                    placeholder="Search order # (CB-0001), shop, customer, phone, location..."
                     className="w-full rounded-xl border border-zinc-200 py-2 pr-3 pl-9 text-sm text-zinc-900 outline-none focus:border-[#E4002B]"
                   />
                 </div>
@@ -2302,17 +2286,6 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                   <option value="delivered">Delivered</option>
                   <option value="cancelled">Cancelled</option>
                 </select>
-                <button
-                  type="button"
-                  onClick={() => void fetchOrders()}
-                  disabled={ordersLoading}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-zinc-800 disabled:opacity-60"
-                >
-                  <RefreshCw
-                    className={`h-3.5 w-3.5 ${ordersLoading ? "animate-spin" : ""}`}
-                  />
-                  Refresh
-                </button>
               </div>
 
               {(() => {
@@ -2344,8 +2317,8 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                   return (
                     <div className="rounded-2xl border border-zinc-200 bg-white p-10 text-center text-sm text-zinc-500">
                       {ordersLoading
-                        ? "Loading orders..."
-                        : "No orders found matching your filters."}
+                        ? "Loading live orders..."
+                        : "No orders found."}
                     </div>
                   );
                 }
@@ -2366,14 +2339,13 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                           key={o.id}
                           className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm"
                         >
-                          <div className="flex flex-wrap items-start justify-between gap-2 border-b border-zinc-100 pb-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-2.5">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="rounded-lg bg-[#E4002B] px-2.5 py-1 font-mono text-xs font-extrabold text-white">
                                 #{o.orderCode}
                               </span>
-                              <span className="rounded-lg bg-zinc-100 px-2.5 py-1 text-xs font-bold text-zinc-800">
+                              <span className="text-sm font-extrabold text-zinc-900">
                                 {o.restaurantName}
-                                {o.areaName ? ` (${o.areaName})` : ""}
                               </span>
                               <span
                                 className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
@@ -2388,16 +2360,12 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                               >
                                 {o.status.replace(/_/g, " ")}
                               </span>
-                              <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold uppercase text-zinc-600">
-                                {o.paymentMethod}
-                                {o.paymentTid ? ` • TID: ${o.paymentTid}` : ""}
-                              </span>
                             </div>
 
                             <div className="text-right">
-                              <p className="text-base font-extrabold text-zinc-900">
+                              <span className="text-base font-extrabold text-zinc-900">
                                 Rs. {o.totalPkr.toLocaleString()}
-                              </p>
+                              </span>
                               <p className="text-[11px] font-medium text-zinc-500">
                                 {new Date(o.createdAt).toLocaleString("en-PK", {
                                   dateStyle: "medium",
@@ -2409,24 +2377,15 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                           </div>
 
                           <div className="mt-3 grid gap-3 md:grid-cols-2">
-                            {/* Customer & Location */}
                             <div className="space-y-1.5 rounded-xl bg-zinc-50 p-3 text-xs">
                               <p className="font-bold text-zinc-900">
-                                Customer: {o.customerName}
-                              </p>
-                              <p className="flex items-center gap-1.5 text-zinc-700">
-                                <Phone className="h-3.5 w-3.5 text-[#E4002B]" />
+                                {o.customerName} •{" "}
                                 <a
                                   href={`tel:${o.customerPhone}`}
-                                  className="font-semibold hover:underline"
+                                  className="text-[#E4002B] hover:underline"
                                 >
                                   {o.customerPhone}
                                 </a>
-                                {o.restaurantPhone && (
-                                  <span className="text-zinc-400">
-                                    • Shop: {o.restaurantPhone}
-                                  </span>
-                                )}
                               </p>
                               <div className="flex items-start gap-1.5 text-zinc-700">
                                 <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E4002B]" />
@@ -2434,38 +2393,27 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                                   <p className="font-medium leading-snug">
                                     {o.deliveryAddress}
                                   </p>
-                                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                                    {o.distanceKm !== null && (
-                                      <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-zinc-700 border border-zinc-200">
-                                        {o.distanceKm} km away
-                                      </span>
-                                    )}
-                                    {mapHref && (
-                                      <a
-                                        href={mapHref}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 font-bold text-[#E4002B] hover:underline"
-                                      >
-                                        <ExternalLink className="h-3 w-3" />
-                                        Open in Google Maps
-                                      </a>
-                                    )}
-                                  </div>
+                                  {mapHref && (
+                                    <a
+                                      href={mapHref}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="mt-1 inline-flex items-center gap-1 font-bold text-[#E4002B] hover:underline"
+                                    >
+                                      <ExternalLink className="h-3 w-3" />
+                                      Open Location in Google Maps
+                                    </a>
+                                  )}
                                 </div>
                               </div>
                               {o.notes && (
-                                <p className="rounded bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-900 border border-amber-200">
+                                <p className="text-[11px] font-medium text-amber-800">
                                   Note: {o.notes}
                                 </p>
                               )}
                             </div>
 
-                            {/* Full Order Items & Breakdown */}
                             <div className="rounded-xl bg-zinc-50 p-3 text-xs">
-                              <p className="mb-1.5 font-bold text-zinc-900">
-                                Order Items ({o.items.length})
-                              </p>
                               <ul className="space-y-1">
                                 {o.items.map((it, idx) => (
                                   <li
@@ -2473,9 +2421,9 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                                     className="flex items-center justify-between gap-2 text-zinc-700"
                                   >
                                     <span>
-                                      <span className="font-bold text-zinc-900">
+                                      <strong className="text-zinc-900">
                                         {it.quantity}×
-                                      </span>{" "}
+                                      </strong>{" "}
                                       {it.itemName}
                                     </span>
                                     <span className="font-semibold text-zinc-900">
@@ -2484,29 +2432,6 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                                   </li>
                                 ))}
                               </ul>
-                              <div className="mt-2 space-y-0.5 border-t border-zinc-200 pt-2 text-[11px] text-zinc-600">
-                                {o.deliveryFeePkr > 0 && (
-                                  <div className="flex justify-between">
-                                    <span>Delivery Fee</span>
-                                    <span>Rs. {o.deliveryFeePkr}</span>
-                                  </div>
-                                )}
-                                {o.packagingFeePkr > 0 && (
-                                  <div className="flex justify-between">
-                                    <span>Packaging Fee</span>
-                                    <span>Rs. {o.packagingFeePkr}</span>
-                                  </div>
-                                )}
-                                {o.discountPkr > 0 && (
-                                  <div className="flex justify-between text-emerald-700 font-semibold">
-                                    <span>
-                                      Discount
-                                      {o.promoCode ? ` (${o.promoCode})` : ""}
-                                    </span>
-                                    <span>-Rs. {o.discountPkr}</span>
-                                  </div>
-                                )}
-                              </div>
                             </div>
                           </div>
                         </div>
