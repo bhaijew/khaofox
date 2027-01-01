@@ -754,39 +754,54 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       return;
     }
 
-    const watchId = navigator.geolocation.watchPosition(
-      (pos) => {
-        const nextLat = pos.coords.latitude;
-        const nextLng = pos.coords.longitude;
-        setCustomerLat(nextLat);
-        setCustomerLng(nextLng);
+    const handleCoords = (pos: GeolocationPosition) => {
+      const nextLat = pos.coords.latitude;
+      const nextLng = pos.coords.longitude;
+      setCustomerLat(nextLat);
+      setCustomerLng(nextLng);
 
-        const prevGeo = lastGeocodedCoordsRef.current;
-        const movedKm = prevGeo
-          ? haversineKm(prevGeo.lat, prevGeo.lng, nextLat, nextLng)
-          : Infinity;
+      const prevGeo = lastGeocodedCoordsRef.current;
+      const movedKm = prevGeo
+        ? haversineKm(prevGeo.lat, prevGeo.lng, nextLat, nextLng)
+        : Infinity;
 
-        if (movedKm >= 0.15 && !hasManualAddressRef.current) {
-          lastGeocodedCoordsRef.current = { lat: nextLat, lng: nextLng };
-          void fetch(
-            `/api/geocode/reverse?lat=${encodeURIComponent(
-              nextLat
-            )}&lng=${encodeURIComponent(nextLng)}`,
-            { cache: "no-store" }
-          )
-            .then((res) => (res.ok ? res.json() : null))
-            .then((geo: { address?: string } | null) => {
-              if (geo?.address && !hasManualAddressRef.current) {
-                setDeliveryAddress(geo.address);
-              }
-            })
-            .catch(() => {
-              // Ignore transient reverse-geocode errors
-            });
-        }
-      },
+      if (movedKm >= 0.15 && !hasManualAddressRef.current) {
+        lastGeocodedCoordsRef.current = { lat: nextLat, lng: nextLng };
+        void fetch(
+          `/api/geocode/reverse?lat=${encodeURIComponent(
+            nextLat
+          )}&lng=${encodeURIComponent(nextLng)}`,
+          { cache: "no-store" }
+        )
+          .then((res) => (res.ok ? res.json() : null))
+          .then((geo: { address?: string } | null) => {
+            if (geo?.address && !hasManualAddressRef.current) {
+              setDeliveryAddress(geo.address);
+            }
+          })
+          .catch(() => {
+            // Ignore transient reverse-geocode errors
+          });
+      }
+    };
+
+    // Immediate fix so km distance + real place address load right away in cart
+    navigator.geolocation.getCurrentPosition(
+      handleCoords,
       () => {
-        // Permission denied or unavailable; user can tap Turn On Location
+        navigator.geolocation.getCurrentPosition(
+          handleCoords,
+          () => {},
+          { enableHighAccuracy: false, maximumAge: 60_000, timeout: 8_000 }
+        );
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 7_000 }
+    );
+
+    const watchId = navigator.geolocation.watchPosition(
+      handleCoords,
+      () => {
+        // Permission denied or unavailable; user can tap Live GPS
       },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 10_000 }
     );
@@ -1921,6 +1936,9 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                     placeholder="House / Street / Mohalla / Near landmark"
                     className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                   />
+                  <p className="mt-1 text-[11px] font-medium text-zinc-500">
+                    Write your exact house, street, or nearby landmark for faster delivery.
+                  </p>
                 </div>
               )}
 

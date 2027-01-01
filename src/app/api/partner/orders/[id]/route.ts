@@ -25,12 +25,6 @@ function buildStatusWhatsAppMessage(params: {
   if (status === "accepted") {
     return `✅ Assalam-o-Alaikum ${customerName}! *${restaurantName}* has accepted your Khaofox order *${orderCode}*.`;
   }
-  if (status === "preparing") {
-    return `👨‍🍳 Good news ${customerName}! *${restaurantName}* is now freshly preparing your order *${orderCode}*.`;
-  }
-  if (status === "out_for_delivery") {
-    return `🛵 Your Khaofox order *${orderCode}* from *${restaurantName}* is *Out for Delivery*! Please keep cash ready.`;
-  }
   if (status === "delivered") {
     return `🍽️ Your Khaofox order *${orderCode}* from *${restaurantName}* has been delivered. Enjoy your meal!`;
   }
