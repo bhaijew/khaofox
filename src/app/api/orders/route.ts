@@ -15,7 +15,7 @@ import {
   computeEffectiveIsOpen,
   DEFAULT_CLOSING_TIME,
   DEFAULT_OPENING_TIME,
-  formatStoreHours,
+  getClosedBannerMessage,
   normalizeTimeHHMM,
 } from "@/lib/store-hours";
 import { sendWhatsAppMessageWithRetry } from "@/lib/whatsapp";
@@ -265,6 +265,7 @@ export async function POST(request: Request) {
       is_open: boolean;
       opening_time: string | null;
       closing_time: string | null;
+      last_order_time: string | null;
       enforce_schedule: boolean | null;
       online_payment_allowed: boolean | null;
       online_payment_enabled: boolean | null;
@@ -291,6 +292,7 @@ export async function POST(request: Request) {
          r.is_open,
          r.opening_time,
          r.closing_time,
+         r.last_order_time,
          r.enforce_schedule,
          COALESCE(r.online_payment_allowed, FALSE) AS online_payment_allowed,
          COALESCE(r.online_payment_enabled, FALSE) AS online_payment_enabled,
@@ -311,20 +313,25 @@ export async function POST(request: Request) {
 
     const openingTime = normalizeTimeHHMM(restRow.opening_time, DEFAULT_OPENING_TIME);
     const closingTime = normalizeTimeHHMM(restRow.closing_time, DEFAULT_CLOSING_TIME);
-    const effectiveIsOpen = computeEffectiveIsOpen({
+    const lastOrderTime = restRow.last_order_time
+      ? normalizeTimeHHMM(restRow.last_order_time, "") || null
+      : null;
+    const scheduleState = {
       manualIsOpen: restRow.is_open ?? true,
       openingTime,
       closingTime,
+      lastOrderTime,
       enforceSchedule: Boolean(restRow.enforce_schedule),
-    });
+    };
+    const effectiveIsOpen = computeEffectiveIsOpen(scheduleState);
 
     // Allow scheduled pre-orders even if restaurant is currently closed!
     if (!effectiveIsOpen && !scheduledForIso) {
       await client.query("ROLLBACK");
-      const hours = formatStoreHours(openingTime, closingTime);
+      const closedMsg = getClosedBannerMessage(scheduleState);
       return NextResponse.json(
         {
-          error: `This restaurant is currently closed for instant orders. Timings: ${hours}. You can still schedule a Pre-Order for later!`,
+          error: `${closedMsg} You can still schedule a Pre-Order for later!`,
         },
         { status: 400 }
       );

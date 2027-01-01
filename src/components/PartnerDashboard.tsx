@@ -471,6 +471,9 @@ export function PartnerDashboard({
   const [closingTime, setClosingTime] = useState(
     () => initProfile?.closingTime || DEFAULT_CLOSING_TIME
   );
+  const [lastOrderTime, setLastOrderTime] = useState(
+    () => initProfile?.lastOrderTime ?? ""
+  );
   const [enforceSchedule, setEnforceSchedule] = useState(
     () => Boolean(initProfile?.enforceSchedule)
   );
@@ -674,6 +677,7 @@ export function PartnerDashboard({
           setIsOpen(data.profile.isOpen);
           setOpeningTime(data.profile.openingTime || DEFAULT_OPENING_TIME);
           setClosingTime(data.profile.closingTime || DEFAULT_CLOSING_TIME);
+          setLastOrderTime(data.profile.lastOrderTime ?? "");
           setEnforceSchedule(Boolean(data.profile.enforceSchedule));
           setOfferText(data.profile.offerText ?? "");
           setLogoUrl(data.profile.logoUrl);
@@ -713,6 +717,7 @@ export function PartnerDashboard({
             manualIsOpen: isOpen,
             openingTime,
             closingTime,
+            lastOrderTime: lastOrderTime || null,
             enforceSchedule,
           },
           now
@@ -722,7 +727,7 @@ export function PartnerDashboard({
     syncClock();
     const timer = window.setInterval(syncClock, 2_000);
     return () => window.clearInterval(timer);
-  }, [isOpen, openingTime, closingTime, enforceSchedule]);
+  }, [isOpen, openingTime, closingTime, lastOrderTime, enforceSchedule]);
 
   // Real-Time Instant SSE New-Order Stream + 12-second Fallback Auto-Refresh (Current Shift)
   useEffect(() => {
@@ -987,6 +992,7 @@ export function PartnerDashboard({
         body: JSON.stringify({
           openingTime,
           closingTime,
+          lastOrderTime: lastOrderTime.trim() || null,
           enforceSchedule,
           isOpen: nextIsOpen,
         }),
@@ -1008,6 +1014,7 @@ export function PartnerDashboard({
               manualIsOpen: nextIsOpen,
               openingTime,
               closingTime,
+              lastOrderTime: lastOrderTime.trim() || null,
               enforceSchedule,
             });
       setLiveEffectiveIsOpen(effectiveNow);
@@ -3106,6 +3113,37 @@ export function PartnerDashboard({
                     onChange={(e) => setClosingTime(e.target.value)}
                     className="mt-1 w-full rounded-[5px] border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-[#E4002B]"
                   />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="prof-last-order-time"
+                    className="block text-xs font-semibold text-zinc-700"
+                  >
+                    Last Order Accept Time{" "}
+                    {lastOrderTime ? `(${formatTime12h(lastOrderTime)})` : "(Optional)"}
+                  </label>
+                  <div className="mt-1 flex items-center gap-2">
+                    <input
+                      id="prof-last-order-time"
+                      type="time"
+                      value={lastOrderTime}
+                      onChange={(e) => setLastOrderTime(e.target.value)}
+                      className="w-full rounded-[5px] border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-[#E4002B]"
+                    />
+                    {lastOrderTime && (
+                      <button
+                        type="button"
+                        onClick={() => setLastOrderTime("")}
+                        className="shrink-0 rounded-[5px] border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-semibold text-zinc-600 hover:bg-zinc-100"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                  <p className="mt-1 text-[11px] text-zinc-500">
+                    Customers cannot place instant orders after this cutoff time (even before closing).
+                  </p>
                 </div>
               </div>
 

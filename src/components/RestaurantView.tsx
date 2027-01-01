@@ -775,6 +775,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
           manualIsOpen: liveManualIsOpen,
           openingTime: liveOpeningTime,
           closingTime: liveClosingTime,
+          lastOrderTime: restaurant.lastOrderTime,
           enforceSchedule: liveEnforceSchedule,
         })
       );
@@ -783,7 +784,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     if (!liveEnforceSchedule) return;
     const clockTimer = window.setInterval(syncClock, 2_000);
     return () => window.clearInterval(clockTimer);
-  }, [liveManualIsOpen, liveOpeningTime, liveClosingTime, liveEnforceSchedule]);
+  }, [liveManualIsOpen, liveOpeningTime, liveClosingTime, restaurant.lastOrderTime, liveEnforceSchedule]);
 
   const categoryCounts = useMemo(() => {
     const getPriorityRank = (catName: string, isDealCat: boolean): number => {
@@ -1215,6 +1216,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
           manualIsOpen: liveManualIsOpen,
           openingTime: liveOpeningTime,
           closingTime: liveClosingTime,
+          lastOrderTime: restaurant.lastOrderTime,
           enforceSchedule: liveEnforceSchedule,
         })
       );
@@ -2049,6 +2051,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                     manualIsOpen: liveManualIsOpen,
                     openingTime: liveOpeningTime,
                     closingTime: liveClosingTime,
+                    lastOrderTime: restaurant.lastOrderTime,
                     enforceSchedule: liveEnforceSchedule,
                   })}
                 </p>
@@ -2557,6 +2560,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                       manualIsOpen: liveManualIsOpen,
                       openingTime: liveOpeningTime,
                       closingTime: liveClosingTime,
+                      lastOrderTime: restaurant.lastOrderTime,
                       enforceSchedule: liveEnforceSchedule,
                     })}{" "}
                     {scheduleMode === "later"

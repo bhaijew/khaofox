@@ -40,6 +40,7 @@ export interface PartnerBootstrapProfile {
   effectiveIsOpen: boolean;
   openingTime: string;
   closingTime: string;
+  lastOrderTime: string | null;
   enforceSchedule: boolean;
   offerText: string | null;
   logoUrl: string | null;
@@ -101,6 +102,7 @@ export async function loadPartnerBootstrapData(
     is_open: boolean;
     opening_time: string | null;
     closing_time: string | null;
+    last_order_time: string | null;
     enforce_schedule: boolean | null;
     offer_text: string | null;
     logo_url: string | null;
@@ -145,6 +147,7 @@ export async function loadPartnerBootstrapData(
       r.is_open,
       r.opening_time,
       r.closing_time,
+      r.last_order_time,
       r.enforce_schedule,
       r.offer_text,
       CASE
@@ -212,10 +215,12 @@ export async function loadPartnerBootstrapData(
             manualIsOpen,
             openingTime,
             closingTime,
+            lastOrderTime: row.last_order_time ? normalizeTimeHHMM(row.last_order_time, "") || null : null,
             enforceSchedule,
           }),
           openingTime,
           closingTime,
+          lastOrderTime: row.last_order_time ? normalizeTimeHHMM(row.last_order_time, "") || null : null,
           enforceSchedule,
           offerText: row.offer_text,
           logoUrl: row.logo_url,

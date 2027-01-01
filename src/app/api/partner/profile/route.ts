@@ -33,6 +33,7 @@ interface ProfileRow {
   is_open: boolean;
   opening_time: string | null;
   closing_time: string | null;
+  last_order_time: string | null;
   enforce_schedule: boolean | null;
   offer_text: string | null;
   logo_url: string | null;
@@ -70,6 +71,7 @@ interface StatusReturningRow {
   is_open: boolean;
   opening_time: string | null;
   closing_time: string | null;
+  last_order_time: string | null;
   enforce_schedule: boolean | null;
   busy_mode: boolean | null;
   busy_extra_mins: number | null;
@@ -78,7 +80,7 @@ interface StatusReturningRow {
   updated_at: string;
 }
 
-const STATUS_RETURNING_COLS = `id, slug, is_open, opening_time, closing_time, enforce_schedule, busy_mode, busy_extra_mins, delivery_enabled, pickup_enabled, updated_at::text AS updated_at`;
+const STATUS_RETURNING_COLS = `id, slug, is_open, opening_time, closing_time, last_order_time, enforce_schedule, busy_mode, busy_extra_mins, delivery_enabled, pickup_enabled, updated_at::text AS updated_at`;
 
 function broadcastStatusRow(
   row: StatusReturningRow | undefined,
@@ -87,6 +89,9 @@ function broadcastStatusRow(
   if (!row) return undefined;
   const openingTime = normalizeTimeHHMM(row.opening_time, DEFAULT_OPENING_TIME);
   const closingTime = normalizeTimeHHMM(row.closing_time, DEFAULT_CLOSING_TIME);
+  const lastOrderTime = row.last_order_time
+    ? normalizeTimeHHMM(row.last_order_time, "") || null
+    : null;
   const manualIsOpen = row.is_open ?? true;
   const enforceSchedule = Boolean(row.enforce_schedule);
   const busyMode = Boolean(row.busy_mode);
@@ -97,6 +102,7 @@ function broadcastStatusRow(
     manualIsOpen,
     openingTime,
     closingTime,
+    lastOrderTime,
     enforceSchedule,
   });
 
@@ -162,6 +168,7 @@ export async function GET() {
         r.is_open,
         r.opening_time,
         r.closing_time,
+        r.last_order_time,
         r.enforce_schedule,
         r.offer_text,
         CASE
@@ -225,10 +232,12 @@ export async function GET() {
           manualIsOpen,
           openingTime,
           closingTime,
+          lastOrderTime: row.last_order_time ? normalizeTimeHHMM(row.last_order_time, "") || null : null,
           enforceSchedule,
         }),
         openingTime,
         closingTime,
+        lastOrderTime: row.last_order_time ? normalizeTimeHHMM(row.last_order_time, "") || null : null,
         enforceSchedule,
         offerText: row.offer_text,
         logoUrl: row.logo_url,
@@ -281,6 +290,7 @@ export async function PATCH(request: Request) {
     isOpen?: unknown;
     openingTime?: unknown;
     closingTime?: unknown;
+    lastOrderTime?: unknown;
     enforceSchedule?: unknown;
     offerText?: unknown;
     logoUrl?: unknown;
@@ -371,14 +381,20 @@ export async function PATCH(request: Request) {
     body.logoUrl === undefined &&
     (body.openingTime !== undefined ||
       body.closingTime !== undefined ||
+      body.lastOrderTime !== undefined ||
       body.enforceSchedule !== undefined)
   ) {
+    const rawLastOrder =
+      typeof body.lastOrderTime === "string" ? body.lastOrderTime.trim() : null;
     if (
       (body.openingTime !== undefined && !isValidTimeHHMM(body.openingTime)) ||
-      (body.closingTime !== undefined && !isValidTimeHHMM(body.closingTime))
+      (body.closingTime !== undefined && !isValidTimeHHMM(body.closingTime)) ||
+      (rawLastOrder !== null &&
+        rawLastOrder.length > 0 &&
+        !isValidTimeHHMM(rawLastOrder))
     ) {
       return NextResponse.json(
-        { error: "Please provide valid opening and closing times (HH:MM)." },
+        { error: "Please provide valid opening, closing, and last order times (HH:MM)." },
         { status: 400 }
       );
     }
@@ -393,6 +409,10 @@ export async function PATCH(request: Request) {
     if (typeof body.closingTime === "string") {
       values.push(body.closingTime.trim());
       updates.push(`closing_time = $${values.length}`);
+    }
+    if (body.lastOrderTime !== undefined) {
+      values.push(rawLastOrder && rawLastOrder.length > 0 ? rawLastOrder : null);
+      updates.push(`last_order_time = $${values.length}`);
     }
     if (typeof body.enforceSchedule === "boolean") {
       values.push(body.enforceSchedule);

@@ -169,6 +169,7 @@ export interface PublicRestaurant {
   manualIsOpen: boolean;
   openingTime: string;
   closingTime: string;
+  lastOrderTime: string | null;
   enforceSchedule: boolean;
   offerText: string | null;
   logoUrl: string | null;
@@ -268,6 +269,7 @@ interface RestaurantRow {
   is_open: boolean;
   opening_time: string | null;
   closing_time: string | null;
+  last_order_time: string | null;
   enforce_schedule: boolean | null;
   offer_text: string | null;
   logo_url: string | null;
@@ -321,6 +323,7 @@ async function fetchPublicRestaurantsFromDb(): Promise<{
         r.is_open,
         r.opening_time,
         r.closing_time,
+        r.last_order_time,
         r.enforce_schedule,
         r.offer_text,
         CASE
@@ -426,6 +429,7 @@ async function fetchPublicRestaurantsFromDb(): Promise<{
     restaurants: restaurantsResult.rows.map((row) => {
       const openingTime = normalizeTimeHHMM(row.opening_time, DEFAULT_OPENING_TIME);
       const closingTime = normalizeTimeHHMM(row.closing_time, DEFAULT_CLOSING_TIME);
+      const lastOrderTime = row.last_order_time ? normalizeTimeHHMM(row.last_order_time, "") || null : null;
       const manualIsOpen = row.is_open ?? true;
       const enforceSchedule = Boolean(row.enforce_schedule);
       return {
@@ -452,11 +456,13 @@ async function fetchPublicRestaurantsFromDb(): Promise<{
         manualIsOpen,
         openingTime,
         closingTime,
+        lastOrderTime,
         enforceSchedule,
         isOpen: computeEffectiveIsOpen({
           manualIsOpen,
           openingTime,
           closingTime,
+          lastOrderTime,
           enforceSchedule,
         }),
         offerText: row.offer_text,
@@ -479,6 +485,7 @@ function withFreshScheduleStatus<
     manualIsOpen: boolean;
     openingTime: string;
     closingTime: string;
+    lastOrderTime?: string | null;
     enforceSchedule: boolean;
     isOpen: boolean;
   },
@@ -487,6 +494,7 @@ function withFreshScheduleStatus<
     manualIsOpen: r.manualIsOpen,
     openingTime: r.openingTime,
     closingTime: r.closingTime,
+    lastOrderTime: r.lastOrderTime,
     enforceSchedule: r.enforceSchedule,
   });
   return freshIsOpen === r.isOpen ? r : { ...r, isOpen: freshIsOpen };
@@ -640,6 +648,7 @@ export async function getRestaurantBySlugLive(
       r.is_open,
       r.opening_time,
       r.closing_time,
+      r.last_order_time,
       r.enforce_schedule,
       r.offer_text,
       CASE
@@ -739,6 +748,7 @@ export async function getRestaurantBySlugLive(
 
   const openingTime = normalizeTimeHHMM(row.opening_time, DEFAULT_OPENING_TIME);
   const closingTime = normalizeTimeHHMM(row.closing_time, DEFAULT_CLOSING_TIME);
+  const lastOrderTime = row.last_order_time ? normalizeTimeHHMM(row.last_order_time, "") || null : null;
   const manualIsOpen = row.is_open ?? true;
   const enforceSchedule = Boolean(row.enforce_schedule);
 
@@ -766,11 +776,13 @@ export async function getRestaurantBySlugLive(
     manualIsOpen,
     openingTime,
     closingTime,
+    lastOrderTime,
     enforceSchedule,
     isOpen: computeEffectiveIsOpen({
       manualIsOpen,
       openingTime,
       closingTime,
+      lastOrderTime,
       enforceSchedule,
     }),
     offerText: row.offer_text,
@@ -811,6 +823,7 @@ export interface RestaurantStatusSnapshot {
   isOpen: boolean;
   openingTime: string;
   closingTime: string;
+  lastOrderTime: string | null;
   enforceSchedule: boolean;
   busyMode: boolean;
   busyExtraMins: number;
@@ -855,6 +868,7 @@ export async function getRestaurantsStatusSnapshot(
       is_open: boolean;
       opening_time: string | null;
       closing_time: string | null;
+      last_order_time: string | null;
       enforce_schedule: boolean | null;
       busy_mode: boolean | null;
       busy_extra_mins: number | null;
@@ -865,14 +879,14 @@ export async function getRestaurantsStatusSnapshot(
       updated_at: string;
     }>(
       hasSlug
-        ? `SELECT r.id, r.slug, r.is_open, r.opening_time, r.closing_time, r.enforce_schedule, r.busy_mode, r.busy_extra_mins, r.delivery_enabled, r.pickup_enabled,
+        ? `SELECT r.id, r.slug, r.is_open, r.opening_time, r.closing_time, r.last_order_time, r.enforce_schedule, r.busy_mode, r.busy_extra_mins, r.delivery_enabled, r.pickup_enabled,
                   COALESCE((SELECT ROUND(AVG(rv.rating)::numeric, 1) FROM reviews rv WHERE rv.restaurant_id = r.id), 0.0)::text AS rating,
                   (SELECT COUNT(*)::int FROM reviews rv WHERE rv.restaurant_id = r.id) AS review_count,
                   r.updated_at::text AS updated_at
            FROM restaurants r
            WHERE r.slug = $1 AND r.is_active = TRUE
            LIMIT 1`
-        : `SELECT r.id, r.slug, r.is_open, r.opening_time, r.closing_time, r.enforce_schedule, r.busy_mode, r.busy_extra_mins, r.delivery_enabled, r.pickup_enabled,
+        : `SELECT r.id, r.slug, r.is_open, r.opening_time, r.closing_time, r.last_order_time, r.enforce_schedule, r.busy_mode, r.busy_extra_mins, r.delivery_enabled, r.pickup_enabled,
                   COALESCE((SELECT ROUND(AVG(rv.rating)::numeric, 1) FROM reviews rv WHERE rv.restaurant_id = r.id), 0.0)::text AS rating,
                   (SELECT COUNT(*)::int FROM reviews rv WHERE rv.restaurant_id = r.id) AS review_count,
                   r.updated_at::text AS updated_at
@@ -884,6 +898,7 @@ export async function getRestaurantsStatusSnapshot(
         const rows: RestaurantStatusSnapshot[] = result.rows.map((row) => {
           const openingTime = normalizeTimeHHMM(row.opening_time, DEFAULT_OPENING_TIME);
           const closingTime = normalizeTimeHHMM(row.closing_time, DEFAULT_CLOSING_TIME);
+          const lastOrderTime = row.last_order_time ? normalizeTimeHHMM(row.last_order_time, "") || null : null;
           const manualIsOpen = row.is_open ?? true;
           const enforceSchedule = Boolean(row.enforce_schedule);
           return {
@@ -892,6 +907,7 @@ export async function getRestaurantsStatusSnapshot(
             manualIsOpen,
             openingTime,
             closingTime,
+            lastOrderTime,
             enforceSchedule,
             busyMode: Boolean(row.busy_mode),
             busyExtraMins: row.busy_extra_mins ?? 15,
@@ -903,6 +919,7 @@ export async function getRestaurantsStatusSnapshot(
               manualIsOpen,
               openingTime,
               closingTime,
+              lastOrderTime,
               enforceSchedule,
             }),
             updatedAt: row.updated_at,

@@ -1029,6 +1029,7 @@ export function ZeelemaHome({
               manualIsOpen: upd.manualIsOpen,
               openingTime: upd.openingTime,
               closingTime: upd.closingTime,
+              lastOrderTime: r.lastOrderTime,
               enforceSchedule: upd.enforceSchedule,
             }),
           };
@@ -1123,6 +1124,7 @@ export function ZeelemaHome({
             manualIsOpen: r.manualIsOpen,
             openingTime: r.openingTime,
             closingTime: r.closingTime,
+            lastOrderTime: r.lastOrderTime,
             enforceSchedule: r.enforceSchedule,
           });
           if (computed === r.isOpen) return r;

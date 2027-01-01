@@ -125,7 +125,18 @@ export interface StoreScheduleState {
   manualIsOpen: boolean;
   openingTime: string | null | undefined;
   closingTime: string | null | undefined;
+  lastOrderTime?: string | null | undefined;
   enforceSchedule?: boolean;
+}
+
+export function getEffectiveCutoffTime(
+  closingTime: string | null | undefined,
+  lastOrderTime?: string | null | undefined
+): string {
+  if (isValidTimeHHMM(lastOrderTime)) {
+    return lastOrderTime.trim();
+  }
+  return normalizeTimeHHMM(closingTime, DEFAULT_CLOSING_TIME);
 }
 
 export function computeEffectiveIsOpen(
@@ -134,7 +145,11 @@ export function computeEffectiveIsOpen(
 ): boolean {
   if (!state.manualIsOpen) return false;
   if (state.enforceSchedule) {
-    return isWithinStoreHours(state.openingTime, state.closingTime, now);
+    const cutoff = getEffectiveCutoffTime(
+      state.closingTime,
+      state.lastOrderTime
+    );
+    return isWithinStoreHours(state.openingTime, cutoff, now);
   }
   return true;
 }
@@ -150,11 +165,18 @@ export function getClosedBannerMessage(
   if (!state.manualIsOpen) {
     return `Restaurant is currently closed. Timings: ${hours}.`;
   }
-  if (
-    state.enforceSchedule &&
-    !isWithinStoreHours(state.openingTime, state.closingTime, now)
-  ) {
-    return `Outside store hours (${hours}). Opens at ${openLabel}.`;
+  if (state.enforceSchedule) {
+    const cutoff = getEffectiveCutoffTime(
+      state.closingTime,
+      state.lastOrderTime
+    );
+    if (!isWithinStoreHours(state.openingTime, cutoff, now)) {
+      if (isValidTimeHHMM(state.lastOrderTime)) {
+        const lastOrderLabel = formatTime12h(state.lastOrderTime.trim());
+        return `Last order time (${lastOrderLabel}) has passed. Timings: ${hours}. Opens at ${openLabel}.`;
+      }
+      return `Outside store hours (${hours}). Opens at ${openLabel}.`;
+    }
   }
   return `Restaurant is currently closed. Timings: ${hours}.`;
 }
