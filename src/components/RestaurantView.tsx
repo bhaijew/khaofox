@@ -2579,6 +2579,39 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                 )}
               </div>
 
+              {/* 3-Day Khaofox Exclusive Dine-In Only Deal Banner */}
+              {restaurant.dineInDealActive && (
+                <div className="mt-2.5 rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-50 via-orange-50 to-rose-50 p-3 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E4002B] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
+                      Khaofox Exclusive • 3-Day Offer
+                    </span>
+                    {restaurant.dineInDealExpiresAt && (
+                      <span className="text-[11px] font-bold text-amber-800">
+                        Ends{" "}
+                        {new Date(
+                          restaurant.dineInDealExpiresAt
+                        ).toLocaleDateString("en-PK", {
+                          day: "2-digit",
+                          month: "short",
+                          hour: "numeric",
+                          minute: "2-digit",
+                          hour12: true,
+                          timeZone: "Asia/Karachi",
+                        })}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1.5 text-sm font-extrabold text-zinc-900">
+                    {restaurant.dineInDealTitle ||
+                      "Dine-In Only: All Large Pizzas Rs. 1,000"}
+                  </p>
+                  <p className="mt-0.5 text-[11px] font-semibold text-zinc-600">
+                    Valid on Dine-In via Khaofox only • Full payment applicable • Auto-expires in 3 days
+                  </p>
+                </div>
+              )}
+
               {/* Live Free Delivery Progress Bar */}
               {orderType === "delivery" &&
                 liveDeliveryEnabled &&

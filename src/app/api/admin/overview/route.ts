@@ -15,6 +15,8 @@ export interface AdminRestaurant {
   sponsorExpiresAt: string | null;
   onlinePaymentAllowed: boolean;
   onlinePaymentEnabled: boolean;
+  dineInDealActive: boolean;
+  dineInDealExpiresAt: string | null;
   taxAgreementAccepted: boolean;
   taxAgreementAcceptedAt: string | null;
   taxAgreementOwnerName: string | null;
@@ -120,6 +122,8 @@ export async function GET() {
           sponsor_expires_at: string | null;
           online_payment_allowed: boolean | null;
           online_payment_enabled: boolean | null;
+          dine_in_deal_active: boolean | null;
+          dine_in_deal_expires_at: string | null;
           tax_agreement_accepted: boolean | null;
           tax_agreement_accepted_at: string | null;
           tax_agreement_owner_name: string | null;
@@ -143,6 +147,8 @@ export async function GET() {
             r.sponsor_expires_at::text AS sponsor_expires_at,
             COALESCE(r.online_payment_allowed, FALSE) AS online_payment_allowed,
             COALESCE(r.online_payment_enabled, FALSE) AS online_payment_enabled,
+            (COALESCE(r.dine_in_deal_enabled, FALSE) AND (r.dine_in_deal_expires_at IS NULL OR r.dine_in_deal_expires_at > NOW())) AS dine_in_deal_active,
+            r.dine_in_deal_expires_at::text AS dine_in_deal_expires_at,
             COALESCE(r.tax_agreement_accepted, FALSE) AS tax_agreement_accepted,
             r.tax_agreement_accepted_at::text AS tax_agreement_accepted_at,
             r.tax_agreement_owner_name,
@@ -371,6 +377,8 @@ export async function GET() {
           sponsorExpiresAt: r.sponsor_expires_at,
           onlinePaymentAllowed: Boolean(r.online_payment_allowed),
           onlinePaymentEnabled: Boolean(r.online_payment_enabled),
+          dineInDealActive: Boolean(r.dine_in_deal_active),
+          dineInDealExpiresAt: r.dine_in_deal_expires_at,
           taxAgreementAccepted: Boolean(r.tax_agreement_accepted),
           taxAgreementAcceptedAt: r.tax_agreement_accepted_at,
           taxAgreementOwnerName: r.tax_agreement_owner_name,

@@ -17,18 +17,52 @@ export async function PATCH(
     isActive?: unknown;
     sponsorDays?: unknown;
     onlinePaymentAllowed?: unknown;
+    dineInDealDays?: unknown;
   };
   try {
     body = (await request.json()) as {
       isActive?: unknown;
       sponsorDays?: unknown;
       onlinePaymentAllowed?: unknown;
+      dineInDealDays?: unknown;
     };
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
 
   try {
+    if (typeof body.dineInDealDays === "number") {
+      if (body.dineInDealDays === 0) {
+        await query(
+          `UPDATE restaurants
+           SET dine_in_deal_enabled = FALSE, dine_in_deal_expires_at = NULL, updated_at = NOW()
+           WHERE id = $1`,
+          [id]
+        );
+        invalidateRestaurantCache();
+        return NextResponse.json({ ok: true, id, dineInDealActive: false });
+      }
+      if (body.dineInDealDays === 3) {
+        const res = await query<{ dine_in_deal_expires_at: string }>(
+          `UPDATE restaurants
+           SET dine_in_deal_enabled = TRUE,
+               dine_in_deal_title = COALESCE(NULLIF(TRIM(dine_in_deal_title), ''), 'Dine-In Only: All Large Pizzas Rs. 1,000'),
+               dine_in_deal_expires_at = NOW() + INTERVAL '3 days',
+               updated_at = NOW()
+           WHERE id = $1
+           RETURNING dine_in_deal_expires_at::text AS dine_in_deal_expires_at`,
+          [id]
+        );
+        invalidateRestaurantCache();
+        return NextResponse.json({
+          ok: true,
+          id,
+          dineInDealActive: true,
+          dineInDealExpiresAt: res.rows[0]?.dine_in_deal_expires_at ?? null,
+        });
+      }
+    }
+
     if (typeof body.onlinePaymentAllowed === "boolean") {
       const result = await query(
         `UPDATE restaurants

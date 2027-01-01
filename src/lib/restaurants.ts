@@ -181,6 +181,9 @@ export interface PublicRestaurant {
   hasDeals?: boolean;
   autoDiscountPercent?: number;
   autoDiscountMinPkr?: number;
+  dineInDealActive?: boolean;
+  dineInDealTitle?: string | null;
+  dineInDealExpiresAt?: string | null;
   onlinePaymentAllowed?: boolean;
   onlinePaymentEnabled?: boolean;
   easypaisaNumber?: string | null;
@@ -279,6 +282,9 @@ interface RestaurantRow {
   enforce_schedule: boolean | null;
   auto_discount_percent: number | null;
   auto_discount_min_pkr: number | null;
+  dine_in_deal_active: boolean | null;
+  dine_in_deal_title: string | null;
+  dine_in_deal_expires_at: string | null;
   offer_text: string | null;
   logo_url: string | null;
   banner_url: string | null;
@@ -335,6 +341,9 @@ async function fetchPublicRestaurantsFromDb(): Promise<{
         r.enforce_schedule,
         COALESCE(r.auto_discount_percent, 0) AS auto_discount_percent,
         COALESCE(r.auto_discount_min_pkr, 0) AS auto_discount_min_pkr,
+        (COALESCE(r.dine_in_deal_enabled, FALSE) AND (r.dine_in_deal_expires_at IS NULL OR r.dine_in_deal_expires_at > NOW())) AS dine_in_deal_active,
+        r.dine_in_deal_title,
+        r.dine_in_deal_expires_at::text AS dine_in_deal_expires_at,
         r.offer_text,
         CASE
           WHEN r.logo_url IS NULL OR r.logo_url = '' THEN NULL
@@ -485,6 +494,9 @@ async function fetchPublicRestaurantsFromDb(): Promise<{
         hasDeals: Boolean(row.has_deals),
         autoDiscountPercent: Number(row.auto_discount_percent ?? 0),
         autoDiscountMinPkr: Number(row.auto_discount_min_pkr ?? 0),
+        dineInDealActive: Boolean(row.dine_in_deal_active),
+        dineInDealTitle: row.dine_in_deal_title ?? null,
+        dineInDealExpiresAt: row.dine_in_deal_expires_at ?? null,
         categories: row.categories ?? [],
         menuSearchText: row.menu_search_text ?? "",
       };
@@ -664,6 +676,9 @@ export async function getRestaurantBySlugLive(
       r.enforce_schedule,
       COALESCE(r.auto_discount_percent, 0) AS auto_discount_percent,
       COALESCE(r.auto_discount_min_pkr, 0) AS auto_discount_min_pkr,
+      (COALESCE(r.dine_in_deal_enabled, FALSE) AND (r.dine_in_deal_expires_at IS NULL OR r.dine_in_deal_expires_at > NOW())) AS dine_in_deal_active,
+      r.dine_in_deal_title,
+      r.dine_in_deal_expires_at::text AS dine_in_deal_expires_at,
       r.offer_text,
       CASE
         WHEN r.logo_url IS NULL OR r.logo_url = '' THEN NULL
@@ -796,6 +811,9 @@ export async function getRestaurantBySlugLive(
     enforceSchedule,
     autoDiscountPercent: Number(row.auto_discount_percent ?? 0),
     autoDiscountMinPkr: Number(row.auto_discount_min_pkr ?? 0),
+    dineInDealActive: Boolean(row.dine_in_deal_active),
+    dineInDealTitle: row.dine_in_deal_title ?? null,
+    dineInDealExpiresAt: row.dine_in_deal_expires_at ?? null,
     isOpen: computeEffectiveIsOpen({
       manualIsOpen,
       openingTime,
@@ -890,6 +908,9 @@ export async function getRestaurantsStatusSnapshot(
       enforce_schedule: boolean | null;
   auto_discount_percent: number | null;
   auto_discount_min_pkr: number | null;
+  dine_in_deal_active: boolean | null;
+  dine_in_deal_title: string | null;
+  dine_in_deal_expires_at: string | null;
       busy_mode: boolean | null;
       busy_extra_mins: number | null;
       delivery_enabled: boolean | null;
@@ -931,6 +952,9 @@ export async function getRestaurantsStatusSnapshot(
             enforceSchedule,
     autoDiscountPercent: Number(row.auto_discount_percent ?? 0),
     autoDiscountMinPkr: Number(row.auto_discount_min_pkr ?? 0),
+    dineInDealActive: Boolean(row.dine_in_deal_active),
+    dineInDealTitle: row.dine_in_deal_title ?? null,
+    dineInDealExpiresAt: row.dine_in_deal_expires_at ?? null,
             busyMode: Boolean(row.busy_mode),
             busyExtraMins: row.busy_extra_mins ?? 15,
             deliveryEnabled: row.delivery_enabled ?? true,

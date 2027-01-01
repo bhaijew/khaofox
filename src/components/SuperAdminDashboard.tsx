@@ -441,6 +441,37 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
     }
   }
 
+  async function handleToggleDineInDeal(restaurant: AdminRestaurant) {
+    setBusyId(restaurant.id);
+    try {
+      const nextDays = restaurant.dineInDealActive ? 0 : 3;
+      const res = await fetch(`/api/admin/restaurants/${restaurant.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dineInDealDays: nextDays }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          dineInDealActive?: boolean;
+          dineInDealExpiresAt?: string | null;
+        };
+        setRestaurants((prev) =>
+          prev.map((r) =>
+            r.id === restaurant.id
+              ? {
+                  ...r,
+                  dineInDealActive: Boolean(data.dineInDealActive),
+                  dineInDealExpiresAt: data.dineInDealExpiresAt ?? null,
+                }
+              : r
+          )
+        );
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function handleToggleOnlinePayment(restaurant: AdminRestaurant) {
     setBusyId(restaurant.id);
     try {
@@ -788,6 +819,46 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                   restaurant.onlinePaymentAllowed
                     ? "translate-x-6"
                     : "translate-x-1"
+                }`}
+              />
+            </button>
+          </div>
+
+          {/* 3-Day Dine-In Only Deal Toggle */}
+          <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2">
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-[11px] font-bold text-amber-900">
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                <span className="truncate">3-Day Dine-In Deal (All Large Rs. 1,000)</span>
+              </p>
+              <p className="text-[10px] text-amber-700">
+                {restaurant.dineInDealActive
+                  ? restaurant.dineInDealExpiresAt
+                    ? `ON • Auto-off ${new Date(
+                        restaurant.dineInDealExpiresAt
+                      ).toLocaleDateString("en-PK", {
+                        day: "2-digit",
+                        month: "short",
+                        timeZone: "Asia/Karachi",
+                      })}`
+                    : "ON • Active on site"
+                  : "OFF • Click to enable for 3 days"}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={restaurant.dineInDealActive}
+              aria-label={`Toggle 3-Day Dine-In Deal for ${restaurant.name}`}
+              disabled={busyId === restaurant.id}
+              onClick={() => void handleToggleDineInDeal(restaurant)}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:opacity-50 ${
+                restaurant.dineInDealActive ? "bg-amber-600" : "bg-zinc-300"
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
+                  restaurant.dineInDealActive ? "translate-x-6" : "translate-x-1"
                 }`}
               />
             </button>
