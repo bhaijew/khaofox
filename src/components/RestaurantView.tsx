@@ -1435,8 +1435,9 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
         {pricing.locationRequired && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">
             <span>
-              Live location is required to verify you are within this kitchen&apos;s{" "}
-              {restaurant.maxDeliveryKm} km delivery area.
+              {restaurant.maxDeliveryKm > 0
+                ? `Live location is required to verify you are within this kitchen's ${restaurant.maxDeliveryKm} km delivery area.`
+                : "Live GPS location is required to place a delivery order."}
             </span>
             <button
               type="button"
@@ -2475,7 +2476,9 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               {pricing.locationRequired && (
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-xs font-semibold text-amber-900">
                   <span>
-                    Turn on live location to order delivery (max {restaurant.maxDeliveryKm} km).
+                    {restaurant.maxDeliveryKm > 0
+                      ? `Turn on live location to order delivery (max ${restaurant.maxDeliveryKm} km).`
+                      : "Turn on live location to order delivery."}
                   </span>
                   <button
                     type="button"

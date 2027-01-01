@@ -72,3 +72,12 @@ h3,
   width: 0 !important;
   height: 0 !important;
 }
+
+/* Prevent iOS Safari auto-zoom when tapping inputs, selects, or textareas */
+@media screen and (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

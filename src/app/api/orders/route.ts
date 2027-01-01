@@ -574,7 +574,10 @@ export async function POST(request: Request) {
       await client.query("ROLLBACK");
       return NextResponse.json(
         {
-          error: `Live GPS location is required to verify you are within this restaurant's ${maxDeliveryKm} km delivery radius. Please turn on your location.`,
+          error:
+            maxDeliveryKm > 0
+              ? `Live GPS location is required to verify you are within this restaurant's ${maxDeliveryKm} km delivery radius. Please turn on your location.`
+              : "Live GPS location is required for delivery orders. Please turn on your location.",
         },
         { status: 400 }
       );

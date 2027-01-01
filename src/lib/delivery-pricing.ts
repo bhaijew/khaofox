@@ -100,10 +100,7 @@ export function calculateDeliveryPricing(
   const effectiveMaxKm = maxKm > 0 ? maxKm : 25;
 
   const locationRequired =
-    input.orderType === "delivery" &&
-    maxKm > 0 &&
-    hasRestaurantCoords &&
-    !hasCustomerCoords;
+    input.orderType === "delivery" && !hasCustomerCoords;
 
   const outOfRange =
     input.orderType === "delivery" &&
