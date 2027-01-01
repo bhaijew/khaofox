@@ -43,6 +43,12 @@ import {
   getEffectiveDeliveryTimeMins,
   haversineKm,
 } from "@/lib/delivery-pricing";
+import {
+  DHOK_AMB_VILLAGES,
+  findDhokAmbVillageById,
+  findNearestDhokAmbVillage,
+  isVillageDeliveryRestaurant,
+} from "@/lib/dhok-amb-villages";
 import { compressImageFile } from "@/lib/image-compress";
 import type { MenuItem, RestaurantDetail } from "@/lib/restaurants";
 import {
@@ -308,6 +314,8 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [selectedVillageId, setSelectedVillageId] = useState<string>("dhok-amb");
+  const manualVillageRef = useRef(false);
   const hasManualAddressRef = useRef(false);
   const lastGeocodedCoordsRef = useRef<{ lat: number; lng: number } | null>(null);
   const [loggedInCustomer, setLoggedInCustomer] =
@@ -760,6 +768,11 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       setCustomerLat(nextLat);
       setCustomerLng(nextLng);
 
+      if (isVillageDeliveryRestaurant(restaurant.slug) && !manualVillageRef.current) {
+        const nearestV = findNearestDhokAmbVillage(nextLat, nextLng);
+        setSelectedVillageId(nearestV.id);
+      }
+
       const prevGeo = lastGeocodedCoordsRef.current;
       const movedKm = prevGeo
         ? haversineKm(prevGeo.lat, prevGeo.lng, nextLat, nextLng)
@@ -995,8 +1008,17 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       }),
     [orderType, subtotalPkr, restaurant, customerLat, customerLng]
   );
+  const isVillageShop = isVillageDeliveryRestaurant(restaurant.slug);
+  const selectedVillage =
+    isVillageShop && orderType === "delivery"
+      ? findDhokAmbVillageById(selectedVillageId) ?? DHOK_AMB_VILLAGES[0]
+      : null;
   const activeDeliveryFee =
-    cartItems.length > 0 ? pricing.finalDeliveryFeePkr : 0;
+    cartItems.length > 0
+      ? selectedVillage
+        ? selectedVillage.feePkr
+        : pricing.finalDeliveryFeePkr
+      : 0;
   const activePackagingFee =
     cartItems.length > 0 ? pricing.packagingFeePkr : 0;
   const promoDiscountPkr = appliedPromo
@@ -1325,10 +1347,14 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       return;
     }
 
+    const baseAddr = deliveryAddress.trim();
     const finalAddress =
       orderType === "pickup"
         ? `Self-Pickup (${restaurant.areaName})`
-        : deliveryAddress;
+        : selectedVillage &&
+          !baseAddr.toLowerCase().includes(selectedVillage.name.toLowerCase())
+        ? `${selectedVillage.name} — ${baseAddr}`
+        : baseAddr;
 
     setSubmitting(true);
     try {
@@ -1337,6 +1363,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           restaurantSlug: restaurant.slug,
+          villageId: selectedVillage?.id ?? undefined,
           customerName,
           customerPhone,
           deliveryAddress: finalAddress,
@@ -1921,6 +1948,44 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                           <span>{sa.label}</span>
                         </button>
                       ))}
+                    </div>
+                  )}
+                  {isVillageShop && (
+                    <div className="mb-2.5 rounded-xl border border-rose-200/80 bg-rose-50/50 p-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor={`${idPrefix}-village-select`}
+                          className="text-[11px] font-bold text-zinc-800"
+                        >
+                          Select Your Village / Gaon (Dhok Amb 6 km)
+                        </label>
+                        {selectedVillage && (
+                          <span className="rounded-full bg-[#E4002B] px-2 py-0.5 text-[10px] font-extrabold text-white">
+                            {selectedVillage.feePkr === 0
+                              ? "FREE Delivery"
+                              : `Delivery Rs. ${selectedVillage.feePkr}`}
+                          </span>
+                        )}
+                      </div>
+                      <select
+                        id={`${idPrefix}-village-select`}
+                        value={selectedVillageId}
+                        onChange={(e) => {
+                          manualVillageRef.current = true;
+                          setSelectedVillageId(e.target.value);
+                        }}
+                        className="mt-1.5 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-xs font-semibold text-zinc-900 outline-none focus:border-[#E4002B]"
+                      >
+                        {DHOK_AMB_VILLAGES.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.name} ({v.distanceKm} km) —{" "}
+                            {v.feePkr === 0 ? "FREE" : `Rs. ${v.feePkr}`}
+                          </option>
+                        ))}
+                      </select>
+                      <p className="mt-1.5 text-[10px] font-semibold text-zinc-600">
+                        Dhok Amb: <strong className="text-emerald-700">FREE</strong> • Nearby: <strong>Rs. 50</strong> • 3.5–5 km: <strong>Rs. 150</strong> • 5–6 km: <strong>Rs. 200</strong>
+                      </p>
                     </div>
                   )}
                   <textarea

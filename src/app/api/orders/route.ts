@@ -4,6 +4,11 @@ import { getCustomerSession } from "@/lib/customer-auth";
 import { logCustomerActivity } from "@/lib/customer-activity";
 import { getPool, query } from "@/lib/db";
 import { calculateDeliveryPricing } from "@/lib/delivery-pricing";
+import {
+  findDhokAmbVillageById,
+  findNearestDhokAmbVillage,
+  isVillageDeliveryRestaurant,
+} from "@/lib/dhok-amb-villages";
 import { publishPartnerOrderEvent } from "@/lib/realtime";
 import { isReferralEnabled } from "@/lib/site-settings";
 import {
@@ -47,6 +52,7 @@ interface CreateOrderBody {
   deliveryAddress?: unknown;
   notes?: unknown;
   orderType?: unknown;
+  villageId?: unknown;
   promoCode?: unknown;
   customerLat?: unknown;
   customerLng?: unknown;
@@ -112,6 +118,8 @@ export async function POST(request: Request) {
   const notes =
     typeof body.notes === "string" ? body.notes.trim().slice(0, 300) : null;
   const orderType = body.orderType === "pickup" ? "pickup" : "delivery";
+  const villageId =
+    typeof body.villageId === "string" ? body.villageId.trim() : "";
   const customerLat =
     typeof body.customerLat === "number" &&
     Number.isFinite(body.customerLat) &&
@@ -620,9 +628,18 @@ export async function POST(request: Request) {
       );
     }
 
-    const deliveryFeePkr = pricing.finalDeliveryFeePkr;
+    const selectedVillage =
+      isVillageDeliveryRestaurant(safeSlug) && orderType === "delivery"
+        ? findDhokAmbVillageById(villageId) ??
+          (customerLat !== null && customerLng !== null
+            ? findNearestDhokAmbVillage(customerLat, customerLng)
+            : null)
+        : null;
+    const deliveryFeePkr = selectedVillage
+      ? selectedVillage.feePkr
+      : pricing.finalDeliveryFeePkr;
     const packagingFeePkr = pricing.packagingFeePkr;
-    const distanceKm = pricing.distanceKm;
+    const distanceKm = pricing.distanceKm ?? selectedVillage?.distanceKm ?? null;
 
     let appliedPromoCode: string | null = null;
     let discountPkr = 0;
