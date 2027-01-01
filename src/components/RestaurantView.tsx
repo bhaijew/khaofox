@@ -17,6 +17,7 @@ import {
   CalendarClock,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Clock,
   Copy,
@@ -189,7 +190,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       // User cancelled share sheet
     }
   };
-  const [orderType, setOrderType] = useState<"delivery" | "pickup">(() => {
+  const [orderType, setOrderType] = useState<"delivery" | "pickup" | "dine_in">(() => {
     if (!restaurant.deliveryEnabled && restaurant.pickupEnabled) return "pickup";
     if (restaurant.deliveryEnabled && !restaurant.pickupEnabled) return "delivery";
     if (typeof window === "undefined") return "delivery";
@@ -314,6 +315,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [dineInModalOpen, setDineInModalOpen] = useState(false);
   const [selectedVillageId, setSelectedVillageId] = useState<string>("dhok-amb");
   const manualVillageRef = useRef(false);
   const hasManualAddressRef = useRef(false);
@@ -983,7 +985,15 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   const canAddToCart = liveIsOpen || scheduleMode === "later";
 
   const subtotalPkr = cartItems.reduce((sum, item) => {
-    const unitBase = variantByItem[item.id]?.pricePkr ?? item.pricePkr;
+    const chosenVariant = variantByItem[item.id];
+    const isDineInLargePizza =
+      orderType === "dine_in" &&
+      Boolean(restaurant.dineInDealActive) &&
+      item.category.toLowerCase().includes("pizza") &&
+      chosenVariant?.name.toLowerCase().includes("large");
+    const unitBase = isDineInLargePizza
+      ? 1000
+      : chosenVariant?.pricePkr ?? item.pricePkr;
     return (
       sum +
       (unitBase + (addonsExtraByItem[item.id]?.extraPkr ?? 0)) * item.quantity
@@ -992,7 +1002,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   const pricing = useMemo(
     () =>
       calculateDeliveryPricing({
-        orderType,
+        orderType: orderType === "delivery" ? "delivery" : "pickup",
         subtotalPkr,
         deliveryFeePkr: restaurant.deliveryFeePkr,
         freeDeliveryMinPkr: restaurant.freeDeliveryMinPkr,
@@ -1349,12 +1359,19 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
 
     const baseAddr = deliveryAddress.trim();
     const finalAddress =
-      orderType === "pickup"
+      orderType === "dine_in"
+        ? `Dine-In Only (${restaurant.name})`
+        : orderType === "pickup"
         ? `Self-Pickup (${restaurant.areaName})`
         : selectedVillage &&
           !baseAddr.toLowerCase().includes(selectedVillage.name.toLowerCase())
         ? `${selectedVillage.name} — ${baseAddr}`
         : baseAddr;
+
+    const finalPhone =
+      orderType === "dine_in" && customerPhone.trim().length < 7
+        ? "Dine-In Guest"
+        : customerPhone;
 
     setSubmitting(true);
     try {
@@ -1365,7 +1382,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
           restaurantSlug: restaurant.slug,
           villageId: selectedVillage?.id ?? undefined,
           customerName,
-          customerPhone,
+          customerPhone: finalPhone,
           deliveryAddress: finalAddress,
           orderType,
           customerLat: orderType === "delivery" ? customerLat : null,
@@ -1442,8 +1459,12 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   function renderCartBody(idPrefix: string) {
     return (
       <>
-        {/* Delivery / Pick-up Toggle */}
-        <div className="grid grid-cols-2 rounded-xl bg-zinc-100 p-1">
+        {/* Delivery / Pick-up / Dine-In Toggle */}
+        <div
+          className={`grid rounded-xl bg-zinc-100 p-1 ${
+            restaurant.dineInDealActive ? "grid-cols-3" : "grid-cols-2"
+          }`}
+        >
           <button
             type="button"
             disabled={!liveDeliveryEnabled}
@@ -1472,7 +1493,26 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
           >
             {livePickupEnabled ? "Pick-up" : "Pick-up Off"}
           </button>
+          {restaurant.dineInDealActive && (
+            <button
+              type="button"
+              onClick={() => setOrderType("dine_in")}
+              className={`rounded-lg py-2 text-xs font-bold transition ${
+                orderType === "dine_in"
+                  ? "bg-[#E4002B] text-white shadow-xs"
+                  : "text-zinc-700 hover:text-[#E4002B]"
+              }`}
+            >
+              Dine-In Only
+            </button>
+          )}
         </div>
+
+        {orderType === "dine_in" && (
+          <div className="mt-2.5 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] font-semibold text-amber-900">
+            <strong>Dine-In Only ({restaurant.name}):</strong> No delivery address needed. Just enter your name and place your order!
+          </div>
+        )}
 
         {/* Live Free Delivery Progress Bar */}
         {orderType === "delivery" &&
@@ -1829,22 +1869,29 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               </div>
 
               <div>
-                <label
-                  htmlFor={`${idPrefix}-customer-phone`}
-                  className="block text-xs font-semibold text-zinc-700"
-                >
-                  Mobile Number
-                </label>
-                <input
-                  id={`${idPrefix}-customer-phone`}
-                  type="tel"
-                  required
-                  maxLength={30}
-                  value={customerPhone}
-                  onChange={(e) => setCustomerPhone(e.target.value)}
-                  placeholder="0300-1234567"
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
-                />
+                  <label
+                    htmlFor={`${idPrefix}-customer-phone`}
+                    className="block text-xs font-semibold text-zinc-700"
+                  >
+                    Mobile Number{" "}
+                    {orderType === "dine_in" && (
+                      <span className="font-normal text-zinc-400">(Optional)</span>
+                    )}
+                  </label>
+                  <input
+                    id={`${idPrefix}-customer-phone`}
+                    type="tel"
+                    required={orderType !== "dine_in"}
+                    maxLength={30}
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    placeholder={
+                      orderType === "dine_in"
+                        ? "Optional for Dine-In"
+                        : "0300-1234567"
+                    }
+                    className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
+                  />
               </div>
 
               {/* Schedule / Pre-Order ("Order for Later") Selector */}
@@ -1951,41 +1998,62 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                     </div>
                   )}
                   {isVillageShop && (
-                    <div className="mb-2.5 rounded-xl border border-rose-200/80 bg-rose-50/50 p-2.5">
+                    <div className="mb-3 rounded-2xl border border-zinc-200 bg-zinc-50/90 p-3 shadow-2xs">
                       <div className="flex items-center justify-between gap-2">
                         <label
                           htmlFor={`${idPrefix}-village-select`}
-                          className="text-[11px] font-bold text-zinc-800"
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-900"
                         >
-                          Select Your Village / Gaon (Dhok Amb 6 km)
+                          <MapPin className="h-3.5 w-3.5 text-[#E4002B]" />
+                          <span>Select Village / Gaon</span>
                         </label>
                         {selectedVillage && (
-                          <span className="rounded-full bg-[#E4002B] px-2 py-0.5 text-[10px] font-extrabold text-white">
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                              selectedVillage.feePkr === 0
+                                ? "bg-emerald-100 text-emerald-700"
+                                : "bg-rose-100 text-[#E4002B]"
+                            }`}
+                          >
                             {selectedVillage.feePkr === 0
                               ? "FREE Delivery"
                               : `Delivery Rs. ${selectedVillage.feePkr}`}
                           </span>
                         )}
                       </div>
-                      <select
-                        id={`${idPrefix}-village-select`}
-                        value={selectedVillageId}
-                        onChange={(e) => {
-                          manualVillageRef.current = true;
-                          setSelectedVillageId(e.target.value);
-                        }}
-                        className="mt-1.5 w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-xs font-semibold text-zinc-900 outline-none focus:border-[#E4002B]"
-                      >
-                        {DHOK_AMB_VILLAGES.map((v) => (
-                          <option key={v.id} value={v.id}>
-                            {v.name} ({v.distanceKm} km) —{" "}
-                            {v.feePkr === 0 ? "FREE" : `Rs. ${v.feePkr}`}
-                          </option>
-                        ))}
-                      </select>
-                      <p className="mt-1.5 text-[10px] font-semibold text-zinc-600">
-                        Dhok Amb: <strong className="text-emerald-700">FREE</strong> • Nearby: <strong>Rs. 50</strong> • 3.5–5 km: <strong>Rs. 150</strong> • 5–6 km: <strong>Rs. 200</strong>
-                      </p>
+                      <div className="relative mt-2">
+                        <select
+                          id={`${idPrefix}-village-select`}
+                          value={selectedVillageId}
+                          onChange={(e) => {
+                            manualVillageRef.current = true;
+                            setSelectedVillageId(e.target.value);
+                          }}
+                          className="w-full appearance-none rounded-xl border border-zinc-300 bg-white py-2.5 pr-9 pl-3 text-xs font-bold text-zinc-900 shadow-2xs outline-none transition focus:border-[#E4002B] focus:ring-2 focus:ring-[#E4002B]/15"
+                        >
+                          {DHOK_AMB_VILLAGES.map((v) => (
+                            <option key={v.id} value={v.id}>
+                              {v.name} ({v.distanceKm} km) —{" "}
+                              {v.feePkr === 0 ? "FREE" : `Rs. ${v.feePkr}`}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-bold">
+                        <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-emerald-700 border border-emerald-200">
+                          Dhok Amb: FREE
+                        </span>
+                        <span className="rounded-md bg-white px-1.5 py-0.5 text-zinc-700 border border-zinc-200">
+                          Nearby: Rs. 50
+                        </span>
+                        <span className="rounded-md bg-white px-1.5 py-0.5 text-zinc-700 border border-zinc-200">
+                          3.5–5 km: Rs. 150
+                        </span>
+                        <span className="rounded-md bg-white px-1.5 py-0.5 text-zinc-700 border border-zinc-200">
+                          5–6 km: Rs. 200
+                        </span>
+                      </div>
                     </div>
                   )}
                   <textarea
@@ -2579,9 +2647,13 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                 )}
               </div>
 
-              {/* 3-Day Khaofox Exclusive Dine-In Only Deal Banner */}
+              {/* 3-Day Khaofox Exclusive Dine-In Only Deal Banner (Clickable) */}
               {restaurant.dineInDealActive && (
-                <div className="mt-2.5 rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-50 via-orange-50 to-rose-50 p-3 shadow-xs">
+                <button
+                  type="button"
+                  onClick={() => setDineInModalOpen(true)}
+                  className="mt-2.5 block w-full rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-50 via-orange-50 to-rose-50 p-3 text-left shadow-xs transition hover:border-[#E4002B] hover:shadow-sm"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E4002B] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
                       Khaofox Exclusive • 3-Day Offer
@@ -2602,13 +2674,112 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                       </span>
                     )}
                   </div>
-                  <p className="mt-1.5 text-sm font-extrabold text-zinc-900">
-                    {restaurant.dineInDealTitle ||
-                      "Dine-In Only: All Large Pizzas Rs. 1,000"}
-                  </p>
-                  <p className="mt-0.5 text-[11px] font-semibold text-zinc-600">
-                    Valid on Dine-In via Khaofox only • Full payment applicable • Auto-expires in 3 days
-                  </p>
+                  <div className="mt-1.5 flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-extrabold text-zinc-900">
+                        {restaurant.dineInDealTitle ||
+                          "Dine-In Only: All Large Pizzas Rs. 1,000"}
+                      </p>
+                      <p className="mt-0.5 text-[11px] font-semibold text-zinc-600">
+                        Valid on Dine-In via Khaofox only • Tap to see all Large Pizzas →
+                      </p>
+                    </div>
+                    <ChevronRight className="h-5 w-5 shrink-0 text-[#E4002B]" />
+                  </div>
+                </button>
+              )}
+
+              {/* Dine-In Large Pizza Picker Modal */}
+              {dineInModalOpen && restaurant.dineInDealActive && (
+                <div
+                  className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
+                  onClick={() => setDineInModalOpen(false)}
+                >
+                  <div
+                    className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
+                      <div>
+                        <span className="inline-block rounded-full bg-rose-100 px-2.5 py-0.5 text-[10px] font-extrabold text-[#E4002B]">
+                          DINE-IN ONLY • RS. 1,000
+                        </span>
+                        <h3 className="mt-1 text-base font-extrabold text-zinc-900">
+                          All Large Pizzas — {restaurant.name}
+                        </h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setDineInModalOpen(false)}
+                        className="rounded-full p-1.5 text-zinc-500 hover:bg-zinc-100"
+                        aria-label="Close"
+                      >
+                        <X className="h-5 w-5" />
+                      </button>
+                    </div>
+                    <div className="flex-1 space-y-2 overflow-y-auto p-4">
+                      {restaurant.menuItems
+                        .filter((m) => m.category.toLowerCase().includes("pizza"))
+                        .map((pizza) => {
+                          const largeVar = pizza.variants.find((v) =>
+                            v.name.toLowerCase().includes("large")
+                          );
+                          const origPrice = largeVar?.pricePkr ?? pizza.pricePkr;
+                          return (
+                            <div
+                              key={pizza.id}
+                              className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-200 p-3"
+                            >
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-bold text-zinc-900">
+                                  {pizza.name}
+                                </p>
+                                <p className="text-[11px] font-medium text-zinc-500">
+                                  {pizza.category} • Large (Dine-In)
+                                </p>
+                                <div className="mt-1 flex items-center gap-2">
+                                  {origPrice > 1000 && (
+                                    <span className="text-xs text-zinc-400 line-through">
+                                      Rs. {origPrice.toLocaleString()}
+                                    </span>
+                                  )}
+                                  <span className="text-sm font-extrabold text-[#E4002B]">
+                                    Rs. 1,000
+                                  </span>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOrderType("dine_in");
+                                  if (largeVar) {
+                                    setVariantByItem((prev) => ({
+                                      ...prev,
+                                      [pizza.id]: {
+                                        name: largeVar.name,
+                                        pricePkr: 1000,
+                                      },
+                                    }));
+                                  }
+                                  setCart((prev) => ({
+                                    ...prev,
+                                    [pizza.id]: Math.min(
+                                      50,
+                                      (prev[pizza.id] ?? 0) + 1
+                                    ),
+                                  }));
+                                  setDineInModalOpen(false);
+                                  setIsMobileCartOpen(true);
+                                }}
+                                className="shrink-0 rounded-xl bg-[#E4002B] px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-[#c80025]"
+                              >
+                                + Add
+                              </button>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  </div>
                 </div>
               )}
 

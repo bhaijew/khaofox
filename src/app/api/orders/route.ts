@@ -117,7 +117,12 @@ export async function POST(request: Request) {
     typeof body.deliveryAddress === "string" ? body.deliveryAddress.trim() : "";
   const notes =
     typeof body.notes === "string" ? body.notes.trim().slice(0, 300) : null;
-  const orderType = body.orderType === "pickup" ? "pickup" : "delivery";
+  const orderType: "delivery" | "pickup" | "dine_in" =
+    body.orderType === "pickup"
+      ? "pickup"
+      : body.orderType === "dine_in"
+      ? "dine_in"
+      : "delivery";
   const villageId =
     typeof body.villageId === "string" ? body.villageId.trim() : "";
   const customerLat =
@@ -182,14 +187,23 @@ export async function POST(request: Request) {
     scheduledForIso = parsedDate.toISOString();
   }
 
+  const finalCustomerPhone =
+    orderType === "dine_in" && customerPhone.length < 7
+      ? "Dine-In Guest"
+      : customerPhone;
+  const finalDeliveryAddress =
+    orderType === "dine_in"
+      ? deliveryAddress || "Dine-In Only (At Restaurant)"
+      : deliveryAddress;
+
   if (
     !restaurantSlug ||
     customerName.length < 2 ||
     customerName.length > 120 ||
-    customerPhone.length < 7 ||
-    customerPhone.length > 30 ||
-    deliveryAddress.length < 5 ||
-    deliveryAddress.length > 400
+    (orderType !== "dine_in" &&
+      (customerPhone.length < 7 || customerPhone.length > 30)) ||
+    (orderType !== "dine_in" &&
+      (deliveryAddress.length < 5 || deliveryAddress.length > 400))
   ) {
     return NextResponse.json(
       { error: "Please provide valid name, phone, and delivery address." },
@@ -277,6 +291,8 @@ export async function POST(request: Request) {
       enforce_schedule: boolean | null;
       auto_discount_percent: number | null;
       auto_discount_min_pkr: number | null;
+      dine_in_deal_enabled: boolean | null;
+      dine_in_deal_expires_at: string | null;
       online_payment_allowed: boolean | null;
       online_payment_enabled: boolean | null;
       easypaisa_number: string | null;
@@ -306,6 +322,8 @@ export async function POST(request: Request) {
          r.enforce_schedule,
          COALESCE(r.auto_discount_percent, 0) AS auto_discount_percent,
          COALESCE(r.auto_discount_min_pkr, 0) AS auto_discount_min_pkr,
+         COALESCE(r.dine_in_deal_enabled, FALSE) AS dine_in_deal_enabled,
+         r.dine_in_deal_expires_at::text AS dine_in_deal_expires_at,
          COALESCE(r.online_payment_allowed, FALSE) AS online_payment_allowed,
          COALESCE(r.online_payment_enabled, FALSE) AS online_payment_enabled,
          r.easypaisa_number,
@@ -486,12 +504,13 @@ export async function POST(request: Request) {
     const menuRes = await client.query<{
       id: string;
       name: string;
+      category: string;
       price_pkr: number;
       variants_config: unknown;
       addons_config: Partial<ProductAddonsConfig> | null;
       is_available: boolean;
     }>(
-      `SELECT id, name, price_pkr, variants_config, addons_config, is_available
+      `SELECT id, name, category, price_pkr, variants_config, addons_config, is_available
        FROM menu_items
        WHERE restaurant_id = $1 AND id = ANY($2::uuid[])`,
       [restRow.id, requestedIds]
@@ -527,6 +546,19 @@ export async function POST(request: Request) {
           dbVariants[0];
         basePricePkr = matched.pricePkr;
         matchedVariantName = matched.name;
+      }
+
+      const dineInDealActive =
+        Boolean(restRow.dine_in_deal_enabled) &&
+        (!restRow.dine_in_deal_expires_at ||
+          new Date(restRow.dine_in_deal_expires_at).getTime() > Date.now());
+      if (
+        orderType === "dine_in" &&
+        dineInDealActive &&
+        dbMenu.category.toLowerCase().includes("pizza") &&
+        matchedVariantName?.toLowerCase().includes("large")
+      ) {
+        basePricePkr = 1000;
       }
 
       // Verify selected addons strictly against DB addons_config prices
@@ -590,7 +622,7 @@ export async function POST(request: Request) {
     const maxDeliveryKm = Number(restRow.max_delivery_km ?? 0);
     const effectiveMaxKm = maxDeliveryKm > 0 ? maxDeliveryKm : 25;
     const pricing = calculateDeliveryPricing({
-      orderType,
+      orderType: orderType === "delivery" ? "delivery" : "pickup",
       subtotalPkr,
       deliveryFeePkr: restRow.delivery_fee_pkr ?? 0,
       freeDeliveryMinPkr: restRow.free_delivery_min_pkr ?? 0,
@@ -746,8 +778,8 @@ export async function POST(request: Request) {
         customerSession?.customerId ?? null,
         orderCode,
         customerName,
-        customerPhone,
-        deliveryAddress,
+        finalCustomerPhone,
+        finalDeliveryAddress,
         notes,
         deliveryFeePkr,
         packagingFeePkr,
@@ -855,7 +887,13 @@ export async function POST(request: Request) {
       `*Order Code:* ${orderCode}`,
       `*Time (PKT):* ${placedAtPkt}`,
       `*Restaurant:* ${restaurant.name}`,
-      `*Order Type:* ${orderType === "pickup" ? "Self-Pickup" : "Delivery"}${
+      `*Order Type:* ${
+        orderType === "dine_in"
+          ? "Dine-In Only (At Restaurant)"
+          : orderType === "pickup"
+          ? "Self-Pickup"
+          : "Delivery"
+      }${
         scheduledForIso
           ? ` (PRE-ORDER for ${new Date(scheduledForIso).toLocaleString("en-PK", {
               timeZone: "Asia/Karachi",
