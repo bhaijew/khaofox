@@ -2690,7 +2690,7 @@ export function PartnerDashboard({
                     type="search"
                     value={historyQuery}
                     onChange={(e) => setHistoryQuery(e.target.value)}
-                    placeholder="Search Order Code (ZLM-...), Name, Phone, Address, Dish..."
+                    placeholder="Search Order Code (CB-0001...), Name, Phone, Address, Dish..."
                     className="w-full rounded-[5px] border border-zinc-200 py-2 pr-3 pl-9 text-xs outline-none focus:border-[#E4002B] sm:text-sm"
                   />
                 </div>

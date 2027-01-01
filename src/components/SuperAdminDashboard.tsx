@@ -25,6 +25,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
   Store,
   Trash2,
@@ -34,6 +35,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import type { AdminOrderRecord } from "@/app/api/admin/orders/route";
 import type {
   AdminDeletionRequest,
   AdminLiveVisitors,
@@ -90,6 +92,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<
     | "verification"
     | "restaurants"
+    | "orders"
     | "users"
     | "banners"
     | "subscriptions"
@@ -97,6 +100,11 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
     | "deletions"
     | "settings"
   >("verification");
+  const [orders, setOrders] = useState<AdminOrderRecord[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersQuery, setOrdersQuery] = useState("");
+  const [ordersStatusFilter, setOrdersStatusFilter] = useState("all");
+  const [ordersShopFilter, setOrdersShopFilter] = useState("all");
   const [referralEnabled, setReferralEnabled] = useState<boolean>(true);
   const [engagementEngineEnabled, setEngagementEngineEnabled] =
     useState<boolean>(true);
@@ -185,8 +193,24 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
     };
   }, [router]);
 
+  const fetchOrders = useCallback(async () => {
+    setOrdersLoading(true);
+    try {
+      const res = await fetch("/api/admin/orders", { cache: "no-store" });
+      if (res.ok) {
+        const data = (await res.json()) as { orders?: AdminOrderRecord[] };
+        setOrders(data.orders ?? []);
+      }
+    } catch {
+      // Ignore transient poll errors
+    } finally {
+      setOrdersLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
+    void fetchOrders();
     fetchOverview()
       .then((data) => {
         if (!active || !data) return;
@@ -295,9 +319,10 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
     return () => window.clearInterval(timer);
   }, [autoRefresh, soundEnabled, fetchOverview]);
 
-  async function handleRefresh() {
+    async function handleRefresh() {
     setLoading(true);
     setError(null);
+    void fetchOrders();
     try {
       const data = await fetchOverview();
       if (data) {
@@ -941,6 +966,28 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
             <button
               type="button"
               onClick={() => {
+                setActiveTab("orders");
+                setSidebarOpen(false);
+                void fetchOrders();
+              }}
+              className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                activeTab === "orders"
+                  ? "bg-rose-50 text-[#E4002B]"
+                  : "text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <ShoppingBag className="h-4 w-4" />
+                <span>All Orders</span>
+              </span>
+              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-bold text-[#E4002B]">
+                {orders.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
                 setActiveTab("users");
                 setSidebarOpen(false);
               }}
@@ -1125,6 +1172,8 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                   ? "New Restaurant Verification"
                   : activeTab === "restaurants"
                   ? "All Restaurants"
+                  : activeTab === "orders"
+                  ? "All Live Orders (All Shops)"
                   : activeTab === "users"
                   ? "Users & Live Site Visitors"
                   : activeTab === "subscriptions"
@@ -2170,6 +2219,302 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                   </p>
                 )}
               </div>
+            </section>
+          )}
+
+          {/* ALL ORDERS TAB */}
+          {activeTab === "orders" && (
+            <section className="space-y-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-sm">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                    Total Orders
+                  </p>
+                  <p className="mt-1 text-2xl font-extrabold text-zinc-900">
+                    {orders.length}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5 shadow-sm">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+                    Pending
+                  </p>
+                  <p className="mt-1 text-2xl font-extrabold text-amber-900">
+                    {orders.filter((o) => o.status === "pending").length}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-3.5 shadow-sm">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
+                    Active / Preparing
+                  </p>
+                  <p className="mt-1 text-2xl font-extrabold text-blue-900">
+                    {
+                      orders.filter((o) =>
+                        ["confirmed", "preparing", "out_for_delivery"].includes(
+                          o.status
+                        )
+                      ).length
+                    }
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 shadow-sm">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                    Delivered
+                  </p>
+                  <p className="mt-1 text-2xl font-extrabold text-emerald-900">
+                    {orders.filter((o) => o.status === "delivered").length}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2.5 rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-sm sm:flex-row sm:items-center">
+                <div className="relative flex-1">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                  <input
+                    type="search"
+                    value={ordersQuery}
+                    onChange={(e) => setOrdersQuery(e.target.value)}
+                    placeholder="Search order # (CB-0001), shop, customer, phone, address..."
+                    className="w-full rounded-xl border border-zinc-200 py-2 pr-3 pl-9 text-sm text-zinc-900 outline-none focus:border-[#E4002B]"
+                  />
+                </div>
+                <select
+                  value={ordersShopFilter}
+                  onChange={(e) => setOrdersShopFilter(e.target.value)}
+                  className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-800 outline-none focus:border-[#E4002B]"
+                >
+                  <option value="all">All Shops</option>
+                  {restaurants.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={ordersStatusFilter}
+                  onChange={(e) => setOrdersStatusFilter(e.target.value)}
+                  className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-800 outline-none focus:border-[#E4002B]"
+                >
+                  <option value="all">All Statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="confirmed">Confirmed</option>
+                  <option value="preparing">Preparing</option>
+                  <option value="out_for_delivery">Out for Delivery</option>
+                  <option value="delivered">Delivered</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => void fetchOrders()}
+                  disabled={ordersLoading}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-zinc-800 disabled:opacity-60"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${ordersLoading ? "animate-spin" : ""}`}
+                  />
+                  Refresh
+                </button>
+              </div>
+
+              {(() => {
+                const q = ordersQuery.trim().toLowerCase();
+                const filteredOrders = orders.filter((o) => {
+                  if (
+                    ordersShopFilter !== "all" &&
+                    o.restaurantId !== ordersShopFilter
+                  ) {
+                    return false;
+                  }
+                  if (
+                    ordersStatusFilter !== "all" &&
+                    o.status !== ordersStatusFilter
+                  ) {
+                    return false;
+                  }
+                  if (!q) return true;
+                  return (
+                    o.orderCode.toLowerCase().includes(q) ||
+                    o.restaurantName.toLowerCase().includes(q) ||
+                    o.customerName.toLowerCase().includes(q) ||
+                    o.customerPhone.toLowerCase().includes(q) ||
+                    o.deliveryAddress.toLowerCase().includes(q)
+                  );
+                });
+
+                if (filteredOrders.length === 0) {
+                  return (
+                    <div className="rounded-2xl border border-zinc-200 bg-white p-10 text-center text-sm text-zinc-500">
+                      {ordersLoading
+                        ? "Loading orders..."
+                        : "No orders found matching your filters."}
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="space-y-3">
+                    {filteredOrders.map((o) => {
+                      const mapHref =
+                        o.customerLat !== null && o.customerLng !== null
+                          ? `https://www.google.com/maps?q=${o.customerLat},${o.customerLng}`
+                          : o.deliveryAddress &&
+                            o.deliveryAddress !== "Pickup / Takeaway"
+                          ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.deliveryAddress)}`
+                          : null;
+
+                      return (
+                        <div
+                          key={o.id}
+                          className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-2 border-b border-zinc-100 pb-3">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="rounded-lg bg-[#E4002B] px-2.5 py-1 font-mono text-xs font-extrabold text-white">
+                                #{o.orderCode}
+                              </span>
+                              <span className="rounded-lg bg-zinc-100 px-2.5 py-1 text-xs font-bold text-zinc-800">
+                                {o.restaurantName}
+                                {o.areaName ? ` (${o.areaName})` : ""}
+                              </span>
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
+                                  o.status === "delivered"
+                                    ? "bg-emerald-100 text-emerald-700"
+                                    : o.status === "cancelled"
+                                    ? "bg-rose-100 text-rose-700"
+                                    : o.status === "pending"
+                                    ? "bg-amber-100 text-amber-800"
+                                    : "bg-blue-100 text-blue-700"
+                                }`}
+                              >
+                                {o.status.replace(/_/g, " ")}
+                              </span>
+                              <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold uppercase text-zinc-600">
+                                {o.paymentMethod}
+                                {o.paymentTid ? ` • TID: ${o.paymentTid}` : ""}
+                              </span>
+                            </div>
+
+                            <div className="text-right">
+                              <p className="text-base font-extrabold text-zinc-900">
+                                Rs. {o.totalPkr.toLocaleString()}
+                              </p>
+                              <p className="text-[11px] font-medium text-zinc-500">
+                                {new Date(o.createdAt).toLocaleString("en-PK", {
+                                  dateStyle: "medium",
+                                  timeStyle: "short",
+                                  timeZone: "Asia/Karachi",
+                                })}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="mt-3 grid gap-3 md:grid-cols-2">
+                            {/* Customer & Location */}
+                            <div className="space-y-1.5 rounded-xl bg-zinc-50 p-3 text-xs">
+                              <p className="font-bold text-zinc-900">
+                                Customer: {o.customerName}
+                              </p>
+                              <p className="flex items-center gap-1.5 text-zinc-700">
+                                <Phone className="h-3.5 w-3.5 text-[#E4002B]" />
+                                <a
+                                  href={`tel:${o.customerPhone}`}
+                                  className="font-semibold hover:underline"
+                                >
+                                  {o.customerPhone}
+                                </a>
+                                {o.restaurantPhone && (
+                                  <span className="text-zinc-400">
+                                    • Shop: {o.restaurantPhone}
+                                  </span>
+                                )}
+                              </p>
+                              <div className="flex items-start gap-1.5 text-zinc-700">
+                                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E4002B]" />
+                                <div>
+                                  <p className="font-medium leading-snug">
+                                    {o.deliveryAddress}
+                                  </p>
+                                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                                    {o.distanceKm !== null && (
+                                      <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-zinc-700 border border-zinc-200">
+                                        {o.distanceKm} km away
+                                      </span>
+                                    )}
+                                    {mapHref && (
+                                      <a
+                                        href={mapHref}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 font-bold text-[#E4002B] hover:underline"
+                                      >
+                                        <ExternalLink className="h-3 w-3" />
+                                        Open in Google Maps
+                                      </a>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                              {o.notes && (
+                                <p className="rounded bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-900 border border-amber-200">
+                                  Note: {o.notes}
+                                </p>
+                              )}
+                            </div>
+
+                            {/* Full Order Items & Breakdown */}
+                            <div className="rounded-xl bg-zinc-50 p-3 text-xs">
+                              <p className="mb-1.5 font-bold text-zinc-900">
+                                Order Items ({o.items.length})
+                              </p>
+                              <ul className="space-y-1">
+                                {o.items.map((it, idx) => (
+                                  <li
+                                    key={idx}
+                                    className="flex items-center justify-between gap-2 text-zinc-700"
+                                  >
+                                    <span>
+                                      <span className="font-bold text-zinc-900">
+                                        {it.quantity}×
+                                      </span>{" "}
+                                      {it.itemName}
+                                    </span>
+                                    <span className="font-semibold text-zinc-900">
+                                      Rs. {it.lineTotalPkr.toLocaleString()}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                              <div className="mt-2 space-y-0.5 border-t border-zinc-200 pt-2 text-[11px] text-zinc-600">
+                                {o.deliveryFeePkr > 0 && (
+                                  <div className="flex justify-between">
+                                    <span>Delivery Fee</span>
+                                    <span>Rs. {o.deliveryFeePkr}</span>
+                                  </div>
+                                )}
+                                {o.packagingFeePkr > 0 && (
+                                  <div className="flex justify-between">
+                                    <span>Packaging Fee</span>
+                                    <span>Rs. {o.packagingFeePkr}</span>
+                                  </div>
+                                )}
+                                {o.discountPkr > 0 && (
+                                  <div className="flex justify-between text-emerald-700 font-semibold">
+                                    <span>
+                                      Discount
+                                      {o.promoCode ? ` (${o.promoCode})` : ""}
+                                    </span>
+                                    <span>-Rs. {o.discountPkr}</span>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
             </section>
           )}
         </main>

@@ -61,9 +61,24 @@ const SAFE_PROOF_IMAGE_RE =
   /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
 const MAX_PROOF_IMAGE_LEN = 1_100_000; // ~800KB binary
 
-function generateOrderCode(): string {
-  const num = crypto.randomInt(1000, 9999);
-  return `ZLM-${num}`;
+function deriveShopCode(name: string): string {
+  const words = (name || "")
+    .replace(/[^a-zA-Z0-9\s]/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length >= 2) {
+    return words
+      .slice(0, 3)
+      .map((w) => w[0].toUpperCase())
+      .join("");
+  }
+  const single = (words[0] || "KF").toUpperCase();
+  return single.slice(0, 3).padEnd(2, "X");
+}
+
+function formatShopOrderCode(shopCode: string, seq: number): string {
+  return `${shopCode}-${String(seq).padStart(4, "0")}`;
 }
 
 export async function POST(request: Request) {
@@ -643,9 +658,26 @@ export async function POST(request: Request) {
       0,
       subtotalPkr + deliveryFeePkr + packagingFeePkr - discountPkr
     );
-    const orderCode = generateOrderCode();
     const restaurant = { id: restRow.id, name: restRow.name };
     const restaurantPhone = restRow.phone?.trim() || "";
+
+    const seqRes = await client.query<{
+      shop_code: string;
+      order_seq: number;
+    }>(
+      `UPDATE restaurants
+       SET shop_code = COALESCE(NULLIF(TRIM(shop_code), ''), $2),
+           order_seq = COALESCE(order_seq, 0) + 1
+       WHERE id = $1
+       RETURNING shop_code, order_seq`,
+      [restaurant.id, deriveShopCode(restaurant.name)]
+    );
+
+    const shopCode = (seqRes.rows[0]?.shop_code || deriveShopCode(restaurant.name))
+      .trim()
+      .toUpperCase();
+    const orderSeq = seqRes.rows[0]?.order_seq ?? 1;
+    const orderCode = formatShopOrderCode(shopCode, orderSeq);
 
     const orderResult = await client.query<{ id: string }>(
       `INSERT INTO orders (
@@ -659,6 +691,8 @@ export async function POST(request: Request) {
         delivery_fee_pkr,
         packaging_fee_pkr,
         distance_km,
+        customer_lat,
+        customer_lng,
         discount_pkr,
         promo_code,
         total_pkr,
@@ -667,7 +701,7 @@ export async function POST(request: Request) {
         payment_tid,
         payment_proof_url,
         status
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::timestamptz, $15, $16, $17, 'pending')
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::timestamptz, $17, $18, $19, 'pending')
       RETURNING id`,
       [
         restaurant.id,
@@ -680,6 +714,8 @@ export async function POST(request: Request) {
         deliveryFeePkr,
         packagingFeePkr,
         distanceKm,
+        customerLat,
+        customerLng,
         discountPkr,
         appliedPromoCode,
         totalPkr,

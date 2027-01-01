@@ -283,7 +283,7 @@ function TrackOrderContent() {
           <p className="mt-1 text-xs leading-relaxed text-zinc-500 sm:text-sm">
             Enter your Order Code (e.g.{" "}
             <code className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs font-bold text-zinc-800">
-              ZLM-4821
+              CB-0001
             </code>
             ) and mobile number to see live updates from the kitchen.
           </p>
@@ -302,7 +302,7 @@ function TrackOrderContent() {
                 required
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
-                placeholder="Order Code (ZLM-1234)"
+                placeholder="Order Code (CB-0001)"
                 className="w-full rounded-2xl border border-zinc-200/90 bg-zinc-50/80 py-3 pr-3.5 pl-9 font-mono text-sm font-bold text-zinc-900 uppercase outline-none transition focus:border-[#E4002B] focus:bg-white focus:ring-2 focus:ring-[#E4002B]/15"
               />
             </div>

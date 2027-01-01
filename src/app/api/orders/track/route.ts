@@ -18,9 +18,9 @@ export async function GET(request: Request) {
   const code = searchParams.get("code")?.trim().toUpperCase() ?? "";
   const phone = searchParams.get("phone")?.trim() ?? "";
 
-  if (!code || !/^ZLM-\d{4}$/.test(code) || normalizeDigits(phone).length < 7) {
+  if (!code || !/^[A-Z0-9]{2,8}-\d{3,6}$/.test(code) || normalizeDigits(phone).length < 7) {
     return NextResponse.json(
-      { error: "Please enter a valid Order Code (e.g. ZLM-1234) and phone number." },
+      { error: "Please enter a valid Order Code (e.g. CB-0001 or ZLM-1234) and phone number." },
       { status: 400 }
     );
   }
