@@ -487,18 +487,17 @@ export function ZeelemaHome({
     return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
+  const ACTIVE_SERVICE_AREA_SLUGS = new Set(["sohawa", "dhok-amb", "gujar-khan"]);
+
   function detectNearestAreaWithDistance(
     lat: number,
     lng: number
   ): { slug: string; distanceKm: number } {
-    // Coordinates: Sohawa, Gujar Khan, Dhok Amb, Jhelum, Chakwal, Dina
+    // Active service areas: Sohawa, Gujar Khan, Dhok Amb
     const KNOWN_AREAS = [
       { slug: "sohawa", lat: 33.1333, lng: 73.4167 },
       { slug: "gujar-khan", lat: 33.2556, lng: 73.3047 },
       { slug: "dhok-amb", lat: 33.0998, lng: 73.2934 },
-      { slug: "jhelum", lat: 32.9425, lng: 73.7257 },
-      { slug: "chakwal", lat: 32.9328, lng: 72.863 },
-      { slug: "dina", lat: 33.0281, lng: 73.6003 },
     ];
 
     let preferred = KNOWN_AREAS[0].slug;
@@ -624,7 +623,7 @@ export function ZeelemaHome({
         () => {
           // Ignore intermittent watch errors
         },
-        { enableHighAccuracy: false, maximumAge: 30_000, timeout: 15_000 }
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 10_000 }
       );
     } catch {
       // Ignore watch errors
@@ -1593,16 +1592,21 @@ export function ZeelemaHome({
                 {areas.map((area) => {
                   const active = selectedArea === area.slug;
                   const isNearest = liveNearestSlug === area.slug;
+                  const isEnabled = ACTIVE_SERVICE_AREA_SLUGS.has(area.slug);
                   return (
                     <button
                       key={area.slug}
                       type="button"
+                      disabled={!isEnabled}
                       onClick={() => {
+                        if (!isEnabled) return;
                         selectArea(area.slug, { manual: true });
                         setAreaMenuOpen(false);
                       }}
                       className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
-                        active
+                        !isEnabled
+                          ? "cursor-not-allowed text-zinc-400 opacity-60"
+                          : active
                           ? "bg-rose-50 text-[#E4002B]"
                           : "text-zinc-700 hover:bg-zinc-50"
                       }`}
@@ -1610,13 +1614,19 @@ export function ZeelemaHome({
                       <span className="flex items-center gap-2">
                         <MapPin className="h-4 w-4" />
                         <span>{area.name}</span>
-                        {isNearest && (
-                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                            {t.nearestTag}
+                        {!isEnabled ? (
+                          <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-bold text-zinc-500">
+                            Soon
                           </span>
+                        ) : (
+                          isNearest && (
+                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                              {t.nearestTag}
+                            </span>
+                          )
                         )}
                       </span>
-                      {active && <Check className="h-4 w-4" />}
+                      {active && isEnabled && <Check className="h-4 w-4" />}
                     </button>
                   );
                 })}
@@ -4033,16 +4043,21 @@ export function ZeelemaHome({
                 const active = selectedArea === area.slug;
                 const isNearest = liveNearestSlug === area.slug;
                 const count = areaRestaurantCounts[area.slug] ?? 0;
+                const isEnabled = ACTIVE_SERVICE_AREA_SLUGS.has(area.slug);
                 return (
                   <button
                     key={area.slug}
                     type="button"
+                    disabled={!isEnabled}
                     onClick={() => {
+                      if (!isEnabled) return;
                       selectArea(area.slug, { manual: true });
                       setMobileLocationSheetOpen(false);
                     }}
                     className={`flex w-full items-center justify-between rounded-2xl border px-3.5 py-3 text-left transition ${
-                      active
+                      !isEnabled
+                        ? "cursor-not-allowed border-zinc-100 bg-zinc-50 opacity-60"
+                        : active
                         ? "border-[#E4002B] bg-rose-50/70"
                         : "border-zinc-200 bg-white hover:bg-zinc-50"
                     }`}
@@ -4050,7 +4065,9 @@ export function ZeelemaHome({
                     <span className="flex items-center gap-3">
                       <span
                         className={`flex h-9 w-9 items-center justify-center rounded-xl ${
-                          active
+                          !isEnabled
+                            ? "bg-zinc-100 text-zinc-400"
+                            : active
                             ? "bg-[#E4002B] text-white"
                             : "bg-zinc-100 text-zinc-600"
                         }`}
@@ -4060,10 +4077,16 @@ export function ZeelemaHome({
                       <span>
                         <span className="flex items-center gap-1.5 text-sm font-bold text-zinc-900">
                           <span>{area.name}</span>
-                          {isNearest && (
-                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                              {t.nearestTag}
+                          {!isEnabled ? (
+                            <span className="rounded-full bg-zinc-200 px-2 py-0.5 text-[10px] font-bold text-zinc-600">
+                              Coming Soon
                             </span>
+                          ) : (
+                            isNearest && (
+                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                                {t.nearestTag}
+                              </span>
+                            )
                           )}
                         </span>
                         <span className="block text-[11px] text-zinc-500">
