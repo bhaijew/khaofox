@@ -41,6 +41,7 @@ import {
 import {
   calculateDeliveryPricing,
   getEffectiveDeliveryTimeMins,
+  haversineKm,
 } from "@/lib/delivery-pricing";
 import { compressImageFile } from "@/lib/image-compress";
 import type { MenuItem, RestaurantDetail } from "@/lib/restaurants";
@@ -307,6 +308,8 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
+  const hasManualAddressRef = useRef(false);
+  const lastGeocodedCoordsRef = useRef<{ lat: number; lng: number } | null>(null);
   const [loggedInCustomer, setLoggedInCustomer] =
     useState<AuthenticatedCustomer | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -753,13 +756,39 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
 
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
-        setCustomerLat(pos.coords.latitude);
-        setCustomerLng(pos.coords.longitude);
+        const nextLat = pos.coords.latitude;
+        const nextLng = pos.coords.longitude;
+        setCustomerLat(nextLat);
+        setCustomerLng(nextLng);
+
+        const prevGeo = lastGeocodedCoordsRef.current;
+        const movedKm = prevGeo
+          ? haversineKm(prevGeo.lat, prevGeo.lng, nextLat, nextLng)
+          : Infinity;
+
+        if (movedKm >= 0.15 && !hasManualAddressRef.current) {
+          lastGeocodedCoordsRef.current = { lat: nextLat, lng: nextLng };
+          void fetch(
+            `/api/geocode/reverse?lat=${encodeURIComponent(
+              nextLat
+            )}&lng=${encodeURIComponent(nextLng)}`,
+            { cache: "no-store" }
+          )
+            .then((res) => (res.ok ? res.json() : null))
+            .then((geo: { address?: string } | null) => {
+              if (geo?.address && !hasManualAddressRef.current) {
+                setDeliveryAddress(geo.address);
+              }
+            })
+            .catch(() => {
+              // Ignore transient reverse-geocode errors
+            });
+        }
       },
       () => {
         // Permission denied or unavailable; user can tap Turn On Location
       },
-      { enableHighAccuracy: true, maximumAge: 15_000, timeout: 10_000 }
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 10_000 }
     );
 
     return () => {
@@ -1150,17 +1179,21 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
       return;
     }
+    hasManualAddressRef.current = false;
     setLocationSource("gps");
     setLocatingAddress(true);
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
-        setCustomerLat(pos.coords.latitude);
-        setCustomerLng(pos.coords.longitude);
+        const nextLat = pos.coords.latitude;
+        const nextLng = pos.coords.longitude;
+        setCustomerLat(nextLat);
+        setCustomerLng(nextLng);
+        lastGeocodedCoordsRef.current = { lat: nextLat, lng: nextLng };
         try {
           const res = await fetch(
             `/api/geocode/reverse?lat=${encodeURIComponent(
-              pos.coords.latitude
-            )}&lng=${encodeURIComponent(pos.coords.longitude)}`,
+              nextLat
+            )}&lng=${encodeURIComponent(nextLng)}`,
             { cache: "no-store" }
           );
           if (res.ok) {
@@ -1178,7 +1211,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       () => {
         setLocatingAddress(false);
       },
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 30_000 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
   }
 
@@ -1881,7 +1914,10 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                     rows={2}
                     maxLength={400}
                     value={deliveryAddress}
-                    onChange={(e) => setDeliveryAddress(e.target.value)}
+                    onChange={(e) => {
+                      hasManualAddressRef.current = e.target.value.trim().length > 0;
+                      setDeliveryAddress(e.target.value);
+                    }}
                     placeholder="House / Street / Mohalla / Near landmark"
                     className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                   />
