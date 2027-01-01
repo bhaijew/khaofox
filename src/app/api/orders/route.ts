@@ -554,6 +554,7 @@ export async function POST(request: Request) {
     }
 
     const maxDeliveryKm = Number(restRow.max_delivery_km ?? 0);
+    const effectiveMaxKm = maxDeliveryKm > 0 ? maxDeliveryKm : 25;
     const pricing = calculateDeliveryPricing({
       orderType,
       subtotalPkr,
@@ -587,7 +588,7 @@ export async function POST(request: Request) {
       await client.query("ROLLBACK");
       return NextResponse.json(
         {
-          error: `Your location is ~${pricing.distanceKm} km away, which exceeds this restaurant's ${maxDeliveryKm} km delivery radius.`,
+          error: `Your location is ~${pricing.distanceKm} km away, which exceeds this restaurant's ${effectiveMaxKm} km delivery radius.`,
         },
         { status: 400 }
       );
