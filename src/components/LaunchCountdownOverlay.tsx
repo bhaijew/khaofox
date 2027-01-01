@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
 import { Eye, Lock, X } from "lucide-react";
 
 const PKT_OFFSET_MS = 5 * 60 * 60 * 1000;
@@ -44,10 +43,10 @@ function formatParts(remainingMs: number) {
 }
 
 export function LaunchCountdownOverlay() {
-  const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
+  const [isBypassedRoute, setIsBypassedRoute] = useState(false);
   const [targetMs, setTargetMs] = useState<number | null>(null);
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [nowMs, setNowMs] = useState<number>(0);
   const [previewUnlocked, setPreviewUnlocked] = useState(false);
   const [showPasswordBox, setShowPasswordBox] = useState(false);
   const [passwordInput, setPasswordInput] = useState("");
@@ -55,6 +54,13 @@ export function LaunchCountdownOverlay() {
 
   useEffect(() => {
     setMounted(true);
+    const currentPath = window.location.pathname;
+    if (
+      currentPath.startsWith("/admin") ||
+      currentPath.startsWith("/partner")
+    ) {
+      setIsBypassedRoute(true);
+    }
     try {
       if (localStorage.getItem(UNLOCK_STORAGE_KEY) === "1") {
         setPreviewUnlocked(true);
@@ -73,9 +79,6 @@ export function LaunchCountdownOverlay() {
 
     return () => window.clearInterval(timer);
   }, []);
-
-  const isBypassedRoute =
-    pathname?.startsWith("/admin") || pathname?.startsWith("/partner");
 
   const remainingMs = targetMs !== null ? targetMs - nowMs : 1;
   const isLaunched = targetMs !== null && remainingMs <= 0;
