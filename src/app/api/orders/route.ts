@@ -267,6 +267,8 @@ export async function POST(request: Request) {
       closing_time: string | null;
       last_order_time: string | null;
       enforce_schedule: boolean | null;
+      auto_discount_percent: number | null;
+      auto_discount_min_pkr: number | null;
       online_payment_allowed: boolean | null;
       online_payment_enabled: boolean | null;
       easypaisa_number: string | null;
@@ -294,6 +296,8 @@ export async function POST(request: Request) {
          r.closing_time,
          r.last_order_time,
          r.enforce_schedule,
+         COALESCE(r.auto_discount_percent, 0) AS auto_discount_percent,
+         COALESCE(r.auto_discount_min_pkr, 0) AS auto_discount_min_pkr,
          COALESCE(r.online_payment_allowed, FALSE) AS online_payment_allowed,
          COALESCE(r.online_payment_enabled, FALSE) AS online_payment_enabled,
          r.easypaisa_number,
@@ -658,6 +662,16 @@ export async function POST(request: Request) {
           `UPDATE promo_codes SET uses_count = uses_count + 1 WHERE id = $1`,
           [promo.id]
         );
+      }
+    }
+
+    const autoPct = Number(restRow.auto_discount_percent ?? 0);
+    const autoMin = Number(restRow.auto_discount_min_pkr ?? 0);
+    if (autoPct > 0 && subtotalPkr >= autoMin) {
+      const autoDisc = Math.min(subtotalPkr, Math.round((subtotalPkr * autoPct) / 100));
+      if (autoDisc > discountPkr) {
+        discountPkr = autoDisc;
+        appliedPromoCode = `${autoPct}% OFF (Rs. ${autoMin.toLocaleString()}+)`;
       }
     }
 

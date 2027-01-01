@@ -955,9 +955,17 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     cartItems.length > 0 ? pricing.finalDeliveryFeePkr : 0;
   const activePackagingFee =
     cartItems.length > 0 ? pricing.packagingFeePkr : 0;
-  const discountPkr = appliedPromo
+  const promoDiscountPkr = appliedPromo
     ? Math.min(subtotalPkr, appliedPromo.discountPkr)
     : 0;
+  const autoPct = restaurant.autoDiscountPercent ?? 0;
+  const autoMin = restaurant.autoDiscountMinPkr ?? 0;
+  const autoDiscountPkr =
+    autoPct > 0 && subtotalPkr >= autoMin
+      ? Math.min(subtotalPkr, Math.round((subtotalPkr * autoPct) / 100))
+      : 0;
+  const discountPkr = Math.max(promoDiscountPkr, autoDiscountPkr);
+  const usingAutoDiscount = autoDiscountPkr > 0 && autoDiscountPkr >= promoDiscountPkr;
   const totalPkr = Math.max(
     0,
     subtotalPkr + activeDeliveryFee + activePackagingFee - discountPkr
@@ -1595,6 +1603,18 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               {promoError && (
                 <p className="mt-1 text-[11px] font-medium text-rose-600">
                   {promoError}
+                </p>
+              )}
+              {autoPct > 0 && subtotalPkr > 0 && subtotalPkr < autoMin && (
+                <p className="mt-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 border border-amber-200">
+                  Add Rs. {(autoMin - subtotalPkr).toLocaleString()} more to unlock{" "}
+                  <strong>{autoPct}% OFF</strong> automatically!
+                </p>
+              )}
+              {usingAutoDiscount && (
+                <p className="mt-1.5 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 border border-emerald-200">
+                  {autoPct}% OFF unlocked (Orders Rs. {autoMin.toLocaleString()}+): -Rs.{" "}
+                  {autoDiscountPkr.toLocaleString()}
                 </p>
               )}
               {appliedPromo && (
@@ -2724,13 +2744,29 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                                 </span>
                               )}
                             </div>
-                            <p className="mt-1 text-xs font-bold text-[#E4002B] sm:text-sm sm:font-semibold sm:text-zinc-800">
-                              from Rs.{" "}
-                              {(item.variants && item.variants.length > 0
-                                ? Math.min(...item.variants.map((v) => v.pricePkr))
-                                : item.pricePkr
-                              ).toLocaleString()}
-                            </p>
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                              {item.originalPricePkr &&
+                                item.originalPricePkr > item.pricePkr &&
+                                !(item.variants && item.variants.length > 0) && (
+                                  <span className="text-[11px] font-medium text-zinc-400 line-through">
+                                    Rs. {item.originalPricePkr.toLocaleString()}
+                                  </span>
+                                )}
+                              <p className="text-xs font-bold text-[#E4002B] sm:text-sm sm:font-semibold sm:text-zinc-800">
+                                from Rs.{" "}
+                                {(item.variants && item.variants.length > 0
+                                  ? Math.min(...item.variants.map((v) => v.pricePkr))
+                                  : item.pricePkr
+                                ).toLocaleString()}
+                              </p>
+                              {item.originalPricePkr &&
+                                item.originalPricePkr > item.pricePkr &&
+                                !(item.variants && item.variants.length > 0) && (
+                                  <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-extrabold text-emerald-700">
+                                    10% OFF
+                                  </span>
+                                )}
+                            </div>
                             {item.description && (
                               <p className="mt-1 line-clamp-1 text-[11px] leading-relaxed text-zinc-500 sm:mt-1.5 sm:line-clamp-2 sm:text-xs">
                                 {item.description}

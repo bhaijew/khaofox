@@ -179,6 +179,8 @@ export interface PublicRestaurant {
   isSponsored: boolean;
   minMenuPricePkr?: number | null;
   hasDeals?: boolean;
+  autoDiscountPercent?: number;
+  autoDiscountMinPkr?: number;
   onlinePaymentAllowed?: boolean;
   onlinePaymentEnabled?: boolean;
   easypaisaNumber?: string | null;
@@ -194,6 +196,7 @@ export interface PublicSearchDish {
   name: string;
   category: string;
   pricePkr: number;
+  originalPricePkr?: number | null;
   hasVariants: boolean;
   imageUrl: string | null;
   isDeal: boolean;
@@ -207,11 +210,13 @@ export interface PublicSearchDish {
 export interface ProductVariantOption {
   name: string;
   pricePkr: number;
+  originalPricePkr?: number | null;
 }
 
 export interface ProductAddonOption {
   name: string;
   pricePkr: number;
+  originalPricePkr?: number | null;
 }
 
 export interface ProductAddonsConfig {
@@ -226,6 +231,7 @@ export interface MenuItem {
   name: string;
   category: string;
   pricePkr: number;
+  originalPricePkr?: number | null;
   description: string | null;
   imageUrl: string | null;
   isDeal: boolean;
@@ -271,6 +277,8 @@ interface RestaurantRow {
   closing_time: string | null;
   last_order_time: string | null;
   enforce_schedule: boolean | null;
+  auto_discount_percent: number | null;
+  auto_discount_min_pkr: number | null;
   offer_text: string | null;
   logo_url: string | null;
   banner_url: string | null;
@@ -325,6 +333,8 @@ async function fetchPublicRestaurantsFromDb(): Promise<{
         r.closing_time,
         r.last_order_time,
         r.enforce_schedule,
+        COALESCE(r.auto_discount_percent, 0) AS auto_discount_percent,
+        COALESCE(r.auto_discount_min_pkr, 0) AS auto_discount_min_pkr,
         r.offer_text,
         CASE
           WHEN r.logo_url IS NULL OR r.logo_url = '' THEN NULL
@@ -473,6 +483,8 @@ async function fetchPublicRestaurantsFromDb(): Promise<{
         isSponsored: row.is_sponsored_active,
         minMenuPricePkr: row.min_menu_price_pkr ?? null,
         hasDeals: Boolean(row.has_deals),
+        autoDiscountPercent: Number(row.auto_discount_percent ?? 0),
+        autoDiscountMinPkr: Number(row.auto_discount_min_pkr ?? 0),
         categories: row.categories ?? [],
         menuSearchText: row.menu_search_text ?? "",
       };
@@ -650,6 +662,8 @@ export async function getRestaurantBySlugLive(
       r.closing_time,
       r.last_order_time,
       r.enforce_schedule,
+      COALESCE(r.auto_discount_percent, 0) AS auto_discount_percent,
+      COALESCE(r.auto_discount_min_pkr, 0) AS auto_discount_min_pkr,
       r.offer_text,
       CASE
         WHEN r.logo_url IS NULL OR r.logo_url = '' THEN NULL
@@ -682,6 +696,7 @@ export async function getRestaurantBySlugLive(
               mi.name,
               mi.category,
               mi.price_pkr,
+              mi.original_price_pkr,
               mi.description,
               CASE
                 WHEN mi.image_url IS NULL OR mi.image_url = '' THEN NULL
@@ -734,6 +749,7 @@ export async function getRestaurantBySlugLive(
     name: m.name,
     category: m.category,
     pricePkr: m.price_pkr,
+    originalPricePkr: (m as { original_price_pkr?: number | null }).original_price_pkr ?? null,
     description: m.description,
     imageUrl: m.image_url,
     isDeal: Boolean(m.is_deal),
@@ -778,6 +794,8 @@ export async function getRestaurantBySlugLive(
     closingTime,
     lastOrderTime,
     enforceSchedule,
+    autoDiscountPercent: Number(row.auto_discount_percent ?? 0),
+    autoDiscountMinPkr: Number(row.auto_discount_min_pkr ?? 0),
     isOpen: computeEffectiveIsOpen({
       manualIsOpen,
       openingTime,
@@ -870,6 +888,8 @@ export async function getRestaurantsStatusSnapshot(
       closing_time: string | null;
       last_order_time: string | null;
       enforce_schedule: boolean | null;
+  auto_discount_percent: number | null;
+  auto_discount_min_pkr: number | null;
       busy_mode: boolean | null;
       busy_extra_mins: number | null;
       delivery_enabled: boolean | null;
@@ -909,6 +929,8 @@ export async function getRestaurantsStatusSnapshot(
             closingTime,
             lastOrderTime,
             enforceSchedule,
+    autoDiscountPercent: Number(row.auto_discount_percent ?? 0),
+    autoDiscountMinPkr: Number(row.auto_discount_min_pkr ?? 0),
             busyMode: Boolean(row.busy_mode),
             busyExtraMins: row.busy_extra_mins ?? 15,
             deliveryEnabled: row.delivery_enabled ?? true,
