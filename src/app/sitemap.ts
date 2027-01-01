@@ -49,17 +49,28 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   try {
-    const result = await query<{
-      slug: string;
-      area_slug: string;
-      updated_at: string;
-    }>(
-      `SELECT r.slug, a.slug AS area_slug, r.updated_at::text AS updated_at
-       FROM restaurants r
-       INNER JOIN areas a ON a.id = r.area_id
-       WHERE r.is_active = TRUE AND a.is_active = TRUE
-       ORDER BY r.is_sponsored DESC, r.rating DESC, r.name ASC`
-    );
+    const [areasRes, result] = await Promise.all([
+      query<{ slug: string }>(
+        `SELECT slug FROM areas WHERE is_active = TRUE ORDER BY name ASC`
+      ),
+      query<{
+        slug: string;
+        area_slug: string;
+        updated_at: string;
+      }>(
+        `SELECT r.slug, a.slug AS area_slug, r.updated_at::text AS updated_at
+         FROM restaurants r
+         INNER JOIN areas a ON a.id = r.area_id
+         WHERE r.is_active = TRUE AND a.is_active = TRUE
+         ORDER BY r.is_sponsored DESC, r.rating DESC, r.name ASC`
+      ),
+    ]);
+
+    const areaRoutes: MetadataRoute.Sitemap = areasRes.rows.map((area) => ({
+      url: `${siteUrl}/restaurants/${area.slug}`,
+      changeFrequency: "daily",
+      priority: 0.85,
+    }));
 
     const restaurantRoutes: MetadataRoute.Sitemap = result.rows.map((row) => ({
       url: `${siteUrl}/restaurants/${row.area_slug}/${row.slug}`,
@@ -68,7 +79,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.9,
     }));
 
-    return [...staticRoutes, ...restaurantRoutes];
+    return [...staticRoutes, ...areaRoutes, ...restaurantRoutes];
   } catch {
     return staticRoutes;
   }

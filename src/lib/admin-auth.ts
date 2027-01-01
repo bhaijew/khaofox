@@ -3,7 +3,7 @@ import { io } from "next/cache";
 import { cookies } from "next/headers";
 
 export const ADMIN_COOKIE_NAME = "zeelema_admin_session";
-const ADMIN_TTL_SECONDS = 60 * 60 * 24 * 3; // 3 days
+const ADMIN_TTL_SECONDS = 60 * 60 * 2; // 2 hours
 
 export interface AdminSession {
   typ?: "admin";
