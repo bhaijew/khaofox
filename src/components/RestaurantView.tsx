@@ -45,9 +45,9 @@ import {
   haversineKm,
 } from "@/lib/delivery-pricing";
 import {
-  DHOK_AMB_VILLAGES,
   findDhokAmbVillageById,
   findNearestDhokAmbVillage,
+  getVillagesForRestaurant,
   isVillageDeliveryRestaurant,
 } from "@/lib/dhok-amb-villages";
 import { compressImageFile } from "@/lib/image-compress";
@@ -318,7 +318,13 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   const [dineInModalOpen, setDineInModalOpen] = useState(false);
   const [villageModalOpen, setVillageModalOpen] = useState(false);
   const [villageSearch, setVillageSearch] = useState("");
-  const [selectedVillageId, setSelectedVillageId] = useState<string>("dhok-amb");
+  const villageList = useMemo(
+    () => getVillagesForRestaurant(restaurant.slug),
+    [restaurant.slug]
+  );
+  const [selectedVillageId, setSelectedVillageId] = useState<string>(
+    () => getVillagesForRestaurant(restaurant.slug)[0]?.id ?? "dhok-amb"
+  );
   const manualVillageRef = useRef(false);
   const hasManualAddressRef = useRef(false);
   const lastGeocodedCoordsRef = useRef<{ lat: number; lng: number } | null>(null);
@@ -773,7 +779,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
       setCustomerLng(nextLng);
 
       if (isVillageDeliveryRestaurant(restaurant.slug) && !manualVillageRef.current) {
-        const nearestV = findNearestDhokAmbVillage(nextLat, nextLng);
+        const nearestV = findNearestDhokAmbVillage(nextLat, nextLng, restaurant.slug);
         setSelectedVillageId(nearestV.id);
       }
 
@@ -1023,7 +1029,9 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   const isVillageShop = isVillageDeliveryRestaurant(restaurant.slug);
   const selectedVillage =
     isVillageShop && orderType === "delivery"
-      ? findDhokAmbVillageById(selectedVillageId) ?? DHOK_AMB_VILLAGES[0]
+      ? findDhokAmbVillageById(selectedVillageId, restaurant.slug) ??
+        villageList[0] ??
+        null
       : null;
   const activeDeliveryFee =
     cartItems.length > 0
@@ -2038,18 +2046,34 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                         <ChevronDown className="h-4 w-4 shrink-0 text-zinc-500" />
                       </button>
                       <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-bold">
-                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700 border border-emerald-200">
-                          Dhok Amb: FREE
-                        </span>
-                        <span className="rounded-full bg-white px-2 py-0.5 text-zinc-700 border border-zinc-200">
-                          Nearby: Rs. 50
-                        </span>
-                        <span className="rounded-full bg-white px-2 py-0.5 text-zinc-700 border border-zinc-200">
-                          3.5–5 km: Rs. 150
-                        </span>
-                        <span className="rounded-full bg-white px-2 py-0.5 text-zinc-700 border border-zinc-200">
-                          5–6 km: Rs. 200
-                        </span>
+                        {restaurant.slug === "cheezy-bites" ? (
+                          <>
+                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700 border border-emerald-200">
+                              Sohawa (0–3 km): FREE
+                            </span>
+                            <span className="rounded-full bg-white px-2 py-0.5 text-zinc-700 border border-zinc-200">
+                              3–5 km: Rs. 100
+                            </span>
+                            <span className="rounded-full bg-white px-2 py-0.5 text-zinc-700 border border-zinc-200">
+                              5–7 km: Rs. 150
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700 border border-emerald-200">
+                              Dhok Amb: FREE
+                            </span>
+                            <span className="rounded-full bg-white px-2 py-0.5 text-zinc-700 border border-zinc-200">
+                              Nearby: Rs. 50
+                            </span>
+                            <span className="rounded-full bg-white px-2 py-0.5 text-zinc-700 border border-zinc-200">
+                              3.5–5 km: Rs. 150
+                            </span>
+                            <span className="rounded-full bg-white px-2 py-0.5 text-zinc-700 border border-zinc-200">
+                              5–6 km: Rs. 200
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
                   )}
@@ -3682,7 +3706,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                   Select Your Village / Gaon
                 </h3>
                 <p className="text-[11px] font-medium text-zinc-500">
-                  Dhok Amb 6 km radius delivery zones
+                  {restaurant.areaName} 7 km radius delivery zones
                 </p>
               </div>
               <button
@@ -3707,11 +3731,15 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
               </div>
             </div>
             <div className="flex-1 space-y-1.5 overflow-y-auto p-3">
-              {DHOK_AMB_VILLAGES.filter((v) =>
-                !villageSearch.trim()
-                  ? true
-                  : v.name.toLowerCase().includes(villageSearch.trim().toLowerCase())
-              ).map((v) => {
+              {villageList
+                .filter((v) =>
+                  !villageSearch.trim()
+                    ? true
+                    : v.name
+                        .toLowerCase()
+                        .includes(villageSearch.trim().toLowerCase())
+                )
+                .map((v) => {
                 const isSelected = selectedVillageId === v.id;
                 return (
                   <button

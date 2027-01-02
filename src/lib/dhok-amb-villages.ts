@@ -54,19 +54,76 @@ export const DHOK_AMB_VILLAGES: DhokAmbVillage[] = [
   { id: "dora-badhal", name: "Dora Badhal", feePkr: 200, distanceKm: 5.8, lat: 33.148, lng: 73.311 },
 ];
 
+export const SOHAWA_VILLAGES: DhokAmbVillage[] = [
+  // FREE (Rs. 0) — Sohawa & within 3 km
+  { id: "sohawa-town", name: "Sohawa (Town / Main Bazar)", feePkr: 0, distanceKm: 1.51, lat: 33.1333, lng: 73.4167 },
+  { id: "dhok-alif", name: "Dhok Alif", feePkr: 0, distanceKm: 0.96, lat: 33.142, lng: 73.395 },
+  { id: "zinda-shahmadar", name: "Zinda Shahmadar", feePkr: 0, distanceKm: 1.13, lat: 33.127, lng: 73.409 },
+  { id: "khabal-awan", name: "Khabal Awan", feePkr: 0, distanceKm: 1.29, lat: 33.146, lng: 73.408 },
+  { id: "dhok-piran", name: "Dhok Piran", feePkr: 0, distanceKm: 1.48, lat: 33.124, lng: 73.395 },
+  { id: "dhok-ara", name: "Dhok Ara", feePkr: 0, distanceKm: 1.59, lat: 33.149, lng: 73.396 },
+  { id: "islam-nagar", name: "Islam Nagar", feePkr: 0, distanceKm: 2.06, lat: 33.122, lng: 73.418 },
+  { id: "dhok-chaudhrian", name: "Dhok Chaudhrian", feePkr: 0, distanceKm: 2.32, lat: 33.154, lng: 73.414 },
+  { id: "tandoi", name: "Tandoi", feePkr: 0, distanceKm: 2.35, lat: 33.118, lng: 73.389 },
+  { id: "sohawa-village", name: "Sohawa Village", feePkr: 0, distanceKm: 2.48, lat: 33.129, lng: 73.428 },
+  { id: "rajgan", name: "Rajgan", feePkr: 0, distanceKm: 2.71, lat: 33.158, lng: 73.392 },
+  { id: "rakha", name: "Rakha", feePkr: 0, distanceKm: 2.81, lat: 33.115, lng: 73.42 },
+  { id: "new-khair-abad", name: "New Khair Abad", feePkr: 0, distanceKm: 2.91, lat: 33.159, lng: 73.418 },
+  { id: "mohri-kathreel", name: "Mohri Kathreel", feePkr: 0, distanceKm: 2.95, lat: 33.111, lng: 73.392 },
+
+  // Rs. 100 — 3 to 5 km around Sohawa
+  { id: "dhoke-mughlan", name: "Dhoke Mughlan", feePkr: 100, distanceKm: 3.11, lat: 33.162, lng: 73.39 },
+  { id: "pind-mattay-khan", name: "Pind Mattay Khan", feePkr: 100, distanceKm: 3.37, lat: 33.108, lng: 73.418 },
+  { id: "mohri-barsal", name: "Mohri Barsal", feePkr: 100, distanceKm: 4.44, lat: 33.172, lng: 73.382 },
+  { id: "dhok-mada", name: "Dhok Mada", feePkr: 100, distanceKm: 4.69, lat: 33.098, lng: 73.381 },
+  { id: "tandaal", name: "Tandaal", feePkr: 100, distanceKm: 4.93, lat: 33.175, lng: 73.425 },
+
+  // Rs. 150 — 5 to 7 km around Sohawa
+  { id: "dewan-e-hazoori", name: "Dewan e Hazoori", feePkr: 150, distanceKm: 5.19, lat: 33.092, lng: 73.421 },
+  { id: "dhok-baba-mal", name: "Dhok Baba Mal", feePkr: 150, distanceKm: 5.26, lat: 33.179, lng: 73.378 },
+  { id: "dara-kayal", name: "Dara Kayal", feePkr: 150, distanceKm: 5.81, lat: 33.089, lng: 73.372 },
+  { id: "dhok-bhari-shw", name: "Dhok Bhari", feePkr: 150, distanceKm: 5.82, lat: 33.085, lng: 73.385 },
+  { id: "dongi", name: "Dongi", feePkr: 150, distanceKm: 6.21, lat: 33.186, lng: 73.432 },
+  { id: "sahal-khinger", name: "Sahal Khinger", feePkr: 150, distanceKm: 6.25, lat: 33.082, lng: 73.424 },
+  { id: "bakralah", name: "Bakralah", feePkr: 150, distanceKm: 6.28, lat: 33.187, lng: 73.375 },
+  { id: "akrila", name: "Akrila", feePkr: 150, distanceKm: 6.44, lat: 33.079, lng: 73.385 },
+  { id: "mohra-burj-shw", name: "Mohra Burj", feePkr: 150, distanceKm: 6.58, lat: 33.19, lng: 73.432 },
+  { id: "miani-bala", name: "Miani Bala", feePkr: 150, distanceKm: 6.9, lat: 33.076, lng: 73.422 },
+];
+
+export function getVillagesForRestaurant(slug: string): DhokAmbVillage[] {
+  if (slug === "cheezy-bites") return SOHAWA_VILLAGES;
+  if (slug === "mamu-pizza-991" || slug === "bella-vita-527") return DHOK_AMB_VILLAGES;
+  return [];
+}
+
 export function isVillageDeliveryRestaurant(slug: string): boolean {
-  return slug === "mamu-pizza-991";
+  return (
+    slug === "mamu-pizza-991" ||
+    slug === "bella-vita-527" ||
+    slug === "cheezy-bites"
+  );
 }
 
-export function findDhokAmbVillageById(id: string | null | undefined): DhokAmbVillage | null {
+export function findDhokAmbVillageById(
+  id: string | null | undefined,
+  slug?: string
+): DhokAmbVillage | null {
   if (!id) return null;
-  return DHOK_AMB_VILLAGES.find((v) => v.id === id) ?? null;
+  const list = slug ? getVillagesForRestaurant(slug) : [...DHOK_AMB_VILLAGES, ...SOHAWA_VILLAGES];
+  return list.find((v) => v.id === id) ?? null;
 }
 
-export function findNearestDhokAmbVillage(lat: number, lng: number): DhokAmbVillage {
-  let best = DHOK_AMB_VILLAGES[0];
+export function findNearestDhokAmbVillage(
+  lat: number,
+  lng: number,
+  slug?: string
+): DhokAmbVillage {
+  const list = slug ? getVillagesForRestaurant(slug) : DHOK_AMB_VILLAGES;
+  const pool = list.length > 0 ? list : DHOK_AMB_VILLAGES;
+  let best = pool[0];
   let bestDist = Infinity;
-  for (const v of DHOK_AMB_VILLAGES) {
+  for (const v of pool) {
     const d = haversineKm(lat, lng, v.lat, v.lng);
     if (d < bestDist) {
       bestDist = d;

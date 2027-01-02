@@ -662,9 +662,9 @@ export async function POST(request: Request) {
 
     const selectedVillage =
       isVillageDeliveryRestaurant(safeSlug) && orderType === "delivery"
-        ? findDhokAmbVillageById(villageId) ??
+        ? findDhokAmbVillageById(villageId, safeSlug) ??
           (customerLat !== null && customerLng !== null
-            ? findNearestDhokAmbVillage(customerLat, customerLng)
+            ? findNearestDhokAmbVillage(customerLat, customerLng, safeSlug)
             : null)
         : null;
     const deliveryFeePkr = selectedVillage
