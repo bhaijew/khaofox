@@ -1880,6 +1880,19 @@ export function PartnerDashboard({
               </span>
             </button>
 
+            <Link
+              href="/partner/offers"
+              className="flex w-full items-center justify-between rounded-[5px] border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-sm font-bold text-amber-900 transition hover:bg-amber-100"
+            >
+              <span className="flex items-center gap-2.5">
+                <Flame className="h-4 w-4 text-[#E4002B]" />
+                <span>Easy Discounts &amp; Offers</span>
+              </span>
+              <span className="rounded-[5px] bg-white px-2 py-0.5 text-[10px] font-extrabold text-[#E4002B]">
+                Easy
+              </span>
+            </Link>
+
             <button
               type="button"
               onClick={() => navigateTab("catalog", "/partner/catalog")}
