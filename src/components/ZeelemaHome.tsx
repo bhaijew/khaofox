@@ -2378,6 +2378,46 @@ export function ZeelemaHome({
           </section>
         )}
 
+        {/* Main Page 3-Day Exclusive Deals (Mamu Pizza & Bella Vita) */}
+        {restaurants.some((r) => r.dineInDealActive) && (
+          <section className="mb-5">
+            <div className="mb-2.5 flex items-center justify-between">
+              <h2 className="font-display flex items-center gap-2 text-lg font-extrabold tracking-tight text-zinc-900 sm:text-xl">
+                <Flame className="h-5 w-5 text-[#E4002B]" />
+                <span>3-Day Exclusive Pizza Deals</span>
+              </h2>
+              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-800">
+                Limited 3 Days
+              </span>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {restaurants
+                .filter((r) => r.dineInDealActive)
+                .map((r) => (
+                  <Link
+                    key={r.id}
+                    href={`/restaurants/${r.areaSlug}/${r.slug}`}
+                    className="group flex items-center justify-between gap-3 rounded-2xl border border-amber-400/50 bg-gradient-to-r from-zinc-900 via-[#2b0913] to-[#4b0a1b] p-4 text-white shadow-sm transition hover:scale-[1.01] hover:shadow-md"
+                  >
+                    <div className="min-w-0">
+                      <span className="inline-block rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold uppercase text-zinc-950">
+                        {r.name} • {r.areaName}
+                      </span>
+                      <p className="mt-1.5 text-sm font-extrabold text-white">
+                        {r.dineInDealTitle ||
+                          "Dine-In Only: Special 3-Day Pizza Deal"}
+                      </p>
+                      <p className="mt-0.5 text-[11px] font-medium text-rose-100/90">
+                        Khaofox Exclusive • Tap to order now →
+                      </p>
+                    </div>
+                    <ChevronRight className="h-5 w-5 shrink-0 text-amber-300 transition group-hover:translate-x-0.5" />
+                  </Link>
+                ))}
+            </div>
+          </section>
+        )}
+
         <div className="mb-3 flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <h2 className="font-display truncate text-xl font-extrabold tracking-tight text-zinc-900 sm:text-2xl">

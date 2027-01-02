@@ -555,10 +555,16 @@ export async function POST(request: Request) {
       if (
         orderType === "dine_in" &&
         dineInDealActive &&
-        dbMenu.category.toLowerCase().includes("pizza") &&
-        matchedVariantName?.toLowerCase().includes("large")
+        dbMenu.category.toLowerCase().includes("pizza")
       ) {
-        basePricePkr = 1000;
+        const vLower = (matchedVariantName ?? "").toLowerCase();
+        if (safeSlug === "bella-vita-527") {
+          if (vLower.includes("small")) basePricePkr = 450;
+          else if (vLower.includes("medium")) basePricePkr = 750;
+          else if (vLower.includes("large")) basePricePkr = 950;
+        } else if (vLower.includes("large")) {
+          basePricePkr = 1000;
+        }
       }
 
       // Verify selected addons strictly against DB addons_config prices

@@ -55,30 +55,30 @@ export const DHOK_AMB_VILLAGES: DhokAmbVillage[] = [
 ];
 
 export const SOHAWA_VILLAGES: DhokAmbVillage[] = [
-  // FREE (Rs. 0) — Sohawa & within 3 km
+  // FREE (Rs. 0) — Sohawa & within 2 km
   { id: "sohawa-town", name: "Sohawa (Town / Main Bazar)", feePkr: 0, distanceKm: 1.51, lat: 33.1333, lng: 73.4167 },
   { id: "dhok-alif", name: "Dhok Alif", feePkr: 0, distanceKm: 0.96, lat: 33.142, lng: 73.395 },
   { id: "zinda-shahmadar", name: "Zinda Shahmadar", feePkr: 0, distanceKm: 1.13, lat: 33.127, lng: 73.409 },
   { id: "khabal-awan", name: "Khabal Awan", feePkr: 0, distanceKm: 1.29, lat: 33.146, lng: 73.408 },
   { id: "dhok-piran", name: "Dhok Piran", feePkr: 0, distanceKm: 1.48, lat: 33.124, lng: 73.395 },
   { id: "dhok-ara", name: "Dhok Ara", feePkr: 0, distanceKm: 1.59, lat: 33.149, lng: 73.396 },
-  { id: "islam-nagar", name: "Islam Nagar", feePkr: 0, distanceKm: 2.06, lat: 33.122, lng: 73.418 },
-  { id: "dhok-chaudhrian", name: "Dhok Chaudhrian", feePkr: 0, distanceKm: 2.32, lat: 33.154, lng: 73.414 },
-  { id: "tandoi", name: "Tandoi", feePkr: 0, distanceKm: 2.35, lat: 33.118, lng: 73.389 },
-  { id: "sohawa-village", name: "Sohawa Village", feePkr: 0, distanceKm: 2.48, lat: 33.129, lng: 73.428 },
-  { id: "rajgan", name: "Rajgan", feePkr: 0, distanceKm: 2.71, lat: 33.158, lng: 73.392 },
-  { id: "rakha", name: "Rakha", feePkr: 0, distanceKm: 2.81, lat: 33.115, lng: 73.42 },
-  { id: "new-khair-abad", name: "New Khair Abad", feePkr: 0, distanceKm: 2.91, lat: 33.159, lng: 73.418 },
-  { id: "mohri-kathreel", name: "Mohri Kathreel", feePkr: 0, distanceKm: 2.95, lat: 33.111, lng: 73.392 },
 
-  // Rs. 100 — 3 to 5 km around Sohawa
-  { id: "dhoke-mughlan", name: "Dhoke Mughlan", feePkr: 100, distanceKm: 3.11, lat: 33.162, lng: 73.39 },
-  { id: "pind-mattay-khan", name: "Pind Mattay Khan", feePkr: 100, distanceKm: 3.37, lat: 33.108, lng: 73.418 },
-  { id: "mohri-barsal", name: "Mohri Barsal", feePkr: 100, distanceKm: 4.44, lat: 33.172, lng: 73.382 },
-  { id: "dhok-mada", name: "Dhok Mada", feePkr: 100, distanceKm: 4.69, lat: 33.098, lng: 73.381 },
-  { id: "tandaal", name: "Tandaal", feePkr: 100, distanceKm: 4.93, lat: 33.175, lng: 73.425 },
+  // Rs. 80 — 2 to 4 km around Sohawa
+  { id: "islam-nagar", name: "Islam Nagar", feePkr: 80, distanceKm: 2.06, lat: 33.122, lng: 73.418 },
+  { id: "dhok-chaudhrian", name: "Dhok Chaudhrian", feePkr: 80, distanceKm: 2.32, lat: 33.154, lng: 73.414 },
+  { id: "tandoi", name: "Tandoi", feePkr: 80, distanceKm: 2.35, lat: 33.118, lng: 73.389 },
+  { id: "sohawa-village", name: "Sohawa Village", feePkr: 80, distanceKm: 2.48, lat: 33.129, lng: 73.428 },
+  { id: "rajgan", name: "Rajgan", feePkr: 80, distanceKm: 2.71, lat: 33.158, lng: 73.392 },
+  { id: "rakha", name: "Rakha", feePkr: 80, distanceKm: 2.81, lat: 33.115, lng: 73.42 },
+  { id: "new-khair-abad", name: "New Khair Abad", feePkr: 80, distanceKm: 2.91, lat: 33.159, lng: 73.418 },
+  { id: "mohri-kathreel", name: "Mohri Kathreel", feePkr: 80, distanceKm: 2.95, lat: 33.111, lng: 73.392 },
+  { id: "dhoke-mughlan", name: "Dhoke Mughlan", feePkr: 80, distanceKm: 3.11, lat: 33.162, lng: 73.39 },
+  { id: "pind-mattay-khan", name: "Pind Mattay Khan", feePkr: 80, distanceKm: 3.37, lat: 33.108, lng: 73.418 },
 
-  // Rs. 150 — 5 to 7 km around Sohawa
+  // Rs. 150 — Above 4 km (4 to 7 km around Sohawa)
+  { id: "mohri-barsal", name: "Mohri Barsal", feePkr: 150, distanceKm: 4.44, lat: 33.172, lng: 73.382 },
+  { id: "dhok-mada", name: "Dhok Mada", feePkr: 150, distanceKm: 4.69, lat: 33.098, lng: 73.381 },
+  { id: "tandaal", name: "Tandaal", feePkr: 150, distanceKm: 4.93, lat: 33.175, lng: 73.425 },
   { id: "dewan-e-hazoori", name: "Dewan e Hazoori", feePkr: 150, distanceKm: 5.19, lat: 33.092, lng: 73.421 },
   { id: "dhok-baba-mal", name: "Dhok Baba Mal", feePkr: 150, distanceKm: 5.26, lat: 33.179, lng: 73.378 },
   { id: "dara-kayal", name: "Dara Kayal", feePkr: 150, distanceKm: 5.81, lat: 33.089, lng: 73.372 },

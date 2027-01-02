@@ -994,14 +994,21 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
 
   const subtotalPkr = cartItems.reduce((sum, item) => {
     const chosenVariant = variantByItem[item.id];
-    const isDineInLargePizza =
+    let unitBase = chosenVariant?.pricePkr ?? item.pricePkr;
+    if (
       orderType === "dine_in" &&
       Boolean(restaurant.dineInDealActive) &&
-      item.category.toLowerCase().includes("pizza") &&
-      chosenVariant?.name.toLowerCase().includes("large");
-    const unitBase = isDineInLargePizza
-      ? 1000
-      : chosenVariant?.pricePkr ?? item.pricePkr;
+      item.category.toLowerCase().includes("pizza")
+    ) {
+      const vLower = (chosenVariant?.name ?? "").toLowerCase();
+      if (restaurant.slug === "bella-vita-527") {
+        if (vLower.includes("small")) unitBase = 450;
+        else if (vLower.includes("medium")) unitBase = 750;
+        else if (vLower.includes("large")) unitBase = 950;
+      } else if (vLower.includes("large")) {
+        unitBase = 1000;
+      }
+    }
     return (
       sum +
       (unitBase + (addonsExtraByItem[item.id]?.extraPkr ?? 0)) * item.quantity
@@ -2049,13 +2056,13 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                         {restaurant.slug === "cheezy-bites" ? (
                           <>
                             <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700 border border-emerald-200">
-                              Sohawa (0–3 km): FREE
+                              Sohawa (0–2 km): FREE
                             </span>
                             <span className="rounded-full bg-white px-2 py-0.5 text-zinc-700 border border-zinc-200">
-                              3–5 km: Rs. 100
+                              2–4 km: Rs. 80
                             </span>
                             <span className="rounded-full bg-white px-2 py-0.5 text-zinc-700 border border-zinc-200">
-                              5–7 km: Rs. 150
+                              4–7 km: Rs. 150
                             </span>
                           </>
                         ) : restaurant.slug === "bella-vita-527" ? (
@@ -2749,10 +2756,14 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                     <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
                       <div>
                         <span className="inline-block rounded-full bg-rose-100 px-2.5 py-0.5 text-[10px] font-extrabold text-[#E4002B]">
-                          DINE-IN ONLY • RS. 1,000
+                          {restaurant.slug === "bella-vita-527"
+                            ? "3-DAY DEAL • S Rs.450 / M Rs.750 / L Rs.950"
+                            : "DINE-IN ONLY • RS. 1,000"}
                         </span>
                         <h3 className="mt-1 text-base font-extrabold text-zinc-900">
-                          All Large Pizzas — {restaurant.name}
+                          {restaurant.slug === "bella-vita-527"
+                            ? `3-Day Pizza Deal — ${restaurant.name}`
+                            : `All Large Pizzas — ${restaurant.name}`}
                         </h3>
                       </div>
                       <button
@@ -2768,6 +2779,67 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                       {restaurant.menuItems
                         .filter((m) => m.category.toLowerCase().includes("pizza"))
                         .map((pizza) => {
+                          if (restaurant.slug === "bella-vita-527") {
+                            const sizeRows = [
+                              { label: "Small", match: "small", dealPrice: 450 },
+                              { label: "Medium", match: "medium", dealPrice: 750 },
+                              { label: "Large", match: "large", dealPrice: 950 },
+                            ];
+                            return (
+                              <div
+                                key={pizza.id}
+                                className="rounded-2xl border border-zinc-200 p-3"
+                              >
+                                <p className="truncate text-sm font-bold text-zinc-900">
+                                  {pizza.name}
+                                </p>
+                                <p className="text-[11px] font-medium text-zinc-500">
+                                  {pizza.category} • Select 3-Day Deal Size
+                                </p>
+                                <div className="mt-2 grid grid-cols-3 gap-1.5">
+                                  {sizeRows.map((sz) => {
+                                    const v = pizza.variants.find((vr) =>
+                                      vr.name.toLowerCase().includes(sz.match)
+                                    );
+                                    if (!v) return null;
+                                    return (
+                                      <button
+                                        key={sz.label}
+                                        type="button"
+                                        onClick={() => {
+                                          setOrderType("dine_in");
+                                          setVariantByItem((prev) => ({
+                                            ...prev,
+                                            [pizza.id]: {
+                                              name: v.name,
+                                              pricePkr: sz.dealPrice,
+                                            },
+                                          }));
+                                          setCart((prev) => ({
+                                            ...prev,
+                                            [pizza.id]: Math.min(
+                                              50,
+                                              (prev[pizza.id] ?? 0) + 1
+                                            ),
+                                          }));
+                                          setDineInModalOpen(false);
+                                          setIsMobileCartOpen(true);
+                                        }}
+                                        className="rounded-xl border border-rose-200 bg-rose-50 px-2 py-2 text-center transition hover:bg-[#E4002B] hover:text-white"
+                                      >
+                                        <span className="block text-[10px] font-bold">
+                                          {sz.label}
+                                        </span>
+                                        <span className="block text-xs font-extrabold">
+                                          Rs. {sz.dealPrice}
+                                        </span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            );
+                          }
                           const largeVar = pizza.variants.find((v) =>
                             v.name.toLowerCase().includes("large")
                           );
