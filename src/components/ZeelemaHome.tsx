@@ -2637,10 +2637,10 @@ export function ZeelemaHome({
                     Welcome to Khaofox!
                   </h2>
                   <p className="mt-1 text-sm text-zinc-500">
-                    Sign up or log in with WhatsApp or Email to continue
+                    Sign up or log in with your WhatsApp number to continue
                   </p>
 
-                  {/* WhatsApp (Official Logo) + Password/Email Login — No Google Login */}
+                  {/* WhatsApp Only Login */}
                   <div className="mt-6 space-y-3">
                     <button
                       type="button"
@@ -2674,38 +2674,6 @@ export function ZeelemaHome({
                         {authError}
                       </p>
                     )}
-
-                    <div className="flex items-center gap-3 py-1">
-                      <span className="h-px flex-1 bg-zinc-200" />
-                      <span className="text-xs font-semibold text-zinc-500">
-                        or use Password / Email
-                      </span>
-                      <span className="h-px flex-1 bg-zinc-200" />
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode("login");
-                        setAuthError(null);
-                        setAuthStep("email");
-                      }}
-                      className="w-full rounded-2xl bg-[#E4002B] py-3 text-sm font-extrabold text-white shadow-sm shadow-rose-500/20 transition hover:bg-[#C20024] active:scale-[0.99]"
-                    >
-                      Log in
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode("signup");
-                        setAuthError(null);
-                        setAuthStep("email");
-                      }}
-                      className="w-full rounded-2xl border-2 border-zinc-900 bg-white py-2.5 text-sm font-extrabold text-zinc-900 transition hover:bg-zinc-50 active:scale-[0.99]"
-                    >
-                      Create Account (Sign up)
-                    </button>
                   </div>
 
                   <p className="mt-5 text-[11px] leading-relaxed text-zinc-500">

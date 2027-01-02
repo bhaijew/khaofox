@@ -32,7 +32,7 @@ export function CustomerQuickLoginModal({
   onClose,
   onSuccess,
 }: CustomerQuickLoginModalProps) {
-  const [tab, setTab] = useState<"password" | "whatsapp">("password");
+  const [tab, setTab] = useState<"password" | "whatsapp">("whatsapp");
 
   // Password login state (accepts WhatsApp Number OR Email + Password — ZERO OTP!)
   const [identifier, setIdentifier] = useState("");
@@ -311,54 +311,24 @@ export function CustomerQuickLoginModal({
         </div>
 
         <div className="p-5">
-          {/* Method Switcher */}
+          {/* WhatsApp Only */}
           {waStep !== "set_pw" && (
-            <div className="grid grid-cols-2 rounded-xl bg-zinc-100 p-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setTab("password");
-                  setError(null);
-                  setNotice(null);
-                }}
-                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
-                  tab === "password"
-                    ? "bg-white text-[#E4002B] shadow-xs"
-                    : "text-zinc-600"
-                }`}
+            <div className="flex items-center justify-center gap-2 rounded-xl bg-emerald-50 py-2 text-xs font-extrabold text-emerald-700 border border-emerald-200">
+              <svg
+                viewBox="0 0 32 32"
+                className="h-4 w-4 shrink-0"
+                aria-hidden="true"
               >
-                <KeyRound className="h-3.5 w-3.5" />
-                <span>Login (Password)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setTab("whatsapp");
-                  setError(null);
-                  setNotice(null);
-                }}
-                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
-                  tab === "whatsapp"
-                    ? "bg-white text-emerald-700 shadow-xs"
-                    : "text-zinc-600"
-                }`}
-              >
-                <svg
-                  viewBox="0 0 32 32"
-                  className="h-4 w-4 shrink-0"
-                  aria-hidden="true"
-                >
-                  <path
-                    fill="#25D366"
-                    d="M16 3C8.82 3 3 8.82 3 16c0 2.31.61 4.56 1.77 6.54L3 29l6.65-1.74A12.93 12.93 0 0 0 16 29c7.18 0 13-5.82 13-13S23.18 3 16 3Z"
-                  />
-                  <path
-                    fill="#FFFFFF"
-                    d="M22.36 19.35c-.34-.17-2.01-.99-2.32-1.1-.31-.12-.54-.17-.77.17-.23.34-.88 1.1-1.08 1.33-.2.23-.4.25-.74.08-.34-.17-1.44-.53-2.74-1.69-1.01-.9-1.7-2.02-1.9-2.36-.2-.34-.02-.52.15-.69.15-.15.34-.4.51-.6.17-.2.23-.34.34-.57.11-.23.06-.43-.03-.6-.09-.17-.77-1.85-1.05-2.53-.28-.66-.56-.57-.77-.58h-.65c-.23 0-.6.09-.91.43-.31.34-1.2 1.17-1.2 2.85s1.23 3.31 1.4 3.54c.17.23 2.42 3.7 5.87 5.19.82.35 1.46.56 1.96.72.82.26 1.57.22 2.16.14.66-.1 2.01-.82 2.29-1.62.29-.8.29-1.48.2-1.62-.09-.14-.31-.23-.65-.4Z"
-                  />
-                </svg>
-                <span>New / WhatsApp OTP</span>
-              </button>
+                <path
+                  fill="#25D366"
+                  d="M16 3C8.82 3 3 8.82 3 16c0 2.31.61 4.56 1.77 6.54L3 29l6.65-1.74A12.93 12.93 0 0 0 16 29c7.18 0 13-5.82 13-13S23.18 3 16 3Z"
+                />
+                <path
+                  fill="#FFFFFF"
+                  d="M22.36 19.35c-.34-.17-2.01-.99-2.32-1.1-.31-.12-.54-.17-.77.17-.23.34-.88 1.1-1.08 1.33-.2.23-.4.25-.74.08-.34-.17-1.44-.53-2.74-1.69-1.01-.9-1.7-2.02-1.9-2.36-.2-.34-.02-.52.15-.69.15-.15.34-.4.51-.6.17-.2.23-.34.34-.57.11-.23.06-.43-.03-.6-.09-.17-.77-1.85-1.05-2.53-.28-.66-.56-.57-.77-.58h-.65c-.23 0-.6.09-.91.43-.31.34-1.2 1.17-1.2 2.85s1.23 3.31 1.4 3.54c.17.23 2.42 3.7 5.87 5.19.82.35 1.46.56 1.96.72.82.26 1.57.22 2.16.14.66-.1 2.01-.82 2.29-1.62.29-.8.29-1.48.2-1.62-.09-.14-.31-.23-.65-.4Z"
+                />
+              </svg>
+              <span>Continue with WhatsApp</span>
             </div>
           )}
 

@@ -1095,7 +1095,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
             >
               <span className="flex items-center gap-2.5">
                 <ShoppingBag className="h-4 w-4" />
-                <span>All Orders</span>
+                <span>Today&apos;s Orders</span>
               </span>
               <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-bold text-[#E4002B]">
                 {orders.length}
@@ -1290,7 +1290,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                   : activeTab === "restaurants"
                   ? "All Restaurants"
                   : activeTab === "orders"
-                  ? "All Live Orders (All Shops)"
+                  ? "Today's Live Orders (All Shops)"
                   : activeTab === "users"
                   ? "Users & Live Site Visitors"
                   : activeTab === "subscriptions"

@@ -107,6 +107,7 @@ export async function GET() {
        FROM orders o
        JOIN restaurants r ON r.id = o.restaurant_id
        LEFT JOIN areas a ON a.id = r.area_id
+       WHERE (o.created_at AT TIME ZONE 'Asia/Karachi')::date = (NOW() AT TIME ZONE 'Asia/Karachi')::date
        ORDER BY o.created_at DESC
        LIMIT 250`
     );
