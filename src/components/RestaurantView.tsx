@@ -37,6 +37,7 @@ import {
   Store,
   UploadCloud,
   User,
+  Utensils,
   X,
 } from "lucide-react";
 import {
@@ -1477,11 +1478,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     return (
       <>
         {/* Delivery / Pick-up / Dine-In Toggle */}
-        <div
-          className={`grid rounded-xl bg-zinc-100 p-1 ${
-            restaurant.dineInDealActive ? "grid-cols-3" : "grid-cols-2"
-          }`}
-        >
+        <div className="grid grid-cols-3 rounded-xl bg-zinc-100 p-1">
           <button
             type="button"
             disabled={!liveDeliveryEnabled}
@@ -1510,19 +1507,17 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
           >
             {livePickupEnabled ? "Pick-up" : "Pick-up Off"}
           </button>
-          {restaurant.dineInDealActive && (
-            <button
-              type="button"
-              onClick={() => setOrderType("dine_in")}
-              className={`rounded-lg py-2 text-xs font-bold transition ${
-                orderType === "dine_in"
-                  ? "bg-[#E4002B] text-white shadow-xs"
-                  : "text-zinc-700 hover:text-[#E4002B]"
-              }`}
-            >
-              Dine-In Only
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setOrderType("dine_in")}
+            className={`rounded-lg py-2 text-xs font-bold transition ${
+              orderType === "dine_in"
+                ? "bg-[#E4002B] text-white shadow-xs"
+                : "text-zinc-700 hover:text-[#E4002B]"
+            }`}
+          >
+            Dine-In
+          </button>
         </div>
 
         {orderType === "dine_in" && (
@@ -2609,6 +2604,18 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                 >
                   <Store className="h-3.5 w-3.5 text-[#E4002B]" />
                   <span>{livePickupEnabled ? "Pick-up" : "Pick-up Off"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOrderType("dine_in")}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-extrabold transition ${
+                    orderType === "dine_in"
+                      ? "bg-[#E4002B] text-white shadow-xs"
+                      : "text-zinc-600 hover:text-[#E4002B]"
+                  }`}
+                >
+                  <Utensils className="h-3.5 w-3.5" />
+                  <span>Dine-In</span>
                 </button>
               </div>
 
