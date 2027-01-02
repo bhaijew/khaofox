@@ -518,6 +518,7 @@ export async function POST(request: Request) {
 
     const menuMap = new Map(menuRes.rows.map((m) => [m.id, m]));
     let subtotalPkr = 0;
+    let nonPizzaSubtotalPkr = 0;
     const resolvedItems: Array<{
       menuItemId: string;
       name: string;
@@ -607,7 +608,11 @@ export async function POST(request: Request) {
           ? `${dbMenu.name} (${detailParts.join(" • ")})`.slice(0, 150)
           : dbMenu.name;
 
-      subtotalPkr += verifiedUnitPricePkr * item.quantity;
+      const lineTotal = verifiedUnitPricePkr * item.quantity;
+      subtotalPkr += lineTotal;
+      if (!dbMenu.category.toLowerCase().includes("pizza")) {
+        nonPizzaSubtotalPkr += lineTotal;
+      }
       resolvedItems.push({
         menuItemId: dbMenu.id,
         name: itemLabel,
@@ -722,8 +727,13 @@ export async function POST(request: Request) {
 
     const autoPct = Number(restRow.auto_discount_percent ?? 0);
     const autoMin = Number(restRow.auto_discount_min_pkr ?? 0);
-    if (autoPct > 0 && subtotalPkr >= autoMin) {
-      const autoDisc = Math.min(subtotalPkr, Math.round((subtotalPkr * autoPct) / 100));
+    const autoEligibleSubtotal =
+      safeSlug === "bella-vita-527" ? nonPizzaSubtotalPkr : subtotalPkr;
+    if (autoPct > 0 && autoEligibleSubtotal >= autoMin) {
+      const autoDisc = Math.min(
+        autoEligibleSubtotal,
+        Math.round((autoEligibleSubtotal * autoPct) / 100)
+      );
       if (autoDisc > discountPkr) {
         discountPkr = autoDisc;
         appliedPromoCode = `${autoPct}% OFF (Rs. ${autoMin.toLocaleString()}+)`;

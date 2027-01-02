@@ -1052,11 +1052,24 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
   const promoDiscountPkr = appliedPromo
     ? Math.min(subtotalPkr, appliedPromo.discountPkr)
     : 0;
+  const nonPizzaSubtotalPkr = cartItems.reduce((sum, item) => {
+    if (item.category.toLowerCase().includes("pizza")) return sum;
+    const unitBase = variantByItem[item.id]?.pricePkr ?? item.pricePkr;
+    return (
+      sum +
+      (unitBase + (addonsExtraByItem[item.id]?.extraPkr ?? 0)) * item.quantity
+    );
+  }, 0);
   const autoPct = restaurant.autoDiscountPercent ?? 0;
   const autoMin = restaurant.autoDiscountMinPkr ?? 0;
+  const autoEligibleSubtotal =
+    restaurant.slug === "bella-vita-527" ? nonPizzaSubtotalPkr : subtotalPkr;
   const autoDiscountPkr =
-    autoPct > 0 && subtotalPkr >= autoMin
-      ? Math.min(subtotalPkr, Math.round((subtotalPkr * autoPct) / 100))
+    autoPct > 0 && autoEligibleSubtotal >= autoMin
+      ? Math.min(
+          autoEligibleSubtotal,
+          Math.round((autoEligibleSubtotal * autoPct) / 100)
+        )
       : 0;
   const discountPkr = Math.max(promoDiscountPkr, autoDiscountPkr);
   const usingAutoDiscount = autoDiscountPkr > 0 && autoDiscountPkr >= promoDiscountPkr;
