@@ -93,7 +93,10 @@ export const SOHAWA_VILLAGES: DhokAmbVillage[] = [
 
 export function getVillagesForRestaurant(slug: string): DhokAmbVillage[] {
   if (slug === "cheezy-bites") return SOHAWA_VILLAGES;
-  if (slug === "mamu-pizza-991" || slug === "bella-vita-527") return DHOK_AMB_VILLAGES;
+  if (slug === "bella-vita-527") {
+    return DHOK_AMB_VILLAGES.map((v) => ({ ...v, feePkr: 0 }));
+  }
+  if (slug === "mamu-pizza-991") return DHOK_AMB_VILLAGES;
   return [];
 }
 

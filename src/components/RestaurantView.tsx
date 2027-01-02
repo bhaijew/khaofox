@@ -2058,6 +2058,10 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                               5–7 km: Rs. 150
                             </span>
                           </>
+                        ) : restaurant.slug === "bella-vita-527" ? (
+                          <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-emerald-700 border border-emerald-200">
+                            All Dhok Amb Villages (6 km): FREE Delivery
+                          </span>
                         ) : (
                           <>
                             <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700 border border-emerald-200">
