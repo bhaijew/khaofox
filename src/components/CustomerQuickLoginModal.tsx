@@ -38,11 +38,12 @@ export function CustomerQuickLoginModal({
   const [identifier, setIdentifier] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
 
-  // WhatsApp OTP signup / 1-time verification state
-  const [waStep, setWaStep] = useState<"phone" | "otp" | "signup" | "set_pw">(
-    "phone"
-  );
+  // WhatsApp Smart Flow: phone -> password (if existing, NO OTP) OR otp (if new / forgot password)
+  const [waStep, setWaStep] = useState<
+    "phone" | "password" | "otp" | "signup" | "set_pw"
+  >("phone");
   const [waPhone, setWaPhone] = useState("");
+  const [isForgotReset, setIsForgotReset] = useState(false);
   const [waOtp, setWaOtp] = useState("");
   const [waName, setWaName] = useState("");
   const [waPassword, setWaPassword] = useState("");
@@ -91,7 +92,7 @@ export function CustomerQuickLoginModal({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          identifier: identifier.trim(),
+          identifier: waPhone.trim() || identifier.trim(),
           password: loginPassword,
         }),
       });
@@ -103,11 +104,9 @@ export function CustomerQuickLoginModal({
       };
       if (!res.ok || !data.customer) {
         if (data.needsOtpFirst) {
-          setWaPhone(identifier.trim());
-          setTab("whatsapp");
           setWaStep("phone");
         }
-        setError(data.error ?? "Invalid WhatsApp number / email or password.");
+        setError(data.error ?? "Wrong password. Try again or tap Forgot Password.");
         return;
       }
       onSuccess(data.customer);
@@ -118,14 +117,9 @@ export function CustomerQuickLoginModal({
     }
   }
 
-  async function handleSendWhatsAppOtp(e: React.FormEvent) {
-    e.preventDefault();
+  async function sendWhatsAppOtpNow(isForgot = false) {
     setError(null);
     setNotice(null);
-    if (waPhone.trim().length < 10) {
-      setError("Please enter a valid WhatsApp number (e.g. 0300-1234567).");
-      return;
-    }
     setBusy(true);
     try {
       const res = await fetch("/api/customer/otp/send", {
@@ -141,13 +135,54 @@ export function CustomerQuickLoginModal({
         setError(data.error ?? "Could not send WhatsApp verification code.");
         return;
       }
+      setIsForgotReset(isForgot);
+      setWaOtp("");
       setWaStep("otp");
-      setNotice("4-digit code sent to your WhatsApp (1-time verification)!");
+      setNotice(
+        isForgot
+          ? "4-digit reset code sent to your WhatsApp!"
+          : "4-digit code sent to your WhatsApp (1-time verification)!"
+      );
     } catch {
       setError("Network error while sending code.");
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handleSendWhatsAppOtp(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    if (waPhone.trim().length < 10) {
+      setError("Please enter a valid WhatsApp number (e.g. 0300-1234567).");
+      return;
+    }
+    setBusy(true);
+    try {
+      const checkRes = await fetch("/api/customer/check-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: waPhone.trim() }),
+      });
+      if (checkRes.ok) {
+        const checkData = (await checkRes.json()) as {
+          exists?: boolean;
+          hasCustomPassword?: boolean;
+        };
+        if (checkData.exists && checkData.hasCustomPassword) {
+          setBusy(false);
+          setIsForgotReset(false);
+          setLoginPassword("");
+          setWaStep("password");
+          return;
+        }
+      }
+    } catch {
+      // Fallback to OTP flow
+    }
+    setBusy(false);
+    await sendWhatsAppOtpNow(false);
   }
 
   async function handleVerifyWhatsAppOtp(e: React.FormEvent) {
@@ -182,12 +217,14 @@ export function CustomerQuickLoginModal({
         return;
       }
       if (data.customer) {
-        if (data.needsPasswordSetup) {
+        if (data.needsPasswordSetup || isForgotReset) {
           setPendingCustomer(data.customer);
           setWaPassword("");
           setWaStep("set_pw");
           setNotice(
-            "Verified! Set a password once so you never need OTP again."
+            isForgotReset
+              ? "Verified! Set your new password below."
+              : "Verified! Set a password once so you never need OTP again."
           );
           return;
         }
@@ -282,11 +319,11 @@ export function CustomerQuickLoginModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl"
+        className="w-full max-w-md overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 border-b border-zinc-100 bg-rose-50/60 px-5 py-4">
@@ -344,66 +381,11 @@ export function CustomerQuickLoginModal({
             </p>
           )}
 
-          {tab === "password" && waStep !== "set_pw" ? (
-            <form onSubmit={handlePasswordLogin} className="mt-4 space-y-3">
-              <div>
-                <label className="block text-xs font-bold text-zinc-700">
-                  WhatsApp Number or Email
-                </label>
-                <div className="relative mt-1">
-                  <Phone className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-                  <input
-                    type="text"
-                    required
-                    autoFocus
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="0300-1234567 or you@example.com"
-                    className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E4002B]"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-zinc-700">
-                  Password
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-sm outline-none focus:border-[#E4002B]"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={busy}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#E4002B] py-2.5 text-sm font-bold text-white transition hover:bg-[#C20024] disabled:opacity-50"
-              >
-                {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-                <span>Log In &amp; Continue Order</span>
-              </button>
-              <p className="text-center text-[11px] text-zinc-500">
-                New customer or forgot password?{" "}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTab("whatsapp");
-                    setWaStep("phone");
-                    setError(null);
-                  }}
-                  className="font-bold text-emerald-700 underline"
-                >
-                  Verify once with WhatsApp OTP
-                </button>
-              </p>
-            </form>
-          ) : waStep === "phone" ? (
+          {waStep === "phone" ? (
             <form onSubmit={handleSendWhatsAppOtp} className="mt-4 space-y-3">
               <div>
                 <label className="block text-xs font-bold text-zinc-700">
-                  WhatsApp Number (1-Time Verification)
+                  WhatsApp Number
                 </label>
                 <div className="relative mt-1">
                   <Phone className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
@@ -418,8 +400,7 @@ export function CustomerQuickLoginModal({
                   />
                 </div>
                 <p className="mt-1 text-[11px] text-zinc-500">
-                  You&apos;ll set a password right after verifying so you won&apos;t
-                  need OTP next time.
+                  Existing users log in with password (no OTP). New users get a 1-time WhatsApp code.
                 </p>
               </div>
               <button
@@ -428,7 +409,56 @@ export function CustomerQuickLoginModal({
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:opacity-50"
               >
                 {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-                <span>Send 4-Digit WhatsApp Code</span>
+                <span>Continue</span>
+              </button>
+            </form>
+          ) : waStep === "password" ? (
+            <form onSubmit={handlePasswordLogin} className="mt-4 space-y-3">
+              <div className="flex items-center justify-between rounded-xl bg-zinc-50 px-3 py-2 text-xs">
+                <span className="font-bold text-zinc-800">{waPhone}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWaStep("phone");
+                    setError(null);
+                  }}
+                  className="font-bold text-[#E4002B] hover:underline"
+                >
+                  Change
+                </button>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-zinc-700">
+                  Enter Password
+                </label>
+                <div className="relative mt-1">
+                  <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                  <input
+                    type="password"
+                    required
+                    autoFocus
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    className="w-full rounded-xl border border-zinc-200 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#E4002B]"
+                  />
+                </div>
+              </div>
+              <button
+                type="submit"
+                disabled={busy}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#E4002B] py-2.5 text-sm font-bold text-white transition hover:bg-[#C20024] disabled:opacity-50"
+              >
+                {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+                <span>Log In &amp; Continue Order</span>
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void sendWhatsAppOtpNow(true)}
+                className="w-full text-center text-xs font-bold text-emerald-700 hover:underline disabled:opacity-50"
+              >
+                Forgot Password? Send WhatsApp OTP
               </button>
             </form>
           ) : waStep === "otp" ? (
