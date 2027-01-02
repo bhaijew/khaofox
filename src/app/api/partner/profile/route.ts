@@ -170,6 +170,11 @@ export async function GET() {
         r.closing_time,
         r.last_order_time,
         r.enforce_schedule,
+        COALESCE(r.auto_discount_percent, 0) AS auto_discount_percent,
+        COALESCE(r.auto_discount_min_pkr, 0) AS auto_discount_min_pkr,
+        COALESCE(r.dine_in_deal_enabled, FALSE) AS dine_in_deal_enabled,
+        r.dine_in_deal_title,
+        r.dine_in_deal_expires_at::text AS dine_in_deal_expires_at,
         r.offer_text,
         CASE
           WHEN r.logo_url IS NULL OR r.logo_url = '' THEN NULL
@@ -239,6 +244,11 @@ export async function GET() {
         closingTime,
         lastOrderTime: row.last_order_time ? normalizeTimeHHMM(row.last_order_time, "") || null : null,
         enforceSchedule,
+        autoDiscountPercent: Number((row as { auto_discount_percent?: number }).auto_discount_percent ?? 0),
+        autoDiscountMinPkr: Number((row as { auto_discount_min_pkr?: number }).auto_discount_min_pkr ?? 0),
+        dineInDealEnabled: Boolean((row as { dine_in_deal_enabled?: boolean }).dine_in_deal_enabled),
+        dineInDealTitle: (row as { dine_in_deal_title?: string | null }).dine_in_deal_title ?? null,
+        dineInDealExpiresAt: (row as { dine_in_deal_expires_at?: string | null }).dine_in_deal_expires_at ?? null,
         offerText: row.offer_text,
         logoUrl: row.logo_url,
         bannerUrl: row.banner_url,
@@ -292,6 +302,11 @@ export async function PATCH(request: Request) {
     closingTime?: unknown;
     lastOrderTime?: unknown;
     enforceSchedule?: unknown;
+    autoDiscountPercent?: unknown;
+    autoDiscountMinPkr?: unknown;
+    dineInDealEnabled?: unknown;
+    dineInDealTitle?: unknown;
+    dineInDealDays?: unknown;
     offerText?: unknown;
     logoUrl?: unknown;
     bannerUrl?: unknown;
@@ -433,6 +448,107 @@ export async function PATCH(request: Request) {
 
     const status = broadcastStatusRow(res.rows[0], session.restaurantSlug);
     return NextResponse.json({ ok: true, status });
+  }
+
+  // Fast path 3: Self-Service Store Offers (Auto-Discount & Timed Dine-In Deal)
+  if (
+    body.phone === undefined &&
+    body.logoUrl === undefined &&
+    (body.autoDiscountPercent !== undefined ||
+      body.autoDiscountMinPkr !== undefined ||
+      body.dineInDealEnabled !== undefined ||
+      body.dineInDealTitle !== undefined ||
+      body.dineInDealDays !== undefined)
+  ) {
+    const pct =
+      typeof body.autoDiscountPercent === "number" &&
+      Number.isFinite(body.autoDiscountPercent)
+        ? Math.max(0, Math.min(50, Math.round(body.autoDiscountPercent)))
+        : undefined;
+    const minPkr =
+      typeof body.autoDiscountMinPkr === "number" &&
+      Number.isFinite(body.autoDiscountMinPkr)
+        ? Math.max(0, Math.min(20_000, Math.round(body.autoDiscountMinPkr)))
+        : undefined;
+    const dealEnabled =
+      typeof body.dineInDealEnabled === "boolean"
+        ? body.dineInDealEnabled
+        : undefined;
+    const dealTitle =
+      typeof body.dineInDealTitle === "string"
+        ? body.dineInDealTitle.trim().slice(0, 140) || null
+        : undefined;
+    const dealDays =
+      typeof body.dineInDealDays === "number" &&
+      [0, 1, 3, 7].includes(body.dineInDealDays)
+        ? body.dineInDealDays
+        : undefined;
+
+    const updates: string[] = [];
+    const values: unknown[] = [];
+
+    if (pct !== undefined) {
+      values.push(pct);
+      updates.push(`auto_discount_percent = $${values.length}`);
+    }
+    if (minPkr !== undefined) {
+      values.push(minPkr);
+      updates.push(`auto_discount_min_pkr = $${values.length}`);
+    }
+    if (dealEnabled !== undefined) {
+      values.push(dealEnabled);
+      updates.push(`dine_in_deal_enabled = $${values.length}`);
+      if (!dealEnabled) {
+        updates.push(`dine_in_deal_expires_at = NULL`);
+      }
+    }
+    if (dealTitle !== undefined) {
+      values.push(dealTitle);
+      updates.push(`dine_in_deal_title = $${values.length}`);
+    }
+    if (dealDays !== undefined) {
+      if (dealDays === 0) {
+        updates.push(`dine_in_deal_enabled = FALSE, dine_in_deal_expires_at = NULL`);
+      } else {
+        values.push(dealDays);
+        updates.push(
+          `dine_in_deal_enabled = TRUE, dine_in_deal_expires_at = NOW() + make_interval(days => $${values.length})`
+        );
+      }
+    }
+
+    if (updates.length > 0) {
+      values.push(session.restaurantId);
+      const res = await query<{
+        auto_discount_percent: number;
+        auto_discount_min_pkr: number;
+        dine_in_deal_enabled: boolean;
+        dine_in_deal_title: string | null;
+        dine_in_deal_expires_at: string | null;
+      }>(
+        `UPDATE restaurants
+         SET ${updates.join(", ")}, updated_at = NOW()
+         WHERE id = $${values.length}
+         RETURNING auto_discount_percent, auto_discount_min_pkr,
+                   dine_in_deal_enabled, dine_in_deal_title,
+                   dine_in_deal_expires_at::text AS dine_in_deal_expires_at`,
+        values
+      );
+      invalidateRestaurantCache(session.restaurantSlug);
+      const r = res.rows[0];
+      return NextResponse.json({
+        ok: true,
+        offers: r
+          ? {
+              autoDiscountPercent: r.auto_discount_percent,
+              autoDiscountMinPkr: r.auto_discount_min_pkr,
+              dineInDealEnabled: r.dine_in_deal_enabled,
+              dineInDealTitle: r.dine_in_deal_title,
+              dineInDealExpiresAt: r.dine_in_deal_expires_at,
+            }
+          : null,
+      });
+    }
   }
 
   const phone = typeof body.phone === "string" ? body.phone.trim() : "";

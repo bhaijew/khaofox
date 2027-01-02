@@ -42,6 +42,11 @@ export interface PartnerBootstrapProfile {
   closingTime: string;
   lastOrderTime: string | null;
   enforceSchedule: boolean;
+  autoDiscountPercent: number;
+  autoDiscountMinPkr: number;
+  dineInDealEnabled: boolean;
+  dineInDealTitle: string | null;
+  dineInDealExpiresAt: string | null;
   offerText: string | null;
   logoUrl: string | null;
   bannerUrl: string | null;
@@ -104,6 +109,11 @@ export async function loadPartnerBootstrapData(
     closing_time: string | null;
     last_order_time: string | null;
     enforce_schedule: boolean | null;
+    auto_discount_percent: number | null;
+    auto_discount_min_pkr: number | null;
+    dine_in_deal_enabled: boolean | null;
+    dine_in_deal_title: string | null;
+    dine_in_deal_expires_at: string | null;
     offer_text: string | null;
     logo_url: string | null;
     banner_url: string | null;
@@ -149,6 +159,11 @@ export async function loadPartnerBootstrapData(
       r.closing_time,
       r.last_order_time,
       r.enforce_schedule,
+      COALESCE(r.auto_discount_percent, 0) AS auto_discount_percent,
+      COALESCE(r.auto_discount_min_pkr, 0) AS auto_discount_min_pkr,
+      COALESCE(r.dine_in_deal_enabled, FALSE) AS dine_in_deal_enabled,
+      r.dine_in_deal_title,
+      r.dine_in_deal_expires_at::text AS dine_in_deal_expires_at,
       r.offer_text,
       CASE
         WHEN r.logo_url IS NULL OR r.logo_url = '' THEN NULL
@@ -222,6 +237,11 @@ export async function loadPartnerBootstrapData(
           closingTime,
           lastOrderTime: row.last_order_time ? normalizeTimeHHMM(row.last_order_time, "") || null : null,
           enforceSchedule,
+          autoDiscountPercent: Number(row.auto_discount_percent ?? 0),
+          autoDiscountMinPkr: Number(row.auto_discount_min_pkr ?? 0),
+          dineInDealEnabled: Boolean(row.dine_in_deal_enabled),
+          dineInDealTitle: row.dine_in_deal_title ?? null,
+          dineInDealExpiresAt: row.dine_in_deal_expires_at ?? null,
           offerText: row.offer_text,
           logoUrl: row.logo_url,
           bannerUrl: row.banner_url,

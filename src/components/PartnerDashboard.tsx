@@ -607,6 +607,7 @@ export function PartnerDashboard({
   const [dealName, setDealName] = useState("");
   const [dealCategory, setDealCategory] = useState("Deals");
   const [dealPrice, setDealPrice] = useState("");
+  const [dealOriginalPrice, setDealOriginalPrice] = useState("");
   const [dealDescription, setDealDescription] = useState("");
   const [dealImageUrl, setDealImageUrl] = useState<string | null>(null);
   const [dealVariants, setDealVariants] = useState<ProductVariantOption[]>([]);
@@ -614,7 +615,28 @@ export function PartnerDashboard({
   const [addingDeal, setAddingDeal] = useState(false);
   const [dealError, setDealError] = useState<string | null>(null);
   const [dealNotice, setDealNotice] = useState<string | null>(null);
-  const [dealSubView, setDealSubView] = useState<"add" | "list">("add");
+  const [dealSubView, setDealSubView] = useState<"add" | "list" | "offers">("add");
+
+  // Self-Service Store Offers & Timed Dine-In Deal state
+  const [autoDiscountPercent, setAutoDiscountPercent] = useState<number>(
+    () => initProfile?.autoDiscountPercent ?? 0
+  );
+  const [autoDiscountMinPkr, setAutoDiscountMinPkr] = useState<number>(
+    () => initProfile?.autoDiscountMinPkr ?? 1000
+  );
+  const [dineInDealEnabled, setDineInDealEnabled] = useState<boolean>(
+    () => Boolean(initProfile?.dineInDealEnabled)
+  );
+  const [dineInDealTitle, setDineInDealTitle] = useState<string>(
+    () => initProfile?.dineInDealTitle || "Dine-In Only: All Large Pizzas Rs. 1,000"
+  );
+  const [dineInDealDays, setDineInDealDays] = useState<1 | 3 | 7>(3);
+  const [dineInDealExpiresAt, setDineInDealExpiresAt] = useState<string | null>(
+    () => initProfile?.dineInDealExpiresAt ?? null
+  );
+  const [savingOffers, setSavingOffers] = useState(false);
+  const [offersNotice, setOffersNotice] = useState<string | null>(null);
+  const [offersError, setOffersError] = useState<string | null>(null);
 
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
@@ -679,6 +701,13 @@ export function PartnerDashboard({
           setClosingTime(data.profile.closingTime || DEFAULT_CLOSING_TIME);
           setLastOrderTime(data.profile.lastOrderTime ?? "");
           setEnforceSchedule(Boolean(data.profile.enforceSchedule));
+          setAutoDiscountPercent(Number(data.profile.autoDiscountPercent ?? 0));
+          setAutoDiscountMinPkr(Number(data.profile.autoDiscountMinPkr ?? 1000));
+          setDineInDealEnabled(Boolean(data.profile.dineInDealEnabled));
+          if (data.profile.dineInDealTitle) {
+            setDineInDealTitle(data.profile.dineInDealTitle);
+          }
+          setDineInDealExpiresAt(data.profile.dineInDealExpiresAt ?? null);
           setOfferText(data.profile.offerText ?? "");
           setLogoUrl(data.profile.logoUrl);
           setBannerUrl(data.profile.bannerUrl);
@@ -1446,6 +1475,7 @@ export function PartnerDashboard({
           name: dealName,
           category: dealCategory.trim() || "Deals",
           pricePkr: priceNum,
+          originalPricePkr: Number(dealOriginalPrice) > priceNum ? Number(dealOriginalPrice) : undefined,
           description: dealDescription,
           imageUrl: dealImageUrl,
           isDeal: true,
@@ -1464,6 +1494,7 @@ export function PartnerDashboard({
       setMenuItems((prev) => [data.item as PartnerMenuItem, ...prev]);
       setDealName("");
       setDealPrice("");
+      setDealOriginalPrice("");
       setDealDescription("");
       setDealImageUrl(null);
       setDealVariants([]);
@@ -1473,6 +1504,52 @@ export function PartnerDashboard({
       setDealError("Network error while adding deal.");
     } finally {
       setAddingDeal(false);
+    }
+  }
+
+  async function handleSaveStoreOffers(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingOffers(true);
+    setOffersError(null);
+    setOffersNotice(null);
+    try {
+      const res = await fetch("/api/partner/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          autoDiscountPercent,
+          autoDiscountMinPkr,
+          dineInDealEnabled,
+          dineInDealTitle,
+          dineInDealDays: dineInDealEnabled ? dineInDealDays : 0,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        offers?: {
+          autoDiscountPercent?: number;
+          autoDiscountMinPkr?: number;
+          dineInDealEnabled?: boolean;
+          dineInDealTitle?: string | null;
+          dineInDealExpiresAt?: string | null;
+        };
+      };
+      if (!res.ok || !data.ok) {
+        setOffersError(data.error ?? "Could not save store offers.");
+        return;
+      }
+      if (data.offers) {
+        setAutoDiscountPercent(data.offers.autoDiscountPercent ?? 0);
+        setAutoDiscountMinPkr(data.offers.autoDiscountMinPkr ?? 1000);
+        setDineInDealEnabled(Boolean(data.offers.dineInDealEnabled));
+        setDineInDealExpiresAt(data.offers.dineInDealExpiresAt ?? null);
+      }
+      setOffersNotice("Store offers & deals saved and live for customers!");
+    } catch {
+      setOffersError("Network error while saving offers.");
+    } finally {
+      setSavingOffers(false);
     }
   }
 
@@ -4677,6 +4754,18 @@ export function PartnerDashboard({
                   <Layers className="h-3.5 w-3.5" />
                   <span>Manage Existing ({dealItems.length})</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setDealSubView("offers")}
+                  className={`inline-flex items-center gap-1.5 rounded-[5px] px-3.5 py-1.5 text-xs font-bold transition ${
+                    dealSubView === "offers"
+                      ? "bg-[#E4002B] text-white"
+                      : "border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                  }`}
+                >
+                  <Flame className="h-3.5 w-3.5" />
+                  <span>Store Offers &amp; Flash Deals</span>
+                </button>
               </div>
 
               <div className="flex items-center gap-3 text-xs text-zinc-500">
@@ -4696,7 +4785,192 @@ export function PartnerDashboard({
               </div>
             </div>
 
-            {dealSubView === "add" ? (
+            {dealSubView === "offers" ? (
+              <form
+                onSubmit={handleSaveStoreOffers}
+                className="grid gap-5 rounded-[5px] border border-zinc-200 bg-white p-4 shadow-2xs sm:p-6 lg:grid-cols-2"
+              >
+                {/* Card 1: Order-Value Auto Discount */}
+                <div className="space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4">
+                  <div>
+                    <span className="inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-emerald-700">
+                      Automatic Cart Discount
+                    </span>
+                    <h3 className="mt-1.5 text-base font-extrabold text-zinc-900">
+                      Order-Value % OFF Offer
+                    </h3>
+                    <p className="text-xs text-zinc-600">
+                      Automatically gives customers a percentage discount when their order meets your minimum amount.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-zinc-700">
+                      Quick Select Discount (%)
+                    </label>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {[0, 5, 10, 15, 20].map((pct) => (
+                        <button
+                          key={pct}
+                          type="button"
+                          onClick={() => setAutoDiscountPercent(pct)}
+                          className={`rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
+                            autoDiscountPercent === pct
+                              ? "bg-emerald-600 text-white"
+                              : "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                          }`}
+                        >
+                          {pct === 0 ? "OFF (0%)" : `${pct}% OFF`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-700">
+                        Discount % (0–50)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={50}
+                        value={autoDiscountPercent}
+                        onChange={(e) =>
+                          setAutoDiscountPercent(
+                            Math.max(0, Math.min(50, Number(e.target.value) || 0))
+                          )
+                        }
+                        className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-bold outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-700">
+                        Minimum Order (Rs.)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={20000}
+                        value={autoDiscountMinPkr}
+                        onChange={(e) =>
+                          setAutoDiscountMinPkr(
+                            Math.max(0, Math.min(20000, Number(e.target.value) || 0))
+                          )
+                        }
+                        className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-bold outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                  </div>
+
+                  <p className="rounded-xl bg-white px-3 py-2 text-xs font-semibold text-zinc-700 border border-emerald-200">
+                    {autoDiscountPercent > 0
+                      ? `Live Preview: Customers get ${autoDiscountPercent}% OFF on orders Rs. ${autoDiscountMinPkr.toLocaleString()}+`
+                      : "Auto-discount is currently OFF."}
+                  </p>
+                </div>
+
+                {/* Card 2: Timed Dine-In / Flash Deal */}
+                <div className="space-y-4 rounded-2xl border border-amber-200 bg-amber-50/40 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-800">
+                        Timed Khaofox Banner
+                      </span>
+                      <h3 className="mt-1.5 text-base font-extrabold text-zinc-900">
+                        Dine-In Only / Flash Deal
+                      </h3>
+                      <p className="text-xs text-zinc-600">
+                        Shows a featured banner on your shop page &amp; auto-expires after the selected days.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={dineInDealEnabled}
+                      onClick={() => setDineInDealEnabled((prev) => !prev)}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                        dineInDealEnabled ? "bg-[#E4002B]" : "bg-zinc-300"
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
+                          dineInDealEnabled ? "translate-x-6" : "translate-x-1"
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-700">
+                      Deal Headline
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={140}
+                      value={dineInDealTitle}
+                      onChange={(e) => setDineInDealTitle(e.target.value)}
+                      placeholder="e.g. Dine-In Only: All Large Pizzas Rs. 1,000"
+                      className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-[#E4002B]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-700">
+                      Auto-Expire Duration
+                    </label>
+                    <div className="mt-1.5 grid grid-cols-3 gap-2">
+                      {([1, 3, 7] as const).map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => {
+                            setDineInDealDays(d);
+                            setDineInDealEnabled(true);
+                          }}
+                          className={`rounded-xl py-2 text-xs font-extrabold transition ${
+                            dineInDealEnabled && dineInDealDays === d
+                              ? "bg-[#E4002B] text-white"
+                              : "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                          }`}
+                        >
+                          {d} {d === 1 ? "Day" : "Days"}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {dineInDealEnabled && dineInDealExpiresAt && (
+                    <p className="text-[11px] font-semibold text-amber-800">
+                      Active until:{" "}
+                      {new Date(dineInDealExpiresAt).toLocaleString("en-PK", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                        timeZone: "Asia/Karachi",
+                      })}
+                    </p>
+                  )}
+                </div>
+
+                <div className="lg:col-span-2 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4">
+                  <div className="text-xs">
+                    {offersError && (
+                      <span className="font-bold text-rose-600">{offersError}</span>
+                    )}
+                    {offersNotice && (
+                      <span className="font-bold text-emerald-700">{offersNotice}</span>
+                    )}
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={savingOffers}
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#E4002B] px-5 py-2.5 text-sm font-extrabold text-white shadow-sm hover:bg-[#c80025] disabled:opacity-60"
+                  >
+                    {savingOffers ? "Saving..." : "Save Store Offers & Flash Deals"}
+                  </button>
+                </div>
+              </form>
+            ) : dealSubView === "add" ? (
               <form
                 onSubmit={handleAddDeal}
                 className="grid gap-5 overflow-hidden rounded-[5px] border border-zinc-200 bg-white p-3.5 shadow-2xs sm:p-5 lg:grid-cols-12"
@@ -4771,6 +5045,25 @@ export function PartnerDashboard({
                         className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
                       />
                     </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="deal-original-price"
+                      className="block text-xs font-semibold text-zinc-700"
+                    >
+                      Original Price Before Discount (Optional — shows crossed-out price &amp; % OFF badge)
+                    </label>
+                    <input
+                      id="deal-original-price"
+                      type="number"
+                      min={0}
+                      max={200000}
+                      value={dealOriginalPrice}
+                      onChange={(e) => setDealOriginalPrice(e.target.value)}
+                      placeholder="e.g. 1600 (if Deal Price is 1450)"
+                      className="mt-1 w-full rounded-[5px] border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-[#E4002B]"
+                    />
                   </div>
 
                   <div>

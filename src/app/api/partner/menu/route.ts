@@ -156,6 +156,11 @@ export async function POST(request: Request) {
   const imageUrl =
     typeof body.imageUrl === "string" && body.imageUrl ? body.imageUrl : null;
   const isDeal = body.isDeal === true;
+  const rawOriginalPrice = Number((body as { originalPricePkr?: unknown }).originalPricePkr);
+  const originalPricePkr =
+    Number.isFinite(rawOriginalPrice) && rawOriginalPrice > pricePkr && rawOriginalPrice <= 200_000
+      ? Math.round(rawOriginalPrice)
+      : null;
   const variants = normalizeVariantsConfig(body.variants);
   const addonsConfig = normalizeAddonsConfig(
     body.addonsConfig as Partial<ProductAddonsConfig> | undefined
@@ -163,8 +168,8 @@ export async function POST(request: Request) {
 
   try {
     const result = await query<MenuRow>(
-      `INSERT INTO menu_items (restaurant_id, name, category, price_pkr, description, image_url, is_deal, variants_config, addons_config)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb)
+      `INSERT INTO menu_items (restaurant_id, name, category, price_pkr, original_price_pkr, description, image_url, is_deal, variants_config, addons_config)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb)
        RETURNING
          id,
          name,
@@ -185,6 +190,7 @@ export async function POST(request: Request) {
         name,
         category,
         pricePkr,
+        originalPricePkr,
         description,
         imageUrl,
         isDeal,
