@@ -2342,6 +2342,28 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
           {/* ALL ORDERS TAB */}
           {activeTab === "orders" && (
             <section className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-200 bg-rose-50/70 px-4 py-3 shadow-2xs">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E4002B] text-sm font-extrabold text-white">
+                    {orders.length}
+                  </span>
+                  <div>
+                    <p className="text-xs font-extrabold text-zinc-900">
+                      Today&apos;s Total Orders: {orders.length}
+                    </p>
+                    <p className="text-[11px] font-semibold text-zinc-600">
+                      Today&apos;s Total Amount: Rs.{" "}
+                      {orders
+                        .reduce((sum, o) => sum + o.totalPkr, 0)
+                        .toLocaleString()}
+                    </p>
+                  </div>
+                </div>
+                <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-700 border border-emerald-200">
+                  Live Auto-Refresh (5s)
+                </span>
+              </div>
+
               <div className="flex flex-col gap-2 rounded-2xl border border-zinc-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center">
                 <div className="relative flex-1">
                   <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
@@ -2372,6 +2394,7 @@ export function SuperAdminDashboard({ session }: SuperAdminDashboardProps) {
                 >
                   <option value="all">All Statuses</option>
                   <option value="pending">Pending</option>
+                  <option value="accepted">Accepted</option>
                   <option value="confirmed">Confirmed</option>
                   <option value="preparing">Preparing</option>
                   <option value="out_for_delivery">Out for Delivery</option>
