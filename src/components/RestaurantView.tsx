@@ -997,7 +997,6 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
     const chosenVariant = variantByItem[item.id];
     let unitBase = chosenVariant?.pricePkr ?? item.pricePkr;
     if (
-      orderType === "dine_in" &&
       Boolean(restaurant.dineInDealActive) &&
       item.category.toLowerCase().includes("pizza")
     ) {
@@ -1006,7 +1005,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
         if (vLower.includes("small")) unitBase = 450;
         else if (vLower.includes("medium")) unitBase = 750;
         else if (vLower.includes("large")) unitBase = 950;
-      } else if (vLower.includes("large")) {
+      } else if (orderType === "dine_in" && vLower.includes("large")) {
         unitBase = 1000;
       }
     }
@@ -2750,7 +2749,9 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                         "Dine-In Only: All Large Pizzas Rs. 1,000"}
                     </p>
                     <p className="mt-0.5 text-[11px] font-medium text-rose-100/90">
-                      Valid on Dine-In via Khaofox only • Full payment applicable
+                      {restaurant.slug === "bella-vita-527"
+                        ? "Valid on Delivery, Pick-up & Dine-In via Khaofox"
+                        : "Valid on Dine-In via Khaofox only • Full payment applicable"}
                     </p>
                   </div>
                   <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[11px] font-extrabold text-[#E4002B] shadow-xs">
@@ -2777,7 +2778,7 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                       <div>
                         <span className="inline-block rounded-full bg-rose-100 px-2.5 py-0.5 text-[10px] font-extrabold text-[#E4002B]">
                           {restaurant.slug === "bella-vita-527"
-                            ? "3-DAY DEAL • S Rs.450 / M Rs.750 / L Rs.950"
+                            ? "3-DAY DEAL • DELIVERY, PICK-UP & DINE-IN"
                             : "DINE-IN ONLY • RS. 1,000"}
                         </span>
                         <h3 className="mt-1 text-base font-extrabold text-zinc-900">
@@ -2827,7 +2828,6 @@ export function RestaurantView({ restaurant }: RestaurantViewProps) {
                                         key={sz.label}
                                         type="button"
                                         onClick={() => {
-                                          setOrderType("dine_in");
                                           setVariantByItem((prev) => ({
                                             ...prev,
                                             [pizza.id]: {

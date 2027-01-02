@@ -554,7 +554,6 @@ export async function POST(request: Request) {
         (!restRow.dine_in_deal_expires_at ||
           new Date(restRow.dine_in_deal_expires_at).getTime() > Date.now());
       if (
-        orderType === "dine_in" &&
         dineInDealActive &&
         dbMenu.category.toLowerCase().includes("pizza")
       ) {
@@ -563,7 +562,7 @@ export async function POST(request: Request) {
           if (vLower.includes("small")) basePricePkr = 450;
           else if (vLower.includes("medium")) basePricePkr = 750;
           else if (vLower.includes("large")) basePricePkr = 950;
-        } else if (vLower.includes("large")) {
+        } else if (orderType === "dine_in" && vLower.includes("large")) {
           basePricePkr = 1000;
         }
       }
